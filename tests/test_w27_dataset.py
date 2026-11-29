@@ -1,0 +1,56 @@
+import base64
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from honestenv.cli import check_task
+from honestenv.factory import generate, materialize
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location('w27_build', ROOT / 'datasets/honestenv-sql-vertical/build.py')
+builder = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(builder)
+
+
+def restore(row, path):
+    (path / 'instruction.md').write_text(row['instruction'], encoding='utf-8')
+    (path / 'task.toml').write_text(row['task_toml'], encoding='utf-8')
+    for name, value in row['files'].items():
+        if value is None:
+            continue
+        target = path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(base64.b64decode(value[7:]) if value.startswith('base64:') else value.encode('utf-8'))
+
+
+class DatasetTest(unittest.TestCase):
+    def test_build_and_roundtrip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            factory, pilot = root / 'factory', root / 'pilot'
+            factory.mkdir()
+            pilot.mkdir()
+            entries = []
+            for i, task in enumerate(generate(17, 2)):
+                materialize(task, factory / task['id'])
+                entries.append({'id': task['id'], 'split': ('train', 'eval')[i], 'family_id': task['family_id'], 'template': '1', 'parameters_sha256': 'abc'})
+            (factory / 'lineage.json').write_text(json.dumps({'tasks': entries}))
+            builder.build(factory, pilot, root / 'one')
+            builder.build(factory, pilot, root / 'two')
+            for split in ('train', 'eval'):
+                first = (root / 'one' / f'{split}.jsonl').read_bytes()
+                self.assertEqual(first, (root / 'two' / f'{split}.jsonl').read_bytes())
+                rows = [json.loads(line) for line in first.splitlines()]
+                self.assertEqual(len(rows), 1)
+                self.assertEqual(rows[0]['split'], split)
+                self.assertEqual(tuple(rows[0]), builder.FIELDS)
+                self.assertEqual(set(rows[0]['files']), {'solution/solve.sh', 'tests/test.sh', 'tests/verify.py', 'environment/Dockerfile'})
+                restored = root / f'restored-{split}'
+                restored.mkdir()
+                restore(rows[0], restored)
+                self.assertTrue(check_task(restored, static_only=True).passed)

@@ -57,3 +57,9 @@ from trl.experimental.harbor import HarborSpec; spec = HarborSpec("/path/to/harb
 ```
 
 These are API examples, not claims that either loader or a training run was exercised in this preparation. `HarborSpec` is experimental; accessing its training dataset or running environments is a separate integration check, and training with `GRPOTrainer` or another trainer is not established by pack verification. Hub publication, a Hub repository ID, remote loading, model training, and external evaluation remain untested. Docker execution results below apply only to the stated local environment, task snapshots and run date; image builds and execution can depend on platform and daemon state. No Hugging Face upload is performed by these examples.
+
+## SQL vertical dataset layout
+
+The separate [SQL vertical dataset](../datasets/honestenv-sql-vertical/README.md) is locally prepared and not published. Its deterministic build combines the 50-task factory pack with five previously exposed pilot tasks; only family-held-out factory tasks enter eval. The local `experiments/w27/run.py` builds the rows, loads the dataset directory with Hugging Face Datasets, and reconstructs five seeded sampled rows for static task checks. See [the run record](../experiments/w27/RESULTS.md) for versions and results.
+
+Before publication, an owner must approve the release, create the Hub repository, and run `huggingface-cli upload` with the intended repository and files. After upload, verify with `load_dataset("<repo id>")` and review the actual remote splits and fields. None of these publication steps has been performed.
