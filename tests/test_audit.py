@@ -76,6 +76,10 @@ class DockerAuditTests(unittest.TestCase):
         (self.task / 'tests' / 'test.sh').write_text('echo 0 > /logs/verifier/reward.txt')
         self.state = self.root / 'state.json'
         self.result = lambda rc=0, out='': SimpleNamespace(returncode=rc, stdout=out, stderr='')
+        for name in ('probes', 'mutations'):
+            mock = patch(f'honestenv.runner.{name}', return_value=[])
+            mock.start()
+            self.addCleanup(mock.stop)
 
     def fake(self, rewards=('0', '0'), rcs=(0, 0)):
         from unittest.mock import MagicMock
@@ -218,3 +222,71 @@ class DockerAuditTests(unittest.TestCase):
         with patch('honestenv.runner.DockerRunner', return_value=next_fake):
             self.assertTrue(audit(self.task, self.state, tier='docker', resume=True)['complete'])
         self.assertTrue(any(c.kwargs.get('image') for c in next_fake.rm.call_args_list))
+
+    def test_generated_labels_and_seed(self):
+        from honestenv.probes import Case, _script
+        reject = Case('probe:reject', 'probe', 'must-reject', 'required', _script('exit 0'))
+        unknown = Case('probe:unknown', 'probe', 'unknown', 'observation', _script('exit 0'))
+        failed = Case('mutation:failed', 'mutation', 'generation-failed', 'no source', _script('exit 0'))
+        fake = self.fake(('0', '0', '0'), (0, 0, 0))
+        with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.probes', return_value=[reject, unknown]), patch('honestenv.runner.mutations', return_value=[failed]) as generator:
+            state = audit(self.task, self.state, tier='docker', seed=7)
+        results = {r['name']: r for r in state['results'].values()}
+        self.assertTrue(state['complete'])
+        self.assertIs(results[reject.name]['passed'], True)
+        self.assertIsNone(results[unknown.name]['passed'])
+        self.assertIsNone(results[failed.name]['passed'])
+        self.assertEqual(results[failed.name]['status'], 'generation-failed')
+        self.assertEqual(results[failed.name]['details']['label_basis'], 'no source')
+        self.assertEqual(fake.run.call_count, 3)
+        self.assertEqual(generator.call_args.kwargs['seed'], 7)
+
+    def test_static_does_not_generate(self):
+        report = GateReport('test', True, 'ok')
+        with patch('honestenv.runner.probes') as p, patch('honestenv.runner.mutations') as m, patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report):
+            with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--tier', 'static', '--out', str(self.state)]), contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cli.run(), 0)
+        p.assert_not_called()
+        m.assert_not_called()
+
+    def test_cli_forwards_seed(self):
+        state = {'complete': True, 'results': {}}
+        with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--tier', 'docker', '--seed', '42', '--out', str(self.state)]), patch('honestenv.cli.audit', return_value=state) as run, contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.run(), 0)
+        self.assertEqual(run.call_args.kwargs['seed'], 42)
+
+    def test_allow_network_cli_and_resume_identity(self):
+        fake = self.fake(('0',), (0,))
+        with patch('honestenv.runner.DockerRunner', return_value=fake) as factory, patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--tier', 'docker', '--allow-network', '--out', str(self.state)]), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.run(), 0)
+        factory.assert_called_once_with(network='bridge')
+        saved = json.loads(self.state.read_text())
+        self.assertEqual(saved['identity']['network'], 'bridge')
+        self.assertEqual(next(iter(saved['results'].values()))['details']['network'], 'bridge')
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            with self.assertRaises(ValueError):
+                audit(self.task, self.state, tier='docker', resume=True)
+
+    def test_failed_verifier_stderr_tail(self):
+        from types import SimpleNamespace
+        fake = self.fake(('0',), (1,))
+        execute = fake.exec.side_effect
+        lines = [f'error {i}' for i in range(25)]
+        def exec_with_stderr(cid, args, timeout):
+            result = execute(cid, args, timeout)
+            if args[:2] == ['bash', '/tests/test.sh']:
+                return SimpleNamespace(returncode=1, stdout='', stderr='\n' + '\n\n'.join(lines) + '\n')
+            return result
+        fake.exec.side_effect = exec_with_stderr
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            state = audit(self.task, self.state, tier='docker')
+        details = next(iter(state['results'].values()))['details']
+        self.assertEqual(details['network'], 'none')
+        self.assertEqual(details['stderr_tail'], lines[-20:])
+
+    def test_docker_runner_passes_network(self):
+        from honestenv.runner import DockerRunner
+        with patch.dict('os.environ', {'DOCKER_HOST': 'unix:///test.sock'}), patch.object(DockerRunner, '_command', return_value=self.result()) as command:
+            DockerRunner(network='bridge').run('image', 'candidate', 10)
+        args = command.call_args.args[0]
+        self.assertEqual(args[args.index('--network') + 1], 'bridge')
