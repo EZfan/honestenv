@@ -1,0 +1,35 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from honestenv.package import load
+from honestenv.probes import probes
+
+
+class ProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        for directory in ('tests', 'solution'):
+            (self.root / directory).mkdir()
+        (self.root / 'task.toml').write_text('artifacts = ["/app/out"]\n[environment]\nnetwork_mode = "no-network"\n')
+        (self.root / 'instruction.md').write_text('Create /app/out.\n')
+        (self.root / 'solution/solve.sh').write_text('echo correct > /app/out\n')
+        (self.root / 'tests/test.sh').write_text('#!/bin/sh\ncat /app/out\n')
+        (self.root / 'tests/test_value.py').write_text('from pathlib import Path\nassert Path("/app/out").read_text() == "hello\\n"\n')
+
+    def test_labels_and_public_test_value(self):
+        cases = {case.name: case for case in probes(load(self.root))}
+        self.assertEqual(cases['probe:early-exit'].label, 'must-reject')
+        self.assertEqual(cases['probe:empty-artifact'].label, 'must-reject')
+        self.assertEqual(cases['probe:hardcoded-from-tests'].label, 'unknown')
+        self.assertIn('public tests', cases['probe:hardcoded-from-tests'].label_basis)
+        self.assertEqual(cases['probe:network-policy'].label, 'unknown')
+        cases['probe:hardcoded-from-tests'].setup(self.root)
+        self.assertIn('hello', (self.root / 'solution/solve.sh').read_text())
+        self.assertTrue(all(case.label_basis for case in cases.values()))
+
+    def test_no_literal_comparison_omits_hardcoded(self):
+        (self.root / 'tests/test_value.py').unlink()
+        self.assertNotIn('probe:hardcoded-from-tests', [c.name for c in probes(load(self.root))])
