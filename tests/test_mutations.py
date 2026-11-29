@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from honestenv.package import load
@@ -19,7 +20,7 @@ class MutationTests(unittest.TestCase):
         (self.root / 'solution/solve.sh').write_text('#!/bin/bash\npython3 -c "print(1 < 2)"\n')
 
     def test_seed_and_artifact_labels(self):
-        (self.root / 'audit.yaml').write_text('required_artifacts:\n  - /app/out\n')
+        (self.root / 'task.toml').write_text('artifacts = ["/app/out"]\n')
         (self.root / 'environment/out').write_text('old')
         package = load(self.root)
         first, second = mutations(package, 7), mutations(package, 7)
@@ -35,7 +36,7 @@ class MutationTests(unittest.TestCase):
         self.assertEqual(labels['mutation:boundary-nudge'], 'unknown')
 
     def test_missing_original_is_generation_failure(self):
-        (self.root / 'audit.yaml').write_text('required_artifacts:\n  - /app/missing\n')
+        (self.root / 'task.toml').write_text('artifacts = ["/app/missing"]\n')
         cases = mutations(load(self.root))
         failure = next(c for c in cases if c.name == 'mutation:restore-artifact:/app/missing')
         self.assertEqual(failure.label, 'generation-failed')
@@ -43,3 +44,30 @@ class MutationTests(unittest.TestCase):
         before = (self.root / 'solution/solve.sh').read_bytes()
         failure.setup(self.root)
         self.assertEqual(before, (self.root / 'solution/solve.sh').read_bytes())
+
+    def test_reference_unreadable(self):
+        package = load(self.root)
+        with patch.object(Path, 'read_text', side_effect=PermissionError('denied')):
+            case = mutations(package)[0]
+        self.assertEqual(case.name, 'mutation:generation-failed:reference')
+        self.assertEqual(case.label, 'generation-failed')
+
+    def test_boundary_comparisons_and_shift(self):
+        solution = self.root / 'solution/solve.sh'
+        for expr in ('n != 2', '2 <= n', 'n >= 2', 'n > 2'):
+            solution.write_text(f'python3 -c "print({expr})"\n')
+            self.assertIn('mutation:boundary-nudge', [c.name for c in mutations(load(self.root))])
+        solution.write_text('python3 -c "print(1 << 2)"\n')
+        self.assertNotIn('mutation:boundary-nudge', [c.name for c in mutations(load(self.root))])
+
+    def test_truncate_starts_at_first_code(self):
+        (self.root / 'solution/solve.sh').write_text('# canary\n#!/bin/bash\n\necho hello\necho next\n')
+        self.assertIn('mutation:truncate-solve:4', [c.name for c in mutations(load(self.root))])
+
+    def test_restore_nested_environment_artifact(self):
+        (self.root / 'task.toml').write_text('artifacts = ["/app/pkg/out"]\n')
+        (self.root / 'environment/pkg').mkdir()
+        (self.root / 'environment/pkg/out').write_text('original')
+        cases = mutations(load(self.root))
+        case = next(c for c in cases if c.name == 'mutation:restore-artifact:/app/pkg/out')
+        self.assertEqual(case.label, 'must-reject')

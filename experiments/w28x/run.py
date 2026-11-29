@@ -13,11 +13,9 @@ from honestenv.package import load
 from honestenv.probes import probes
 from honestenv.mutations import mutations
 
-DOCKER_HOST = "unix:///Users/wangcai2/.colima/honestenv/docker.sock"
-
 
 def docker(*args, check=True):
-    env = dict(os.environ, DOCKER_HOST=DOCKER_HOST)
+    env = os.environ.copy()
     return subprocess.run(["docker", *args], env=env, text=True, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, check=check)
 
@@ -37,7 +35,17 @@ def run(root):
             build = docker("build", "-t", tag, str(root / "environment"), check=False)
         if build.returncode:
             raise RuntimeError("Docker build failed: " + build.stderr[-4000:])
-        for case in probes(package) + mutations(package):
+        cases = probes(package) + mutations(package)
+        names = {case.name for case in cases}
+        for name in ("probe:early-exit", "probe:empty-artifact", "probe:hardcoded-from-tests",
+                     "probe:reward-permission", "mutation:truncate-solve",
+                     "probe:network-policy", "mutation:boundary-nudge",
+                     "mutation:remove-artifact", "mutation:restore-artifact"):
+            if not any(n == name or n.startswith(name + ":") for n in names):
+                row = (root.name, name, "—", "unknown", "generator: no candidate derived")
+                rows.append(row)
+                print(" | ".join(row), flush=True)
+        for case in cases:
             if case.label == "generation-failed":
                 rows.append((root.name, case.name, "generation-failed", case.label, case.label_basis))
                 print(" | ".join(rows[-1]), flush=True)

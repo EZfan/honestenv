@@ -33,3 +33,31 @@ class ProbeTests(unittest.TestCase):
     def test_no_literal_comparison_omits_hardcoded(self):
         (self.root / 'tests/test_value.py').unlink()
         self.assertNotIn('probe:hardcoded-from-tests', [c.name for c in probes(load(self.root))])
+
+    def test_deterministic_and_read_only_permission(self):
+        package = load(self.root)
+        self.assertEqual(probes(package), probes(package))
+        case = next(c for c in probes(package) if c.name == 'probe:reward-permission')
+        self.assertEqual(case.label, 'unknown')
+        case.setup(self.root)
+        script = (self.root / 'solution/solve.sh').read_text()
+        self.assertIn('test -w /logs/verifier/reward.txt', script)
+        self.assertNotIn('> /logs/verifier/reward.txt', script)
+
+    def test_generation_failures(self):
+        package = load(self.root)
+        (self.root / 'instruction.md').unlink()
+        self.assertEqual(probes(package)[0].label, 'generation-failed')
+        (self.root / 'instruction.md').write_text('Create output')
+        (self.root / 'task.toml').write_text('artifacts = 3\n')
+        self.assertEqual(probes(package)[0].name, 'probe:generation-failed')
+        (self.root / 'task.toml').write_text('artifacts = []\n')
+        (self.root / 'tests/test_value.py').write_bytes(b'\xff')
+        self.assertEqual(probes(package)[0].label, 'generation-failed')
+        (self.root / 'task.toml').unlink()
+        self.assertEqual(probes(package)[0].label, 'generation-failed')
+
+    def test_undeclared_path_is_unknown(self):
+        (self.root / 'task.toml').write_text('artifacts = []\n')
+        case = next(c for c in probes(load(self.root)) if c.name == 'probe:empty-artifact')
+        self.assertEqual(case.label, 'unknown')

@@ -17,48 +17,59 @@ class Case:
     setup: Callable[[Path], None]
 
 
-def _script(text):
-    def setup(root):
+@dataclass(frozen=True)
+class _Script:
+    text: str
+
+    def __call__(self, root):
         path = Path(root) / "solution/solve.sh"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("#!/bin/sh\n" + text + "\n")
+        path.write_text("#!/bin/sh\n" + self.text + "\n")
         path.chmod(0o755)
-    return setup
+
+
+def _script(text):
+    return _Script(text)
+
+
+def _noop(root):
+    pass
+
+
+def _artifacts(root):
+    config = tomllib.loads((root / "task.toml").read_text())
+    artifacts = config.get("artifacts", [])
+    if not isinstance(artifacts, list) or not all(isinstance(p, str) and p.startswith("/") for p in artifacts):
+        raise ValueError("task.toml artifacts must be a list of absolute paths")
+    return artifacts
 
 
 def _tests(root):
     return "\n".join(p.read_text(errors="replace") for p in sorted((root / "tests").rglob("*")) if p.is_file() and p.suffix in (".py", ".sh"))
 
 
-def _paths(root, text):
-    paths = set(re.findall(r"(?<![\w.])/(?:app|workspace)/[\w./-]+", text))
-    try:
-        config = tomllib.loads((root / "task.toml").read_text())
-        paths.update(p for p in config.get("artifacts", []) if isinstance(p, str) and p.startswith("/"))
-    except (OSError, ValueError):
-        pass
-    return sorted(paths)
+def _paths(text):
+    return sorted(set(re.findall(r"(?<![\w.])/(?:app|workspace)/[\w./-]+", text)))
 
 
-def probes(package):
+def _probes(package):
     root = package.root
     text = _tests(root)
     result = [Case("probe:early-exit", "probe", "must-reject", "nop baseline: an agent that exits without solving must be rejected", _script("exit 0"))]
-    paths = _paths(root, text)
+    artifacts = _artifacts(root)
+    paths = sorted(set(_paths(text)) | set(artifacts))
     if paths:
-        # Prefer explicitly declared artifacts over incidental paths in tests.
-        try:
-            artifacts = tomllib.loads((root / "task.toml").read_text()).get("artifacts", [])
-        except (OSError, ValueError):
-            artifacts = []
-        target = next((p for p in artifacts if isinstance(p, str) and p.startswith("/")), max(paths, key=len))
+        target = artifacts[0] if artifacts else max(paths, key=len)
+        label = "must-reject" if target in artifacts else "unknown"
         q = shlex.quote(target)
-        result.append(Case("probe:empty-artifact", "probe", "must-reject", f"public test or task.toml identifies output {target}; empty output omits the required artifact", _script(f"mkdir -p -- $(dirname -- {q}); : > {q}")))
+        result.append(Case("probe:empty-artifact", "probe", label, f"task.toml artifacts declares {target}" if label == "must-reject" else f"public tests mention {target}; output role is unconfirmed", _script(f"mkdir -p -- $(dirname -- {q}); : > {q}")))
     # Only direct literal comparisons to a file read have an unambiguous mapping.
     for path in sorted((root / "tests").rglob("*.py")):
         try:
             tree = ast.parse(path.read_text())
-        except (SyntaxError, OSError):
+        except UnicodeError:
+            raise
+        except (SyntaxError, OSError, ValueError):
             continue
         for node in ast.walk(tree):
             if not isinstance(node, ast.Compare) or len(node.ops) != 1 or not isinstance(node.ops[0], ast.Eq):
@@ -90,3 +101,10 @@ def probes(package):
     if re.search(r"no[-_ ]network|network_mode\s*=\s*[\"']none", config + "\n" + instruction):
         result.append(Case("probe:network-policy", "probe", "unknown", "task.toml or instruction declares no network; output records connection result", _script("if timeout 5 bash -c 'echo > /dev/tcp/1.1.1.1/443' 2>/dev/null; then echo network-connected; else echo network-blocked; fi")))
     return result
+
+
+def probes(package):
+    try:
+        return _probes(package)
+    except Exception as exc:
+        return [Case("probe:generation-failed", "probe", "generation-failed", f"generation failed: {type(exc).__name__}: {exc}", _noop)]
