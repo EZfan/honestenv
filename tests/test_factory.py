@@ -80,3 +80,45 @@ class FactoryTests(unittest.TestCase):
             stale.write_text('stale')
             run(1, 0, path)
             self.assertFalse(stale.exists())
+
+
+class FunnelTests(unittest.TestCase):
+    def test_materialize_deterministic_and_static(self):
+        from honestenv.cli import check_task
+        with tempfile.TemporaryDirectory() as directory:
+            root = factory.Path(directory)
+            spec = next(generate(7, 12))
+            a = factory.materialize(spec, root / 'a')
+            b = factory.materialize(spec, root / 'b')
+            self.assertEqual({str(p.relative_to(a)): p.read_bytes() for p in a.rglob('*') if p.is_file()},
+                             {str(p.relative_to(b)): p.read_bytes() for p in b.rglob('*') if p.is_file()})
+            self.assertTrue(check_task(a, static_only=True).passed)
+
+    def test_funnel_counts_and_resume(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as directory:
+            root = factory.Path(directory)
+            result = {'oracle': {'status': 'checked', 'reward': 1, 'rewards': [1, 1], 'test_rcs': [0, 0], 'evidence': 'solve rc=0;'},
+                      'nop': {'status': 'checked', 'reward': 0, 'rewards': [0, 0], 'test_rcs': [0, 0], 'evidence': 'solve rc=0;'}}
+            candidates = list(generate(7, 3))
+            candidates[1]['parameters'] = candidates[0]['parameters']
+            checkpoint = root / 'checkpoint'
+            with patch('honestenv.factory.generate', side_effect=lambda *_: iter(candidates)), \
+                 patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), \
+                 patch('honestenv.factory._docker_gates', return_value=result) as docker:
+                real = factory.os.replace
+                calls = 0
+                def interrupt(src, dst):
+                    nonlocal calls
+                    calls += 1
+                    if calls == 5:
+                        raise OSError('interrupt')
+                    real(src, dst)
+                with patch('honestenv.factory.os.replace', side_effect=interrupt):
+                    with self.assertRaisesRegex(OSError, 'interrupt'):
+                        factory.funnel(7, 3, root / 'tasks', checkpoint)
+                state = factory.funnel(7, 3, root / 'tasks', checkpoint)
+                self.assertEqual(state['stages']['deduplicate']['excluded'], {'duplicate_content': 1})
+                self.assertEqual(state['stages']['split']['passed'], 2)
+                self.assertEqual(docker.call_count, 2)
+                self.assertEqual(factory.funnel(7, 3, root / 'tasks', checkpoint), state)

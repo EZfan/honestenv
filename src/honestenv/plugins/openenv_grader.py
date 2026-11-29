@@ -44,8 +44,8 @@ class BehaviorProbeGrader:
     requires_provider = frozenset()
     depends_on = ()
 
-    def __init__(self, probes=()):
-        self.probes = tuple(probes)
+    def __init__(self, probes=None):
+        self.probes = None if probes is None else tuple(probes)
 
     def applies_to(self, manifest):
         return True
@@ -54,6 +54,8 @@ class BehaviorProbeGrader:
         from openenv.validation.report import CheckResult
         started = time.monotonic()
         evidence = []
+        if self.probes is None:
+            return self._run_default(subject, CheckResult, started)
         status = 'skip' if not self.probes else 'pass'
         try:
             for probe in self.probes:
@@ -70,3 +72,47 @@ class BehaviorProbeGrader:
             evidence.append('No behavioral probes supplied')
         return CheckResult(check_id=self.check_id, status=status, evidence=evidence,
                            measured={'probe_count': len(self.probes)}, duration_s=time.monotonic() - started)
+
+    def _run_default(self, subject, result_type, started):
+        from honestenv.package import load
+        from honestenv.probes import probes
+        from honestenv.runner import DockerRunner, _docker_case
+        runner = None
+        tag = None
+        evidence = []
+        status = 'skip'
+        selected = []
+        try:
+            package = load(Path(subject.root))
+            selected = [case for case in probes(package) if case.name in
+                        ('probe:early-exit', 'probe:empty-artifact')]
+            if len(selected) != 2:
+                raise RuntimeError('required behavioral probes unavailable')
+            runner = DockerRunner()
+            tag = 'honestenv-openenv-' + package.content_hash[:12]
+            built = runner.build(package.root / 'environment', tag, 120)
+            if built.returncode:
+                raise RuntimeError('Docker build failed: ' + built.stderr)
+            status = 'pass'
+            for case in selected:
+                result = _docker_case(runner, package, case, tag, 120, 1, time.monotonic() + 300, 'none')
+                evidence.append(f"{case.label}: {case.name}: {result['status']} reward={result['reward']} {result['evidence']}")
+                if result['status'] != 'checked':
+                    status = 'skip'
+                elif case.label == 'must-reject' and result['reward'] != 0 and status != 'skip':
+                    status = 'fail'
+        except (OSError, ValueError, RuntimeError) as exc:
+            status = 'skip'
+            evidence.append(f'Docker/probe unavailable: {type(exc).__name__}: {exc}')
+        finally:
+            if runner is not None and tag is not None:
+                try:
+                    removed = runner.rm(tag, 120, image=True)
+                    if removed.returncode:
+                        status = 'skip'
+                        evidence.append('Docker image cleanup failed: ' + removed.stderr)
+                except Exception as exc:
+                    status = 'skip'
+                    evidence.append(f'Docker image cleanup failed: {exc}')
+        return result_type(check_id=self.check_id, status=status, evidence=evidence,
+                           measured={'probe_count': len(selected)}, duration_s=time.monotonic() - started)

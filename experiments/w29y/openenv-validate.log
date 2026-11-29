@@ -1,0 +1,77 @@
+$ DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock /private/tmp/honestenv-openenv-venv/bin/openenv validate packs/vertical_sql_pilot/precision-window --sandbox docker
+Validation report for packs/vertical_sql_pilot/precision-window (signature: task.toml)
+  policy v2 · levels run: static
+  FAIL  static.manifest (0.00s)
+          invalid trusted Harbor contract (FileNotFoundError)
+          remediation: supply explicit reward/resources in validation/openenv.json
+  SKIP  static.reproducible_build (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.image_hygiene (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.layout (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.sbom (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.oci_labels (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.resource_declaration (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.timeout_ceiling (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.dependency_pinning (0.00s)
+          unmet dependency: valid manifest
+  SKIP  static.task_distribution_pinning (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.startup (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.reward_well_formed (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.rubric_introspectable (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.observation_schema (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.state_contract (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.trajectory_record (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.reward_attribution (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.tool_declaration_accuracy (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.task_declaration_accuracy (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.seed_control (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.episode_determinism (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.network_policy (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.host_containment (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.resource_bounds (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.episode_isolation (0.00s)
+          unmet dependency: valid manifest
+  SKIP  runtime.oracle_containment (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.oracle_max (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.floor_gap (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.canary_floor (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.no_solution_leakage (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.verifier_determinism (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.verifier_portability (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.resource_envelope (0.00s)
+          unmet dependency: valid manifest
+  SKIP  semantic.replayability (0.00s)
+          unmet dependency: valid manifest
+Verdict: FAIL
+
+The CLI report above did not execute third-party entry points: OpenEnv 0.15.0's Harbor validation registry does not call load_entry_points. The following is a separate direct invocation of the installed graders using OpenEnv's real CheckResult; it is not CLI output.
+PASS static.honestenv_incremental []
+PASS semantic.honestenv_probes ['probe:early-exit: checked reward=0.0 solve rc=0; ', 'probe:empty-artifact: checked reward=0.0 solve rc=0; ']

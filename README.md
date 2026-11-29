@@ -40,9 +40,9 @@ The generated task is local to your current directory. Full checks require Docke
 | Harbor `lint` | Checks task configuration, isolation, image pinning, and common runtime risks; honestenv reuses it. |
 | OpenEnv `openenv validate` | Validates environment structure and operability; its Harbor binding supports semantic checks subject to the execution environment. |
 | honestenv 0.1.1 | Adds factory policy, Docker oracle/nop gates, checked snapshot packing, and manifest verification. |
-| honestenv planned | Behavioral counterexamples, shortcut probes, evidence-pack replay, and post-fix regression gates are not 0.1.1 features. |
+| honestenv main (unreleased) | Adds static, Docker and full audit tiers, deterministic probes and mutations, repeats and resume, and evidence-pack replay. |
 
-OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's pinned Harbor 0.27.0. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects.
+OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's pinned Harbor 0.27.0. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0’s CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv’s graders are invoked directly in tests.
 
 ## Workflow
 
@@ -54,13 +54,17 @@ flowchart TD
     D["Pack / Verify-pack"]
     E([CI Regression])
 
-    F["Behavioral Counterexamples & Probes"]
-    G["Evidence Pack & Replay"]
-    F -. planned .-> G
+    F["Audit probes & mutations<br/>audit --tier docker|full"]
+    G["Evidence-run & replay<br/>Selected Harbor case"]
+    H["Adversarial exploration & model calibration"]
+    I["Automated post-fix regression gates"]
 
     A --> B --> C --> D --> E
-    C -. planned .-> F
-    G -. planned .-> E
+    A --> F
+    A --> G
+    F -. planned .-> H
+    G -. planned .-> I
+    I -. planned .-> E
 
     classDef entry fill:#e8eef6,stroke:#526b85,color:#172b3e
     classDef gate fill:#e8f2ed,stroke:#567b69,color:#18382b
@@ -69,10 +73,12 @@ flowchart TD
     class A entry
     class B,C gate
     class D,E output
-    class F,G planned
+    class F gate
+    class G output
+    class H,I planned
 ```
 
-Solid arrows show an available check and CI path; dashed arrows are planned capabilities. Today `verify-pack` checks the manifest and content hashes; it does not replay runtime evidence.
+Solid arrows show available paths; dashed arrows are planned. `evidence-run` retains selected Harbor cases under the conditions described in [evidence replay](docs/evidence-replay.md), and `replay` reruns a retained snapshot. `verify-pack` checks manifests and hashes separately.
 
 ## Checkout examples
 
@@ -114,6 +120,9 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 | `test-gates` | Check tasks under `tasks/`. |
 | `pack` | Check and pack a private snapshot. |
 | `verify-pack` | Verify the manifest and content hashes without Docker. |
+| `audit` | Run bounded static and Docker audits. |
+| `evidence-run` | Run a selected Harbor case and optionally retain evidence. |
+| `replay` | Replay a retained evidence pack. |
 
 ## CLI
 
@@ -125,6 +134,9 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
 - `honestenv verify-pack <dataset-dir>` checks the manifest, task hashes, schema versions, and unlisted task directories without running Harbor or Docker. The recorded tool version is provenance and need not match the running version.
+- `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit; `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop plus `probes(package)` and `mutations(package, seed)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version and plan version; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines. See [audit guide](docs/audit.md).
+- `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` runs a selected Harbor case and retains evidence on failure, invalid reward or disagreement; the flag forces retention. The destination must not exist.
+- `honestenv replay <pack>` verifies the snapshot hash and reruns the retained case through Harbor; compare its reward with the stored report separately. Replay only trusted packs.
 
 The manifest is a JSON object with a `tasks` object keyed by task directory name.
 Each entry contains `content_sha256`, `schema_version`, `checked_at` (UTC
@@ -210,16 +222,19 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
+- Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
+- Literal extraction from tests is conservative and may derive no candidate.
+- Verifiers that install dependencies over the network need explicit `--allow-network`.
 - **HE-003:** Static heuristics can produce false positives, including `date` in comments; passing checks does not prove a verifier correct.
 - **v0.1.x:** Improve the reproducible CLI, rule IDs, and explicit result states.
-- **v0.5 (planned):** Versioned quality profiles, case and evidence schemas, and independent compatibility tests.
+- **v0.5 (planned):** Versioned quality profiles and independent compatibility tests.
 - **v1.0 (planned):** Explore extension interfaces, migration policies, and interoperability across implementations; multi-party adoption still needs evidence.
 
 </details>
 
 ## Status
 
-Version 0.1.1 includes static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten shipped tasks.
+0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; main since then adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings.
 
 ## License
 

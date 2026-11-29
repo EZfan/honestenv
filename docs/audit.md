@@ -1,0 +1,58 @@
+# Audit guide
+
+`honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The CLI defaults to static, one worker, 1,000 cases, a 60-second timeout, one repeat and seed 0.
+
+- `static` (also spelled `fast`) runs schema, lint and factory baseline checks. Its timeout is a shared deadline; `--max-cases` bounds checks scheduled in one invocation.
+- `docker` builds the task environment and directly runs nop, probes and mutations in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
+- `full` combines static checks and the Docker cases. The Docker tiers use `--timeout-sec` for individual Docker operations and `--budget` as a wall-clock scheduling deadline; in-flight work can exceed the budget. `--workers` controls concurrency and `--max-cases` limits scheduled work.
+
+Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier in the same case container after one solution run, clearing the old reward each time. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`.
+
+## Cases and labels
+
+`honestenv.probes.Case` has five fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy. The five built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, and network policy. The latter probes are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate.
+
+- `must-reject`: every reward must be 0.
+- `must-accept`: every reward must be 1.
+- `unknown`: record observations without asserting a required reward.
+- `generation-failed`: candidate generation failed; no execution is attempted.
+
+A checked must-* case passes only when all rewards match its expected value. Audit exit 0 additionally requires completion and, for checked cases, zero verifier exit codes and no missing rewards; generation failures do not themselves fail the command. Exit 1 indicates a failure or incomplete run; exit 2 indicates invalid parameters or a state-file error. Results can have `checked`, `generation-failed`, `budget-skipped`, `timeout`, or `error` status.
+
+A custom probe or mutation can return a `Case` like this:
+
+```python
+from pathlib import Path
+from honestenv.probes import Case
+
+
+def setup(root: Path) -> None:
+    script = root / "solution" / "solve.sh"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    script.write_text("#!/bin/sh\nexit 0\n")
+    script.chmod(0o755)
+
+
+def custom_probe(package):
+    return Case("probe:custom", "probe", "must-reject",
+                "a no-op must be rejected", setup)
+```
+
+`package` is a loaded task package, with `package.root` pointing to its source. The example's setup changes the copied task, not the source. To run it in the current implementation, integrate the returned case into the case list in `runner._docker_audit` alongside `probes(package)` and `mutations(package, seed=seed)`; there is no CLI registration hook. A mutation can use the same protocol with `kind="mutation"` and derive its setup from the package and seed.
+
+## Resume and costs
+
+`--resume` reuses compatible checked results and retries unfinished work. Identity includes task paths and content hashes, normalized tier, tool version and plan version. Docker/full identity also includes seed and network; a mismatch or malformed state exits 2. Docker results also check the repeat count before reuse. Static's `static` and `fast` share the normalized `fast` identity; seed and network do not affect static identity.
+
+Docker/full `summary.packages` records per-package `build_s`; `summary.totals` records `build_s`, `solve_s`, `verify_s`, `containers`, `wall_s`, `judgment_changes`, and `runtime_anomalies`. These are measurements of that invocation and retained results, not a guarantee of future cost.
+
+This excerpt is from a local static run on `tasks/version-compare`; Harbor was absent on PATH, so lint produced an error even though the plan completed:
+
+```json
+"version-compare:lint": {
+  "status": "error",
+  "reason": "[Errno 2] No such file or directory: 'harbor'"
+}
+```
+
+For Harbor-backed evidence packs, see [evidence replay](evidence-replay.md); replay executes the bundled task, so use only trusted packs.

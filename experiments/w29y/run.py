@@ -1,0 +1,32 @@
+from pathlib import Path
+import tempfile
+import os
+import shutil
+import time
+from honestenv.factory import funnel
+
+if not shutil.which('harbor') and Path('/private/tmp/honestenv-v05-venv/bin/harbor').exists():
+    os.environ['PATH'] = '/private/tmp/honestenv-v05-venv/bin:' + os.environ.get('PATH', '')
+started = time.monotonic()
+with tempfile.TemporaryDirectory(prefix='honestenv-w29y-', dir='/private/tmp') as directory:
+    root = Path(directory)
+    state = funnel(7, 12, root / 'tasks', root / 'checkpoint.json')
+    rows = []
+    for item in state['items']:
+        stages = item['stages']
+        docker = stages.get('docker', {}).get('data', {})
+        def reward(name):
+            return str(docker.get(name, {}).get('reward', '-'))
+        def status(name):
+            return ('pass' if stages[name]['passed'] else 'fail') if name in stages else '-'
+        repeat = stages.get('stability', {}).get('data', {})
+        split = stages.get('split', {}).get('data', {}).get('split', '-')
+        seconds = sum(x['seconds'] for x in stages.values())
+        rows.append(f"| {item['spec']['id']} | {status('materialize')} | {status('static')} | {reward('oracle')} | {reward('nop')} | {repeat or '-'} | {split} | {item['reason'] or '-'} | {seconds:.2f} |")
+    table = '\n'.join(['| spec | materialize | static | oracle | nop | repeats | split | excluded reason | 秒 |', '|---|---|---|---|---|---|---|---|---|', *rows])
+    wall = time.monotonic() - started
+    report = f'# W29Y funnel run\n\nseed=7, count=12; wall={wall:.2f}s. Docker host: colima-honestenv.\n\n{table}\n\nStage counts: `{state["stages"]}`\n'
+    Path('experiments/w29y/RESULTS.md').write_text(report)
+    print(report)
+    if sum('split' in x['stages'] and x['stages']['split']['passed'] for x in state['items']) < 5:
+        raise SystemExit('fewer than five completed')
