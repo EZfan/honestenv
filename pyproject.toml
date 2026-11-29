@@ -33,3 +33,7 @@ where = ["src"]
 
 [tool.setuptools.dynamic]
 version = {attr = "honestenv.__version__"}
+
+[project.entry-points."openenv.validation.graders"]
+honestenv_incremental = "honestenv.plugins.openenv_grader:HonestEnvGrader"
+honestenv_probes = "honestenv.plugins.openenv_grader:BehaviorProbeGrader"
