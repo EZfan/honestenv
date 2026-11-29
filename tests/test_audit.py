@@ -1,54 +1,63 @@
+import contextlib
+import io
 import json
+import subprocess
+import sys
+import tempfile
+import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-import pytest
-
-from honestenv.mutations import mutate, replay
-from honestenv.probes import make_case, probes
 from honestenv.runner import audit
 from honestenv.types import GateReport
+import honestenv.cli as cli
 
 
-def test_mutations_replay_and_labels():
-    m = mutate('limit = 3', 'off_by_one_boundary', target='3', replacement='4', label='incorrect', label_basis='spec boundary')
-    assert m.result == 'limit = 4'
-    assert replay(m) == m
-    assert mutate('a a', 'omit_requirement', target='a').label == 'generation_failed'
-    with pytest.raises(ValueError):
-        mutate('3', 'off_by_one_boundary', target='3', replacement='5')
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.task = self.root / 'task'
+        self.task.mkdir()
+        (self.task / 'task.toml').write_text('')
+        self.state = self.root / 'state.json'
+        self.report = GateReport('test', True, 'ok')
 
+    def test_budget_resume_and_content_identity(self):
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
+            self.assertFalse(audit(self.task, self.state, max_cases=2)['complete'])
+            result = audit(self.task, self.state, resume=True)
+            self.assertTrue(result['complete'])
+            self.assertEqual(json.loads(self.state.read_text()), result)
+            (self.task / 'task.toml').write_text('changed')
+            with self.assertRaises(ValueError):
+                audit(self.task, self.state, resume=True)
 
-def test_probe_cases_are_unknown_by_default():
-    items = probes('OK')
-    assert len(items) == 6
-    case = make_case(items[0], task_id='t', task_version='1', spec_ref='spec', spec_sha256='abc', artifact_ref='a')
-    assert case.expected == 'unknown'
-    assert items[0].artifact.endswith('exit 0\n')
+    def test_resume_retries_error(self):
+        with patch('honestenv.runner.check_schema', side_effect=[RuntimeError('failure'), self.report]) as schema, patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
+            first = audit(self.task, self.state)
+            self.assertEqual(first['results']['task:schema']['status'], 'error')
+            result = audit(self.task, self.state, resume=True)
+            self.assertEqual(result['results']['task:schema']['status'], 'checked')
+            self.assertEqual(schema.call_count, 2)
 
+    def test_lint_subprocess_timeout(self):
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.harbor_cli.subprocess.run', side_effect=subprocess.TimeoutExpired('harbor', 0.1)):
+            result = audit(self.task, self.state, timeout_sec=1)
+            self.assertEqual(result['results']['task:lint']['status'], 'timeout')
 
-def test_audit_budget_resume_and_content_identity(tmp_path, monkeypatch):
-    task = tmp_path / 'task'
-    task.mkdir()
-    (task / 'file').write_text('one')
-    import honestenv.runner as runner
-    for name in ('check_schema', 'check_lint', 'check_baseline'):
-        monkeypatch.setattr(runner, name, lambda package: GateReport('x', True, 'ok'))
-    path = tmp_path / 'state.json'
-    first = audit(task, path, max_cases=2, workers=2)
-    assert not first['complete']
-    result = audit(task, path, resume=True)
-    assert result['complete']
-    assert result['results']['probe:early_exit']['status'] == 'skipped'
-    assert json.loads(path.read_text()) == result
-    (task / 'file').write_text('two')
-    with pytest.raises(ValueError, match='does not match'):
-        audit(task, path, resume=True)
+    def test_corrupt_state_returns_exit_two(self):
+        for value in ('[]', '{"results": []}', '{"results": {"bad": []}}', '{'):
+            with self.subTest(value=value):
+                self.state.write_text(value)
+                with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--out', str(self.state), '--resume']), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(cli.run(), 2)
 
+    def test_cli_real_task_passes(self):
+        with patch.object(sys, 'argv', ['honestenv', 'audit', 'tasks/version-compare', '--out', str(self.state)]), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.run(), 0)
 
-def test_cli_audit_incomplete_returns_failure(tmp_path, monkeypatch, capsys):
-    import sys
-    import honestenv.cli as cli
-    monkeypatch.setattr(cli, 'audit', lambda *args, **kwargs: {'complete': False, 'results': {}})
-    monkeypatch.setattr(sys, 'argv', ['honestenv', 'audit', str(tmp_path), '--out', str(tmp_path / 'state')])
-    assert cli.run() == 1
-    assert json.loads(capsys.readouterr().out)['complete'] is False
+    def test_output_inside_task_rejected(self):
+        with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--out', str(self.task / 'state.json')]), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.run(), 2)

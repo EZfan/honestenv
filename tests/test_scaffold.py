@@ -32,9 +32,11 @@ class ScaffoldTest(unittest.TestCase):
             (harbor_cli.lint, [
                 parameter("task_dir", positional, annotation=Path),
                 parameter("extend_select_all", parameter.KEYWORD_ONLY, default=True, annotation=bool),
+                parameter("timeout", parameter.KEYWORD_ONLY, default=None, annotation=float | None),
             ], CommandResult),
             (schema.check_schema, [parameter("package", positional, annotation=TaskPackage)], GateReport),
-            (lint.check_lint, [parameter("package", positional, annotation=TaskPackage)], GateReport),
+            (lint.check_lint, [parameter("package", positional, annotation=TaskPackage),
+                               parameter("timeout", positional, default=None, annotation=float | None)], GateReport),
             (cli.main, [], None),
         ]
         for function, parameters, return_type in expected:

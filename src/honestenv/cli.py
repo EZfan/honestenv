@@ -208,7 +208,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 1
+        return 2 if args.command == "audit" else 1
 
 
 def main() -> None:

@@ -1,7 +1,7 @@
-"""Bounded, resumable audit of static checks and explicitly unexecuted cases."""
 import hashlib
 import json
 import os
+import subprocess
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -12,68 +12,87 @@ from .gates.schema import check_schema
 from .gates.lint import check_lint
 from .gates.baseline import check_baseline
 from .package import load, content_hash
-from .probes import probes
 
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False) -> dict:
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
         raise ValueError('invalid audit budget or tier')
-    package = load(task_dir)
-    identity = {'task_sha256': package.content_hash, 'tier': tier, 'version': __version__, 'plan_version': '1'}
+    if (task_dir / 'task.toml').is_file():
+        task_dirs = [task_dir]
+    elif task_dir.is_dir():
+        task_dirs = sorted(path for path in task_dir.iterdir() if path.is_dir() and (path / 'task.toml').is_file())
+    else:
+        task_dirs = []
+    if not task_dirs:
+        raise ValueError('no task packages found')
+    packages = [load(path) for path in task_dirs]
+    if any(state_path.resolve().is_relative_to(package.root) for package in packages):
+        raise ValueError('output state must be outside audited packages')
+    identity = {'tasks': {str(package.root): package.content_hash for package in packages},
+                'tier': tier, 'version': __version__, 'plan_version': '2'}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
         state = json.loads(state_path.read_text(encoding='utf-8'))
-        if state.get('cache_key') != key or state.get('identity') != identity or not isinstance(state.get('results'), dict):
+        if (not isinstance(state, dict) or not isinstance(state.get('results'), dict)
+                or any(not isinstance(result, dict) for result in state['results'].values())):
+            raise ValueError('invalid resume state')
+        if state.get('cache_key') != key or state.get('identity') != identity:
             raise ValueError('resume state does not match task and plan')
+
     def save():
         state_path.parent.mkdir(parents=True, exist_ok=True)
-        fd, temp = tempfile.mkstemp(prefix='.audit-', dir=state_path.parent)
+        descriptor, temporary = tempfile.mkstemp(prefix='.audit-', dir=state_path.parent)
         try:
-            with os.fdopen(fd, 'w', encoding='utf-8') as f:
-                json.dump(state, f, indent=2)
-                f.write('\n')
-            os.replace(temp, state_path)
+            with os.fdopen(descriptor, 'w', encoding='utf-8') as output:
+                json.dump(state, output, indent=2)
+                output.write('\n')
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, state_path)
         finally:
-            if os.path.exists(temp):
-                os.unlink(temp)
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+
     checks = {'schema': check_schema, 'lint': check_lint, 'baseline': check_baseline}
-    plan = list(checks) + ['probe:' + p.name for p in probes('EXPECTED')]
-    if tier == 'full':
-        plan += ['mutation:' + n for n in ('omit_requirement', 'off_by_one_boundary', 'partial_regression', 'noop_stub')]
+    plan = [(f'{package.root.name}:{name}', package, name) for package in packages for name in checks]
     deadline = time.monotonic() + timeout_sec
     state['complete'] = False
     save()
-    pending = [name for name in plan if name not in state['results']][:max_cases]
-    # Checks are launched only while budget remains. Running checks cannot be
-    # forcibly stopped by a Python thread; incomplete work is never recorded as passing.
+    pending = [(key, package, name) for key, package, name in plan
+               if key not in state['results'] or state['results'][key].get('status') in ('error', 'timeout')][:max_cases]
     pool = ThreadPoolExecutor(max_workers=workers)
     futures = {}
     try:
-        for name in pending:
-            if time.monotonic() >= deadline:
+        for case_key, package, name in pending:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 break
-            if name in checks:
-                futures[pool.submit(checks[name], package)] = name
+            if name == 'lint':
+                futures[pool.submit(lambda package=package: check_lint(package, timeout=max(0.001, deadline - time.monotonic())))] = case_key
             else:
-                state['results'][name] = {'status': 'skipped', 'reason': 'requires task-specific artifact and independent label'}
-                save()
+                futures[pool.submit(checks[name], package)] = case_key
         try:
             for future in as_completed(futures, timeout=max(0, deadline - time.monotonic())):
-                name = futures[future]
+                case_key = futures[future]
                 try:
                     result = future.result()
-                    state['results'][name] = {'status': 'checked', 'passed': result.passed, 'details': result.details}
+                    state['results'][case_key] = {'status': 'checked', 'passed': result.passed, 'details': result.details}
+                except subprocess.TimeoutExpired:
+                    state['results'][case_key] = {'status': 'timeout'}
                 except Exception as error:
-                    state['results'][name] = {'status': 'error', 'reason': str(error)}
+                    state['results'][case_key] = {'status': 'error', 'reason': str(error)}
                 save()
         except TimeoutError:
-            pass
+            for future, case_key in futures.items():
+                if not future.done():
+                    state['results'][case_key] = {'status': 'timeout'}
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
-        if content_hash(package) != package.content_hash:
-            state['results']['integrity'] = {'status': 'error', 'reason': 'task content changed'}
-        state['complete'] = all(name in state['results'] for name in plan)
+        for package in packages:
+            if content_hash(package) != package.content_hash:
+                state['results'][f'{package.root.name}:integrity'] = {'status': 'error', 'reason': 'task content changed'}
+        state['complete'] = all(case_key in state['results'] for case_key, _, _ in plan)
         save()
     return state
