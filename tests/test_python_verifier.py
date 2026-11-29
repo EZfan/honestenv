@@ -44,6 +44,28 @@ class PythonVerifierTest(unittest.TestCase):
         self.assertFalse(self.warnings('# assert output.exists()\n'))
         self.assertFalse(self.warnings('assert ('))
 
+    def test_config_regex_comment_risk(self):
+        for method in ('search', 'findall', 'match'):
+            for source in (
+                f'assert re.{method}(r"rate=10r/s", config_text)',
+                f'text = Path("/etc/nginx/nginx.conf").read_text()\nassert re.{method}(r"rate=10r/s", text)',
+                f'output = subprocess.run(["nginx", "-T"]).stdout\nassert re.{method}(r"^rate=10r/s", output)',
+                f'assert re.{method}(pattern="rate=10r/s", string=config, flags=re.MULTILINE)',
+            ):
+                with self.subTest(source=source):
+                    self.assertTrue(any('HE-007: tests/verify.py:' in item for item in self.warnings(source)))
+
+    def test_safe_or_unrelated_regex(self):
+        for source in (
+            'assert re.search("rate", ordinary_text)',
+            'assert re.search(r"^rate=10r/s", config, re.MULTILINE)',
+            'assert re.findall(r"^rate=10r/s", config, flags=re.M | re.I)',
+            'clean = "\\n".join(line for line in config.splitlines() if not line.lstrip().startswith("#"))\nassert re.search("rate", clean)',
+            'clean = "\\n".join(line.split("#", 1)[0] for line in config.splitlines())\nassert re.search("rate", clean)',
+        ):
+            with self.subTest(source=source):
+                self.assertFalse(any('HE-007' in item for item in self.warnings(source)))
+
 
 if __name__ == '__main__':
     unittest.main()
