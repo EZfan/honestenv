@@ -2,7 +2,7 @@
 <p align="center">可验证的智能体任务，在交付前完成检查。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.1.1/"><img src="https://img.shields.io/badge/PyPI-0.1.1-blue" alt="PyPI 0.1.1"></a>
+  <a href="https://pypi.org/project/honestenv/0.2.0/"><img src="https://img.shields.io/badge/PyPI-0.2.0-blue" alt="PyPI 0.2.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -40,9 +40,9 @@ honestenv check tasks/my-task --static-only
 | Harbor `lint` | 检查任务配置、隔离、镜像固定及常见运行风险；honestenv 复用它。 |
 | OpenEnv `openenv validate` | 校验环境结构与运行能力；Harbor 绑定支持语义检查，但执行范围取决于运行环境。 |
 | honestenv 0.1.1 | 补充工厂策略、Docker oracle/nop 门禁、检查过的快照打包与清单核验。 |
-| honestenv main（未发布） | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
+| honestenv 0.2.0 | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
 
-OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 固定的 Harbor 0.27.0 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
+OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
 OpenEnv 0.15.0 的 CLI 不加载第三方 `openenv.validation.graders` entry points：其源码中的 `GraderRegistry.load_entry_points` 没有调用者。honestenv 的 graders 在测试中直接调用。
 
@@ -86,11 +86,13 @@ flowchart TD
 
 ## 题包与数据集
 
+四个题包共含 135 题，`tasks/` 下另有任务。
+
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md)：5 题，`audit/` 包含替代解、反例和重放说明。
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：尚未发布的本地数据集，由 `build.py` 从两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：[已发布的数据集](https://huggingface.co/datasets/EZfan/honestenv-sql-vertical)，由 `build.py` 从两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
 
 ## 检出示例
 
@@ -123,7 +125,7 @@ honestenv verify-pack dataset
 
 </details>
 
-## CLI 速查
+## CLI 概览
 
 | 命令 | 用途 |
 | --- | --- |
@@ -141,9 +143,9 @@ honestenv verify-pack dataset
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
 
-## CLI
+## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[W16](experiments/w16/) 本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
@@ -218,7 +220,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（[W16](experiments/w16/)）和扩展到 100 题以上（[W23](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
+- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。
@@ -232,7 +234,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 ## 状态
 
-0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；此后的 main 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。
+0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。
 
 ## 许可证
 

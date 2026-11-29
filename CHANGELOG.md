@@ -4,33 +4,37 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 
-- Freeze, verify, revise and retract versioned task packs, and bind trial records to task content.
+- Freeze, verify, revise and retract versioned task packs, and bind trial records to task content ([#60](https://github.com/EZfan/honestenv/pull/60)).
 
-- Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence.
-- Add a model-agnostic trial harness for local OpenAI-compatible models.
-- Add the factory funnel and default probes for the OpenEnv behavior grader (#52).
-- Add the 50-task SQL factory pack, lineage checks, and exposure records (#55).
-- Add a local SQL vertical dataset layout and deterministic builder (#56).
-- Warn about substring membership in Python verifier assertions (HE-008).
-- Derive unknown-label artifact candidates from instructions when no artifacts are declared.
-- Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison (#26).
-- Add bounded, resumable static audits and Docker/full execution tiers with budgets, repeats, and network control (#43, #45).
-- Add deterministic probes and semantic mutation operators for audit candidates (#46).
-- Add a five-task SQL vertical pilot with reference, alternative, and counterexample solutions (#44, #47).
-- Add Python verifier and configuration-comment heuristics (#35, #40).
-- Document Terminal-Bench full-scan evidence and findings, and local dataset preparation (#34, #39, #41, #48, #49).
+- Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence ([#57](https://github.com/EZfan/honestenv/pull/57)).
+- Add a model-agnostic trial runner for local OpenAI-compatible models ([#58](https://github.com/EZfan/honestenv/pull/58)).
+- Add the factory funnel and default probes for the OpenEnv behavior grader ([#52](https://github.com/EZfan/honestenv/pull/52)).
+- Add the 50-task SQL factory pack, lineage checks, and exposure records ([#55](https://github.com/EZfan/honestenv/pull/55)).
+- Add a local SQL vertical dataset layout and deterministic builder ([#56](https://github.com/EZfan/honestenv/pull/56)).
+- Warn about substring membership in Python verifier assertions (HE-008) ([#54](https://github.com/EZfan/honestenv/pull/54)).
+- Derive unknown-label artifact candidates from instructions when no artifacts are declared ([#54](https://github.com/EZfan/honestenv/pull/54)).
+- Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison ([#26](https://github.com/EZfan/honestenv/pull/26)).
+- Add bounded, resumable static audits and Docker/full execution tiers with budgets, repeats, and network control ([#43](https://github.com/EZfan/honestenv/pull/43), [#45](https://github.com/EZfan/honestenv/pull/45)).
+- Add deterministic probes and semantic mutation operators for audit candidates ([#46](https://github.com/EZfan/honestenv/pull/46)).
+- Add a five-task SQL vertical pilot with reference, alternative, and counterexample solutions ([#44](https://github.com/EZfan/honestenv/pull/44), [#47](https://github.com/EZfan/honestenv/pull/47)).
+- Add Python verifier and configuration-comment heuristics ([#35](https://github.com/EZfan/honestenv/pull/35), [#40](https://github.com/EZfan/honestenv/pull/40)).
+- Document Terminal-Bench full-scan evidence and findings, and local dataset preparation ([#34](https://github.com/EZfan/honestenv/pull/34), [#39](https://github.com/EZfan/honestenv/pull/39), [#41](https://github.com/EZfan/honestenv/pull/41), [#48](https://github.com/EZfan/honestenv/pull/48), [#49](https://github.com/EZfan/honestenv/pull/49)).
 
 ### Changed
 
-- Improve Compose diagnostics and verifier delegation checks, and warn on unanchored grep (#30).
-- Update the bilingual README navigation and workflow diagrams (#31, #36, #37).
+- Set the Harbor dependency range to `harbor>=0.27.0,<1.0`.
+- Add a `test-latest-harbor` CI job.
+- Improve Compose diagnostics and verifier delegation checks, and warn on unanchored grep ([#30](https://github.com/EZfan/honestenv/pull/30)).
+- Update the bilingual README navigation and workflow diagrams ([#31](https://github.com/EZfan/honestenv/pull/31), [#36](https://github.com/EZfan/honestenv/pull/36), [#37](https://github.com/EZfan/honestenv/pull/37)).
 
 ### Fixed
 
-- Create the reward parent directory before running the verifier (#54).
-- Restrict date and shuf nondeterminism checks to command positions and support local exemptions (#42).
+- Create the reward parent directory before running the verifier ([#54](https://github.com/EZfan/honestenv/pull/54)).
+- Restrict date and shuf nondeterminism checks to command positions and support local exemptions ([#42](https://github.com/EZfan/honestenv/pull/42)).
 
 ## 0.1.1
 
@@ -76,3 +80,5 @@ All notable changes to this project will be documented in this file. The format 
 - The `reservation-window` task.
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
+
+[0.2.0]: https://github.com/EZfan/honestenv/compare/v0.1.1...v0.2.0

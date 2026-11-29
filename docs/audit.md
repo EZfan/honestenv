@@ -1,6 +1,6 @@
 # Audit guide
 
-`honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The CLI defaults to static, one worker, 1,000 cases, a 60-second timeout, one repeat and seed 0.
+`honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The CLI defaults to static, concurrency of one, 1,000 cases, a 60-second timeout, one repeat and seed 0.
 
 - `static` (also spelled `fast`) runs schema, lint and factory baseline checks. Its timeout is a shared deadline; `--max-cases` bounds checks scheduled in one invocation.
 - `docker` builds the task environment and directly runs nop, probes and mutations in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
@@ -17,7 +17,7 @@ Docker uses `--network none` by default. `--allow-network` selects `bridge`, inc
 - `unknown`: record observations without asserting a required reward.
 - `generation-failed`: candidate generation failed; no execution is attempted.
 
-A checked must-* case passes only when all rewards match its expected value. Audit exit 0 additionally requires completion and, for checked cases, zero verifier exit codes and no missing rewards; generation failures do not themselves fail the command. Exit 1 indicates a failure or incomplete run; exit 2 indicates invalid parameters or a state-file error. Results can have `checked`, `generation-failed`, `budget-skipped`, `timeout`, or `error` status.
+A checked must-* case passes only when all rewards match its expected value. Audit exit 0 also requires completion and, for checked cases, zero verifier exit codes and no missing rewards; generation failures do not themselves fail the command. Exit 1 indicates a failure or incomplete run; exit 2 indicates invalid parameters or a state-file error. Results can have `checked`, `generation-failed`, `budget-skipped`, `timeout`, or `error` status.
 
 A custom probe or mutation can return a `Case` like this:
 
