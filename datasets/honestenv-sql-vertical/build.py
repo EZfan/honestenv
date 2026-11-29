@@ -1,6 +1,7 @@
 """Build deterministic, local Hugging Face JSONL rows from SQL packs."""
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -17,7 +18,7 @@ def task_row(path, metadata, source):
                 try:
                     content = raw.decode("utf-8")
                     if file.relative_to(path).as_posix() == "audit/REPLAY.md":
-                        content = content.replace("unix:///Users/wangcai2/.colima/honestenv/docker.sock", "<docker-socket>")
+                        content = re.sub(r"unix:///\S*?/docker\.sock", "<docker-socket>", content)
                 except UnicodeDecodeError:
                     content = "base64:" + base64.b64encode(raw).decode("ascii")
                 files[file.relative_to(path).as_posix()] = content

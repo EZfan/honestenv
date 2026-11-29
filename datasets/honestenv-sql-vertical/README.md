@@ -1,6 +1,6 @@
 ---
 license: apache-2.0
-language: en
+language: [en]
 size_categories:
   - n<1K
 tags:
@@ -8,6 +8,13 @@ tags:
   - agent-evaluation
   - sql
 pretty_name: honestenv SQL vertical tasks
+configs:
+  - config_name: default
+    data_files:
+      - split: train
+        path: data/train.jsonl
+      - split: eval
+        path: data/eval.jsonl
 ---
 
 # honestenv SQL vertical tasks
@@ -28,11 +35,11 @@ This dataset contains SQL tasks for evaluating agent environments. Each row cont
 | `task_toml` | Task configuration text. |
 | `files` | Map of relative paths to solution, test, environment and audit files. Binary files use a `base64:` prefix. |
 
-A reader may add null values for file paths absent from a row. Omit those values when reconstructing a task.
+Each row contains only the file paths present in its task.
 
 ## Source and splits
 
-The train split contains 45 tasks and the eval split contains 10. The `vertical_sql_factory` pack supplied 50 template-generated tasks using seed 17. The factory assigned whole families to splits: 40 tasks to train and 10 to eval. The `vertical_sql_pilot` pack supplied five train tasks. Treat all five pilot tasks as exposed because they were developed and reviewed without a separate exposure log. Check the factory exposure log before using eval for a new evaluation.
+The train split contains 45 tasks and the eval split contains 10. The `vertical_sql_factory` pack supplied 50 template-generated tasks using seed 17. The factory assigned whole families to splits: 40 tasks to train and 10 to eval. The `vertical_sql_pilot` pack supplied five train tasks. Treat all five pilot tasks as exposed because they were developed and reviewed without a separate exposure log. The factory exposure log is in `packs/vertical_sql_factory/lineage.json` in the source repository; it currently contains `exposure_log: []`.
 
 ## Load the data
 
@@ -53,7 +60,7 @@ Run this example from the dataset directory. For a downloaded copy, set the path
 
 ## Run and verify tasks
 
-Reconstruct a task directory from its `instruction`, `task_toml` and non-null `files` entries. Decode values prefixed with `base64:` before writing binary files. Then run:
+Reconstruct a task directory from its `instruction`, `task_toml` and `files` entries. Decode values prefixed with `base64:` before writing binary files. Then run:
 
 ```sh
 honestenv check /path/to/task --static-only
