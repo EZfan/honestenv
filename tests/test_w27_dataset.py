@@ -79,3 +79,19 @@ class DatasetTest(unittest.TestCase):
                 actual = (output / f'{split}.jsonl').read_bytes()
                 self.assertEqual(actual, (ROOT / 'datasets/honestenv-sql-vertical/data' / f'{split}.jsonl').read_bytes())
                 self.assertEqual(len(actual.splitlines()), count)
+
+    def test_publication_text_has_no_internal_markers(self):
+        import re
+        pattern = re.compile(r'/Users/|/private/(?:tmp|var)|wangcai|colima|orca|[Cc]odex|coordinator|worker|W[0-9]{2}|摸底|任务书|item [0-9]|PR #')
+        for path in (ROOT / 'datasets/honestenv-sql-vertical/README.md', ROOT / 'docs/hf-dataset.md', ROOT / 'docs/w28-hf-blog-draft.md'):
+            self.assertIsNone(pattern.search(path.read_text()), str(path))
+        for text in ('/app', '/tests/test.sh', '/logs/verifier', 'workspace', 'owner', 'task', 'agent', 'test', 'solution', 'environment', 'audit', 'train', 'eval', 'schema', 'Docker', 'Harbor', 'SQL', 'fixture', 'query', 'replay', 'dataset', 'factory', 'pilot'):
+            self.assertIsNone(pattern.search(text), text)
+
+    def test_data_has_no_local_identity(self):
+        import re
+        pattern = re.compile(r'/Users/|/private/(?:tmp|var)|wangcai|colima|localhost\.localdomain', re.I)
+        for path in (ROOT / 'datasets/honestenv-sql-vertical/data').glob('*.jsonl'):
+            self.assertIsNone(pattern.search(path.read_text()), str(path))
+        for text in ('/app', '/tests/test.sh', '/logs/verifier', 'workspace', 'owner', 'task', 'agent', '/app/query.sql', 'localhost', '127.0.0.1', 'Docker', 'Harbor', 'SQL', 'fixture', 'query', 'replay', 'dataset', 'factory', 'pilot', 'train', 'eval', 'test'):
+            self.assertIsNone(pattern.search(text), text)

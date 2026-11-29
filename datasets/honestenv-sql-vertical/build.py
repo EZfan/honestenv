@@ -16,6 +16,8 @@ def task_row(path, metadata, source):
                 raw = file.read_bytes()
                 try:
                     content = raw.decode("utf-8")
+                    if file.relative_to(path).as_posix() == "audit/REPLAY.md":
+                        content = content.replace("unix:///Users/wangcai2/.colima/honestenv/docker.sock", "<docker-socket>")
                 except UnicodeDecodeError:
                     content = "base64:" + base64.b64encode(raw).decode("ascii")
                 files[file.relative_to(path).as_posix()] = content

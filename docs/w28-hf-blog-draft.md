@@ -97,7 +97,7 @@ An independent replay rebuilt an image and created a new container for each cand
 
 ## Negative results belong in the record
 
-The rejected shard 1–5 candidates for `large-scale-text-editing`, `llm-inference-batching-scheduler`, `mailman`, `schemelike-metacircular-eval`, `torch-tensor-parallelism`, `tune-mjcf` and `winning-avg-corewars` show only that those candidates were rejected; they do not prove verifier completeness.
+The rejected shard 1 through 5 candidates for `large-scale-text-editing`, `llm-inference-batching-scheduler`, `mailman`, `schemelike-metacircular-eval`, `torch-tensor-parallelism`, `tune-mjcf` and `winning-avg-corewars` show only that those candidates were rejected; they do not prove verifier completeness.
 
 For `log-summary-date-ranges`, the tested empty CSV, partial CSV and incorrect count were rejected: no false acceptance was confirmed in those probes. That is not a proof of correctness across all inputs.
 
@@ -149,9 +149,9 @@ bash experiments/w25-round5c/replay.sh
 cd experiments/w25-round6 && ./replay.sh
 ```
 
-These paths are local research artifacts, not yet a public portable release. The round-4 report describes creating `/tmp/w25r4-docker/config.json` with the local Docker CLI plugin directory if needed. The scripts default to the local Colima Docker socket; adapt the Docker connection for another host. Builds and verifier dependency installation may need network access. The Harbor healthcheck build uses a temporary Dockerfile compatibility adjustment (`COPY` then `chmod`); the task verifier and assets are unchanged. Round 5A runs cases sequentially in the same container per task, replacing the candidate between cases; rounds 5B and 5C report fresh containers per candidate. For GSM8K, the round-2 report gives the archive URL, SHA-256 and probe commands. The report and logs document these runs. Portability and post-fix replay remain to be completed before publication.
+These paths are local research artifacts, not yet a public portable release. The round-4 report describes creating `/tmp/w25r4-docker/config.json` with the local Docker CLI plugin directory if needed. Configure the Docker connection for the host. Builds and verifier dependency installation may need network access. The Harbor healthcheck build uses a temporary Dockerfile compatibility adjustment (`COPY` then `chmod`); the task verifier and assets are unchanged. Round 5A runs cases sequentially in the same container per task, replacing the candidate between cases; rounds 5B and 5C report fresh containers per candidate. For GSM8K, the round-2 report gives the archive URL, SHA-256 and probe commands. The report and logs document these runs. Portability and post-fix replay remain to be completed before publication.
 
-The round-6 replay checks the bundled source manifest and requires the Docker daemon `colima-honestenv`. It overwrites files under its `results/` directory. The separately captured second-attempt logs are retained in `parallel-results/` and are not regenerated as a separate attempt. Mutable images and packages can change rerun results despite the pinned task source.
+The round-6 replay checks the bundled source manifest and requires Docker. It overwrites files under its `results/` directory. The separately captured second-attempt logs are retained in `parallel-results/` and are not regenerated as a separate attempt. Mutable images and packages can change rerun results despite the pinned task source.
 
 ## Where this fits alongside OpenEnv
 
