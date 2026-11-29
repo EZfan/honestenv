@@ -80,6 +80,14 @@ flowchart TD
 
 Solid arrows show available paths; dashed arrows are planned. `evidence-run` retains selected Harbor cases under the conditions described in [evidence replay](docs/evidence-replay.md), and `replay` reruns a retained snapshot. `verify-pack` checks manifests and hashes separately.
 
+The factory funnel runs generate → deduplicate → materialize → static → Docker (oracle and nop, with repeats) → stability → split. Checkpoints support resuming. Splits are assigned by family; `write_lineage` writes `lineage.json`, `honestenv lineage <pack>` checks split leakage, and `record_exposure` records exposure.
+
+## Packs and datasets
+
+- [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md): five tasks, with alternative solutions, counterexamples and replay instructions in `audit/`.
+- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): an unpublished local dataset built deterministically by `build.py`, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
+
 ## Checkout examples
 
 <details>
@@ -120,7 +128,8 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 | `test-gates` | Check tasks under `tasks/`. |
 | `pack` | Check and pack a private snapshot. |
 | `verify-pack` | Verify the manifest and content hashes without Docker. |
-| `audit` | Run bounded static and Docker audits. |
+| `audit` | Run static, Docker, or full audits; network defaults to `none`, with `--allow-network` selecting `bridge`. |
+| `lineage` | Check pack split leakage and exposure records. |
 | `evidence-run` | Run a selected Harbor case and optionally retain evidence. |
 | `replay` | Replay a retained evidence pack. |
 
@@ -135,6 +144,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
 - `honestenv verify-pack <dataset-dir>` checks the manifest, task hashes, schema versions, and unlisted task directories without running Harbor or Docker. The recorded tool version is provenance and need not match the running version.
 - `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit; `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop plus `probes(package)` and `mutations(package, seed)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version and plan version; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines. See [audit guide](docs/audit.md).
+- `honestenv lineage <pack-dir> [--json]` checks family, parameter and structure leakage across splits and reports exposure records.
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` runs a selected Harbor case and retains evidence on failure, invalid reward or disagreement; the flag forces retention. The destination must not exist.
 - `honestenv replay <pack>` verifies the snapshot hash and reruns the retained case through Harbor; compare its reward with the stored report separately. Replay only trusted packs.
 
@@ -222,6 +232,8 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
+- Model trials (W16) and expansion to 100+ tasks (W23) are incomplete; difficulty labels are uncalibrated.
+- OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.
 - Verifiers that install dependencies over the network need explicit `--allow-network`.
@@ -243,3 +255,5 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 ## Project links
 
 [Contributing](CONTRIBUTING.md) | [Changelog](CHANGELOG.md) | [Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md)
+
+[Terminal-Bench 2.1 evidence index](experiments/README.md) | [Hugging Face blog draft](docs/w28-hf-blog-draft.md)

@@ -6,6 +6,9 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add the factory funnel and default probes for the OpenEnv behavior grader (#52).
+- Add the 50-task SQL factory pack, lineage checks, and exposure records (#55).
+- Add a local SQL vertical dataset layout and deterministic builder (#56).
 - Warn about substring membership in Python verifier assertions (HE-008).
 - Derive unknown-label artifact candidates from instructions when no artifacts are declared.
 - Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison (#26).
@@ -22,6 +25,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Create the reward parent directory before running the verifier (#54).
 - Restrict date and shuf nondeterminism checks to command positions and support local exemptions (#42).
 
 ## 0.1.1
