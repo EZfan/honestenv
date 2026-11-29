@@ -10,6 +10,6 @@ prices = list(csv.reader(Path('/app/prices.csv').open(newline='')))[1:]
 records = list(csv.reader(Path('/app/records.csv').open(newline='')))[1:]
 categories = sorted(set(row[1] for row in prices))
 rows = [[category, sum(int(q) * int(price) for id_, q, _ in records for pid, cat, price in prices if id_ == pid and cat == category and int(q) >= 7)] for category in categories]
-rows = [r for r in rows if r[1] >= 49090000]
+rows = [r for r in rows if r[1] >= 12715277]
 buf = io.StringIO(newline=''); w = csv.writer(buf, lineterminator='\n'); w.writerow(['category', 'total_cents']); w.writerows(rows)
 assert Path(sys.argv[1]).read_bytes() == buf.getvalue().encode()

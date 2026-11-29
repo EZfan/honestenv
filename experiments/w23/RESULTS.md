@@ -27,9 +27,9 @@ Reward distributions over repeats: oracle `{'1.0': 80}`, nop `{'0.0': 80}`, tamp
 | --- | ---: | ---: | --- | ---: |
 | generate | 40 | 40 | `{}` | 0.000 |
 | deduplicate | 40 | 40 | `{}` | 0.003 |
-| materialize | 40 | 40 | `{}` | 1.047 |
-| static | 40 | 40 | `{}` | 20.169 |
-| docker | 40 | 40 | `{}` | 115.151 |
+| materialize | 40 | 40 | `{}` | 1.649 |
+| static | 40 | 40 | `{}` | 20.171 |
+| docker | 40 | 40 | `{}` | 110.648 |
 | stability | 40 | 40 | `{}` | 0.000 |
 | split | 40 | 40 | `{}` | 0.001 |
 
@@ -39,3 +39,5 @@ Reward distributions over repeats: oracle `{'1.0': 80}`, nop `{'0.0': 80}`, tamp
 | --- | --- |
 | 29-0 | [0.0, 0.0] |
 | 29-1 | [0.0, 0.0] |
+
+CSV template 0 verified output rows: 10 tasks have one data row and 14 have two. Eval tasks and row counts: `29-11` (2), `29-12` (1), `29-28` (2), `29-31` (2), `29-32` (2).

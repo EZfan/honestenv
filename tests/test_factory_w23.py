@@ -117,7 +117,9 @@ class ReviewGateTests(unittest.TestCase):
             app = Path(tmp) / 'app'; app.mkdir()
             (app / 'prices.csv').write_text('id,category,price_cents\n1,A,10\n2,B,20\n')
             (app / 'records.csv').write_text('id,quantity,note\n1,10,x\n')
+            import re
             shell = (root / 'solution/solve.sh').read_text().replace('/app/', str(app) + '/')
+            shell = re.sub(r'if v >= \d+', 'if v >= 0', shell)
             subprocess.run(['sh'], input=shell, text=True, check=True)
             with (app / 'totals.csv').open(newline='') as stream:
                 self.assertEqual(list(csv.reader(stream)), [['category', 'total_cents'], ['A', '100'], ['B', '0']])
@@ -165,7 +167,7 @@ class ReviewGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             app = Path(tmp) / 'app'; app.mkdir()
             specs = list(factory.generate(29, 40, 'csv-transform-v1'))
-            for template, thresholds, output in [('0', (0, 5000), 'totals.csv'), ('1', (0, 1), 'pivot.csv')]:
+            for template, thresholds, output in [('0', (0, 1), 'totals.csv'), ('1', (0, 1), 'pivot.csv')]:
                 original = next(s for s in specs if s['structure'].startswith(template + '-'))
                 contents = []
                 for index, threshold in enumerate(thresholds):
@@ -178,3 +180,22 @@ class ReviewGateTests(unittest.TestCase):
                     subprocess.run(['sh'], input=solve, text=True, check=True)
                     contents.append((app / output).read_bytes())
                 self.assertNotEqual(*contents)
+
+    def test_csv_template_zero_produces_one_or_two_categories(self):
+        import csv
+        from honestenv import factory
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / 'app'; app.mkdir()
+            for spec in factory.generate(29, 40, 'csv-transform-v1'):
+                if not spec['structure'].startswith('0-'):
+                    continue
+                root = factory.materialize(spec, Path(tmp) / spec['id'])
+                generator = (root / 'environment/generate.py').read_text().replace("root = Path('/app')", f'root = Path({str(app)!r})')
+                subprocess.run(['python3', '-c', generator], check=True)
+                solve = (root / 'solution/solve.sh').read_text().replace('/app/', str(app) + '/')
+                subprocess.run(['sh'], input=solve, text=True, check=True)
+                with (app / 'totals.csv').open(newline='') as stream:
+                    rows = list(csv.reader(stream))
+                self.assertIn(len(rows) - 1, (1, 2), spec['id'])
+                verifier = (root / 'tests/verify.py').read_text().replace('/app/', str(app) + '/')
+                subprocess.run(['python3', '-c', verifier, str(app / 'totals.csv')], check=True)

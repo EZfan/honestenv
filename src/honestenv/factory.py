@@ -459,7 +459,33 @@ with (root / 'daily.csv').open('w', newline='') as f:
             if rng.randrange(4): w.writerow([f'2024-01-{{day:02d}}', region, rng.randrange(1000)])
 '''
         min_quantity = k % 10 + 1
-        min_total = threshold * 10000
+        if template == 0:
+            import csv
+            import subprocess
+            import sys
+            with tempfile.TemporaryDirectory(prefix='honestenv-csv-totals-') as tmp:
+                fixture_root = Path(tmp)
+                generator = fixture_root / 'generate.py'
+                generator.write_text(fixture.replace("root = Path('/app')", f'root = Path({str(fixture_root)!r})'))
+                subprocess.run([sys.executable, str(generator)], check=True, capture_output=True, text=True)
+                with (fixture_root / 'prices.csv').open(newline='') as stream:
+                    prices = {r['id']: (r['category'], int(r['price_cents'])) for r in csv.DictReader(stream)}
+                totals = {category: 0 for category, _ in prices.values()}
+                with (fixture_root / 'records.csv').open(newline='') as stream:
+                    for record in csv.DictReader(stream):
+                        quantity = int(record['quantity'])
+                        if quantity >= min_quantity:
+                            category, price = prices[record['id']]
+                            totals[category] += quantity * price
+                values = sorted(totals.values())
+                if len(values) != 3 or values[0] == values[-1]:
+                    raise ValueError('fixture cannot yield one or two categories')
+                if values[0] == values[1] or values[1] == values[2]:
+                    min_total = values[-1]
+                elif threshold % 2:
+                    min_total = values[0] + 1 + threshold % (values[1] - values[0])
+                else:
+                    min_total = values[1] + 1 + threshold % (values[2] - values[1])
         day_start = start % 10 + 1
         day_end = min(29, day_start + p['duration'] % 15 + 1)
         regions = (['East, Central', 'North', 'South'], ['East, Central', 'South'], ['North', 'South'])[threshold % 3]

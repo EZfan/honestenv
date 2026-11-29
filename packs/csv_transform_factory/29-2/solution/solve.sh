@@ -9,5 +9,5 @@ with open('/app/records.csv', newline='') as f:
         if int(r['quantity']) >= 10:
             cat, price = prices[r['id']]; totals[cat] += int(r['quantity']) * price
 with open('/app/totals.csv', 'w', newline='') as f:
-    w = csv.writer(f, lineterminator='\n'); w.writerow(['category', 'total_cents']); w.writerows((c, v) for c, v in sorted(totals.items()) if v >= 29630000)
+    w = csv.writer(f, lineterminator='\n'); w.writerow(['category', 'total_cents']); w.writerows((c, v) for c, v in sorted(totals.items()) if v >= 4479054)
 PYCODE
