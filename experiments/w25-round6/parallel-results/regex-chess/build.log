@@ -1,0 +1,40 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  7.168kB
+
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : COPY check.py /app/
+ ---> e90c2db25aa2
+Step 4/4 : RUN pip install chess
+ ---> Running in 70fc605a26ba
+Collecting chess
+  Downloading chess-1.11.2.tar.gz (6.1 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.1/6.1 MB 161.6 kB/s  0:00:42
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: chess
+  Building wheel for chess (pyproject.toml): started
+  Building wheel for chess (pyproject.toml): finished with status 'done'
+  Created wheel for chess: filename=chess-1.11.2-py3-none-any.whl size=147878 sha256=449a1105a2ebe888ce1d2e8973698f1ba3d18cce3f89a0e034835f9178510cae
+  Stored in directory: /root/.cache/pip/wheels/74/65/99/8c3a88ba852c1ed8d34daed144b8cb4c654d638677483d19ff
+Successfully built chess
+Installing collected packages: chess
+Successfully installed chess-1.11.2
+[91mWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+[0m[91m
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+[0m ---> Removed intermediate container 70fc605a26ba
+ ---> f21bc494e047
+Successfully built f21bc494e047
+Successfully tagged w25r6-regex-chess:latest

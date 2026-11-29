@@ -1,0 +1,31 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  5.632kB
+Step 1/6 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/6 : WORKDIR /app
+ ---> Running in d7e762402659
+ ---> Removed intermediate container d7e762402659
+ ---> 25464cadd7e4
+Step 3/6 : COPY --from=ghcr.io/astral-sh/uv:0.8.15 /uv /uvx /bin/
+ ---> 493ffa3d782d
+Step 4/6 : COPY setup.py ./
+ ---> c16dd6fe62e5
+Step 5/6 : RUN uv run setup.py
+ ---> Running in d2109cfb9479
+[91mDownloading hf-xet (3.9MiB)
+[0m[91mDownloading pandas (10.9MiB)
+[0m[91mDownloading numpy (14.6MiB)
+Downloading pyarrow (49.4MiB)
+[0m[91mDownloading aiohttp (1.8MiB)
+[0m[91m Downloading aiohttp
+[0m[91m Downloading hf-xet
+[0m[91m Downloading pandas
+[0m[91m Downloading numpy
+[0m[91m Downloading pyarrow
+[0m[91mInstalled 36 packages in 18ms
+[0m[91mWarning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+[0m
+TIMEOUT 900s

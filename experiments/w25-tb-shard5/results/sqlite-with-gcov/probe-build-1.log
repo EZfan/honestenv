@@ -1,0 +1,15 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  12.64MB
+Step 1/3 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/3 : WORKDIR /app
+ ---> Running in 309352a0610a
+ ---> Removed intermediate container 309352a0610a
+ ---> 46c4327e468b
+Step 3/3 : COPY vendor /app/vendor
+ ---> 4c4e0c84d243
+Successfully built 4c4e0c84d243
+Successfully tagged w25s5-probe-sqlite-with-gcov:latest

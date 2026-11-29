@@ -1,0 +1,22 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  4.608kB
+
+Step 1/5 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/5 : RUN apt-get update -y     && apt-get install -y     extundelete     foremost     sleuthkit     e2fsprogs     binutils     zip     unzip     && rm -rf /var/lib/apt/lists/*
+ ---> Using cache
+ ---> 618661c409a9
+Step 3/5 : COPY setup.sh /app/
+ ---> Using cache
+ ---> e4d5b38a902d
+Step 4/5 : RUN bash /app/setup.sh     && rm /app/setup.sh
+ ---> Using cache
+ ---> 0e25941713ad
+Step 5/5 : WORKDIR /app
+ ---> Using cache
+ ---> edc1efe45bd5
+Successfully built edc1efe45bd5
+Successfully tagged w25s4-password-recovery:latest

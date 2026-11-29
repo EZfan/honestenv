@@ -1,0 +1,15 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  12.22MB
+Step 1/3 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/3 : WORKDIR /app
+ ---> Using cache
+ ---> 656c26faa17b
+Step 3/3 : COPY task-deps/video.mp4 /app/video.mp4
+ ---> Using cache
+ ---> 556f6ebdb6f4
+Successfully built 556f6ebdb6f4
+Successfully tagged w25s2-extract-moves-from-video:latest

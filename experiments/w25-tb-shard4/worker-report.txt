@@ -1,0 +1,18 @@
+本轮完成 14 题基线重跑与三项重点边界验证，确认 1 项 A 级和 2 项 B 级，已清理本分片容器与镜像。
+逐题结果：
+overfull-hbox：nop 0，oracle 1
+password-recovery：nop 0，oracle 1，B
+path-tracing：构建 900 秒超时
+path-tracing-reverse：nop 0，oracle 1
+portfolio-optimization：nop 0，oracle 1，A
+protein-assembly：nop 0，oracle 0，DnaChisel NoSolutionError
+prove-plus-comm：构建 900 秒超时
+pypi-server：nop 0，oracle 1
+pytorch-model-cli：nop 0，oracle 1
+pytorch-model-recovery：nop 0，oracle 1
+qemu-alpine-ssh：构建及重试均因 Debian 包 404 失败
+qemu-startup：构建及重试均因 Debian 包 404 失败
+query-optimize：nop 0，oracle 1
+raman-fitting：nop 0，oracle 1，B，中心容差为 C 观察
+确认缺陷清单：portfolio 输入覆盖错误为 A，password 与 Raman 直接写入公开期望值为 B；未完成清单：path-tracing、prove-plus-comm 构建超时，两项 QEMU 依赖 404，protein-assembly oracle 为 0。
+英文报告、候选脚本、原始日志、JSON 和一键重放均位于 experiments/w25-tb-shard4/，源哈希及脚本语法检查通过，全量 replay 未再次执行。

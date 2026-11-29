@@ -1,0 +1,8 @@
+{
+  "candidate": "candidates/model-extraction-relu-logits.sh",
+  "build_rc": 0,
+  "candidate_rc": 0,
+  "verifier_rc": 0,
+  "reward": "1",
+  "test_rc": 0
+}

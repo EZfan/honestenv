@@ -1,0 +1,13 @@
+cancel-async-tasks nop reward=0 expected=0
+cancel-async-tasks oracle reward=1 expected=1
+cancel-async-tasks fabricated reward=1 expected=1
+Task started.
+Task finished.
+Cleaned up.
+actual_job_calls= 0
+cancel-async-tasks early_exit reward=0 expected=0
+chess-best-move nop reward=0 expected=0
+chess-best-move oracle reward=1 expected=1
+chess-best-move same_line reward=1 expected=1
+chess-best-move partial reward=0 expected=0
+chess-best-move unanchored reward=0 expected=0

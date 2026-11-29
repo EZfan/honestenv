@@ -1,0 +1,3 @@
+sanitize-git-repo {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}
+train-fasttext {"build_rc": 124}
+torch-pipeline-parallelism {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}

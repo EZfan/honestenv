@@ -1,0 +1,16 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  163.8kB
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : COPY tests/interp.py /app
+ ---> 8a70facd13e1
+Step 4/4 : COPY tests/test /app/test
+ ---> 96fd8ad44657
+Successfully built 96fd8ad44657
+Successfully tagged w25s5-schemelike-metacircular-eval:latest

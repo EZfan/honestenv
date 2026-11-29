@@ -1,0 +1,211 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  10.75kB
+Step 1/6 : FROM python:3.11-slim
+ ---> 7032841967d0
+Step 2/6 : RUN apt-get update && apt-get install -y     tmux     asciinema     && rm -rf /var/lib/apt/lists/*
+ ---> Running in 7c708bc065ab
+Hit:1 http://deb.debian.org/debian trixie InRelease
+Get:2 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]
+Get:3 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]
+Get:4 http://deb.debian.org/debian trixie/main arm64 Packages [9615 kB]
+Get:5 http://deb.debian.org/debian trixie-updates/main arm64 Packages [1108 B]
+Get:6 http://deb.debian.org/debian-security trixie-security/main arm64 Packages [312 kB]
+Fetched 10.0 MB in 10s (968 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  libevent-core-2.1-7t64 libexpat1 libjemalloc2 libpython3-stdlib
+  libpython3.13-minimal libpython3.13-stdlib media-types python3
+  python3-autocommand python3-inflect python3-jaraco.context
+  python3-jaraco.functools python3-minimal python3-more-itertools
+  python3-pkg-resources python3-typeguard python3-typing-extensions python3.13
+  python3.13-minimal
+Suggested packages:
+  python3-doc python3-tk python3-venv python3-setuptools python3.13-venv
+  python3.13-doc binutils binfmt-support
+The following NEW packages will be installed:
+  asciinema libevent-core-2.1-7t64 libexpat1 libjemalloc2 libpython3-stdlib
+  libpython3.13-minimal libpython3.13-stdlib media-types python3
+  python3-autocommand python3-inflect python3-jaraco.context
+  python3-jaraco.functools python3-minimal python3-more-itertools
+  python3-pkg-resources python3-typeguard python3-typing-extensions python3.13
+  python3.13-minimal tmux
+0 upgraded, 21 newly installed, 0 to remove and 3 not upgraded.
+Need to get 7084 kB of archives.
+After this operation, 29.2 MB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian trixie/main arm64 libexpat1 arm64 2.9.0-1~deb13u1 [114 kB]
+Get:2 http://deb.debian.org/debian trixie/main arm64 libpython3.13-minimal arm64 3.13.5-2+deb13u5 [856 kB]
+Get:3 http://deb.debian.org/debian trixie/main arm64 python3.13-minimal arm64 3.13.5-2+deb13u5 [2008 kB]
+Get:4 http://deb.debian.org/debian trixie/main arm64 python3-minimal arm64 3.13.5-1 [27.2 kB]
+Get:5 http://deb.debian.org/debian trixie/main arm64 media-types all 13.0.0 [29.3 kB]
+Get:6 http://deb.debian.org/debian trixie/main arm64 libpython3.13-stdlib arm64 3.13.5-2+deb13u5 [1895 kB]
+Get:7 http://deb.debian.org/debian trixie/main arm64 python3.13 arm64 3.13.5-2+deb13u5 [757 kB]
+Get:8 http://deb.debian.org/debian trixie/main arm64 libpython3-stdlib arm64 3.13.5-1 [10.2 kB]
+Get:9 http://deb.debian.org/debian trixie/main arm64 python3 arm64 3.13.5-1 [28.2 kB]
+Get:10 http://deb.debian.org/debian trixie/main arm64 python3-autocommand all 2.2.2-3 [13.6 kB]
+Get:11 http://deb.debian.org/debian trixie/main arm64 python3-more-itertools all 10.7.0-1 [67.4 kB]
+Get:12 http://deb.debian.org/debian trixie/main arm64 python3-typing-extensions all 4.13.2-1 [90.5 kB]
+Get:13 http://deb.debian.org/debian trixie/main arm64 python3-typeguard all 4.4.2-1 [37.3 kB]
+Get:14 http://deb.debian.org/debian trixie/main arm64 python3-inflect all 7.3.1-2 [32.4 kB]
+Get:15 http://deb.debian.org/debian trixie/main arm64 python3-jaraco.context all 6.0.1-1+deb13u1 [8492 B]
+Get:16 http://deb.debian.org/debian trixie/main arm64 python3-jaraco.functools all 4.1.0-1 [12.0 kB]
+Get:17 http://deb.debian.org/debian trixie/main arm64 python3-pkg-resources all 78.1.1-0.1 [224 kB]
+Get:18 http://deb.debian.org/debian trixie/main arm64 asciinema all 2.4.0-1 [74.4 kB]
+Get:19 http://deb.debian.org/debian trixie/main arm64 libevent-core-2.1-7t64 arm64 2.1.13-stable-1~deb13u1 [127 kB]
+Get:20 http://deb.debian.org/debian trixie/main arm64 libjemalloc2 arm64 5.3.0-3 [216 kB]
+Get:21 http://deb.debian.org/debian trixie/main arm64 tmux arm64 3.5a-3 [455 kB]
+[91mdebconf: unable to initialize frontend: Dialog
+debconf: (TERM is not set, so the dialog frontend is not usable.)
+debconf: falling back to frontend: Readline
+[0m[91mdebconf: unable to initialize frontend: Readline
+debconf: (Can't locate Term/ReadLine.pm in @INC (you may need to install the Term::ReadLine module) (@INC entries checked: /etc/perl /usr/local/lib/aarch64-linux-gnu/perl/5.40.1 /usr/local/share/perl/5.40.1 /usr/lib/aarch64-linux-gnu/perl5/5.40 /usr/share/perl5 /usr/lib/aarch64-linux-gnu/perl-base /usr/lib/aarch64-linux-gnu/perl/5.40 /usr/share/perl/5.40 /usr/local/lib/site_perl) at /usr/share/perl5/Debconf/FrontEnd/Readline.pm line 8, <STDIN> line 21.)
+debconf: falling back to frontend: Teletype
+[0m[91mdebconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+[0mFetched 7084 kB in 5s (1554 kB/s)
+Selecting previously unselected package libexpat1:arm64.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5654 files and directories currently installed.)
+Preparing to unpack .../libexpat1_2.9.0-1~deb13u1_arm64.deb ...
+Unpacking libexpat1:arm64 (2.9.0-1~deb13u1) ...
+Selecting previously unselected package libpython3.13-minimal:arm64.
+Preparing to unpack .../libpython3.13-minimal_3.13.5-2+deb13u5_arm64.deb ...
+Unpacking libpython3.13-minimal:arm64 (3.13.5-2+deb13u5) ...
+Selecting previously unselected package python3.13-minimal.
+Preparing to unpack .../python3.13-minimal_3.13.5-2+deb13u5_arm64.deb ...
+Unpacking python3.13-minimal (3.13.5-2+deb13u5) ...
+Setting up libpython3.13-minimal:arm64 (3.13.5-2+deb13u5) ...
+Setting up libexpat1:arm64 (2.9.0-1~deb13u1) ...
+Setting up python3.13-minimal (3.13.5-2+deb13u5) ...
+Selecting previously unselected package python3-minimal.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 5988 files and directories currently installed.)
+Preparing to unpack .../python3-minimal_3.13.5-1_arm64.deb ...
+Unpacking python3-minimal (3.13.5-1) ...
+Selecting previously unselected package media-types.
+Preparing to unpack .../media-types_13.0.0_all.deb ...
+Unpacking media-types (13.0.0) ...
+Selecting previously unselected package libpython3.13-stdlib:arm64.
+Preparing to unpack .../libpython3.13-stdlib_3.13.5-2+deb13u5_arm64.deb ...
+Unpacking libpython3.13-stdlib:arm64 (3.13.5-2+deb13u5) ...
+Selecting previously unselected package python3.13.
+Preparing to unpack .../python3.13_3.13.5-2+deb13u5_arm64.deb ...
+Unpacking python3.13 (3.13.5-2+deb13u5) ...
+Selecting previously unselected package libpython3-stdlib:arm64.
+Preparing to unpack .../libpython3-stdlib_3.13.5-1_arm64.deb ...
+Unpacking libpython3-stdlib:arm64 (3.13.5-1) ...
+Setting up python3-minimal (3.13.5-1) ...
+Selecting previously unselected package python3.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6442 files and directories currently installed.)
+Preparing to unpack .../00-python3_3.13.5-1_arm64.deb ...
+Unpacking python3 (3.13.5-1) ...
+Selecting previously unselected package python3-autocommand.
+Preparing to unpack .../01-python3-autocommand_2.2.2-3_all.deb ...
+Unpacking python3-autocommand (2.2.2-3) ...
+Selecting previously unselected package python3-more-itertools.
+Preparing to unpack .../02-python3-more-itertools_10.7.0-1_all.deb ...
+Unpacking python3-more-itertools (10.7.0-1) ...
+Selecting previously unselected package python3-typing-extensions.
+Preparing to unpack .../03-python3-typing-extensions_4.13.2-1_all.deb ...
+Unpacking python3-typing-extensions (4.13.2-1) ...
+Selecting previously unselected package python3-typeguard.
+Preparing to unpack .../04-python3-typeguard_4.4.2-1_all.deb ...
+Unpacking python3-typeguard (4.4.2-1) ...
+Selecting previously unselected package python3-inflect.
+Preparing to unpack .../05-python3-inflect_7.3.1-2_all.deb ...
+Unpacking python3-inflect (7.3.1-2) ...
+Selecting previously unselected package python3-jaraco.context.
+Preparing to unpack .../06-python3-jaraco.context_6.0.1-1+deb13u1_all.deb ...
+Unpacking python3-jaraco.context (6.0.1-1+deb13u1) ...
+Selecting previously unselected package python3-jaraco.functools.
+Preparing to unpack .../07-python3-jaraco.functools_4.1.0-1_all.deb ...
+Unpacking python3-jaraco.functools (4.1.0-1) ...
+Selecting previously unselected package python3-pkg-resources.
+Preparing to unpack .../08-python3-pkg-resources_78.1.1-0.1_all.deb ...
+Unpacking python3-pkg-resources (78.1.1-0.1) ...
+Selecting previously unselected package asciinema.
+Preparing to unpack .../09-asciinema_2.4.0-1_all.deb ...
+Unpacking asciinema (2.4.0-1) ...
+Selecting previously unselected package libevent-core-2.1-7t64:arm64.
+Preparing to unpack .../10-libevent-core-2.1-7t64_2.1.13-stable-1~deb13u1_arm64.deb ...
+Unpacking libevent-core-2.1-7t64:arm64 (2.1.13-stable-1~deb13u1) ...
+Selecting previously unselected package libjemalloc2:arm64.
+Preparing to unpack .../11-libjemalloc2_5.3.0-3_arm64.deb ...
+Unpacking libjemalloc2:arm64 (5.3.0-3) ...
+Selecting previously unselected package tmux.
+Preparing to unpack .../12-tmux_3.5a-3_arm64.deb ...
+Unpacking tmux (3.5a-3) ...
+Setting up media-types (13.0.0) ...
+Setting up libjemalloc2:arm64 (5.3.0-3) ...
+Setting up libevent-core-2.1-7t64:arm64 (2.1.13-stable-1~deb13u1) ...
+Setting up libpython3.13-stdlib:arm64 (3.13.5-2+deb13u5) ...
+Setting up tmux (3.5a-3) ...
+Setting up libpython3-stdlib:arm64 (3.13.5-1) ...
+Setting up python3.13 (3.13.5-2+deb13u5) ...
+Setting up python3 (3.13.5-1) ...
+running python rtupdate hooks for python3.13...
+running python post-rtupdate hooks for python3.13...
+Setting up python3-autocommand (2.2.2-3) ...
+Setting up python3-typing-extensions (4.13.2-1) ...
+Setting up python3-more-itertools (10.7.0-1) ...
+Setting up python3-jaraco.functools (4.1.0-1) ...
+Setting up python3-jaraco.context (6.0.1-1+deb13u1) ...
+Setting up python3-typeguard (4.4.2-1) ...
+Setting up python3-inflect (7.3.1-2) ...
+Setting up python3-pkg-resources (78.1.1-0.1) ...
+Setting up asciinema (2.4.0-1) ...
+Processing triggers for debianutils (5.23.2) ...
+Processing triggers for libc-bin (2.41-12+deb13u5) ...
+ ---> Removed intermediate container 7c708bc065ab
+ ---> 627840cd0413
+Step 3/6 : RUN pip install pandas==2.2.3 pyarrow==17.0.0
+ ---> Running in 267d5c526493
+Collecting pandas==2.2.3
+  Downloading pandas-2.2.3-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl.metadata (89 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 89.9/89.9 kB 247.1 kB/s eta 0:00:00
+Collecting pyarrow==17.0.0
+  Downloading pyarrow-17.0.0-cp311-cp311-manylinux_2_28_aarch64.whl.metadata (3.3 kB)
+Collecting numpy>=1.23.2 (from pandas==2.2.3)
+  Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (6.6 kB)
+Collecting python-dateutil>=2.8.2 (from pandas==2.2.3)
+  Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+Collecting pytz>=2020.1 (from pandas==2.2.3)
+  Downloading pytz-2026.6-py2.py3-none-any.whl.metadata (22 kB)
+Collecting tzdata>=2022.7 (from pandas==2.2.3)
+  Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+Downloading pandas-2.2.3-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.whl (15.6 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.6/15.6 MB 5.4 MB/s eta 0:00:00
+Downloading pyarrow-17.0.0-cp311-cp311-manylinux_2_28_aarch64.whl (38.7 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 38.7/38.7 MB 3.9 MB/s eta 0:00:00
+Downloading numpy-2.4.6-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (16.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 16.0/16.0 MB 2.8 MB/s eta 0:00:00
+Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 92.9/92.9 kB 3.3 MB/s eta 0:00:00
+Downloading pytz-2026.6-py2.py3-none-any.whl (506 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 506.3/506.3 kB 1.5 MB/s eta 0:00:00
+Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 348.2/348.2 kB 3.2 MB/s eta 0:00:00
+Installing collected packages: pytz, tzdata, numpy, python-dateutil, pyarrow, pandas
+Successfully installed numpy-2.4.6 pandas-2.2.3 pyarrow-17.0.0 python-dateutil-4.0.0 pytz-2026.6 tzdata-2026.6
+[91mWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+[0m[91m
+[notice] A new release of pip is available: 24.0 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+[0m ---> Removed intermediate container 267d5c526493
+ ---> 2fcc5f27b10c
+Step 4/6 : WORKDIR /app
+ ---> Running in 35da26092a43
+ ---> Removed intermediate container 35da26092a43
+ ---> e25dc12a65c1
+Step 5/6 : COPY data /data
+ ---> 9a2a1ffff073
+Step 6/6 : ENV PYTHONPATH=/app:$PYTHONPATH
+ ---> Running in e9d528089b40
+ ---> Removed intermediate container e9d528089b40
+ ---> bdd95c33515c
+Successfully built bdd95c33515c
+Successfully tagged w25s3-probe-multi-source-data-merger:latest

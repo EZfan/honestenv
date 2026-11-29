@@ -1,0 +1,13 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+Step 1/2 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/2 : WORKDIR /app
+ ---> Running in 5ab263812789
+ ---> Removed intermediate container 5ab263812789
+ ---> 99c1bec80385
+Successfully built 99c1bec80385
+Successfully tagged w25s5-probe-torch-pipeline-parallelism:latest

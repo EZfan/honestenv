@@ -1,0 +1,12 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+Step 1/2 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/2 : WORKDIR /app
+ ---> Using cache
+ ---> c1e9202540d1
+Successfully built c1e9202540d1
+Successfully tagged w25s3-probe-kv-store-grpc:latest
