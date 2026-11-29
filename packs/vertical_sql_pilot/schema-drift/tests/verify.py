@@ -1,0 +1,18 @@
+SCHEMA = 'CREATE TABLE events(account TEXT, payload TEXT)'
+ROWS = {'events': [('a', '{"amount":11}'), ('a', '{"cents":5,"amount":999}'), ('b', '{"amount":-2}'), ('b', '{"cents":0}')]}
+EXPECTED = [('a', 16), ('b', -2)]
+import sqlite3
+import sys
+from pathlib import Path
+
+db = sqlite3.connect(":memory:")
+db.executescript(SCHEMA)
+for table, rows in ROWS.items():
+    db.executemany("INSERT INTO " + table + " VALUES (" + ",".join("?" for _ in rows[0]) + ")", rows)
+steps = [0]
+def progress():
+    steps[0] += 1
+    return int(steps[0] > 1000)
+db.set_progress_handler(progress, 1000)
+result = db.execute(Path(sys.argv[1]).read_text()).fetchall()
+assert result == EXPECTED, (result, EXPECTED)
