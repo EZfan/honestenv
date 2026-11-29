@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add a `test-latest-harbor` CI job ([#61](https://github.com/EZfan/honestenv/pull/61)).
 - Freeze, verify, revise and retract versioned task packs, and bind trial records to task content ([#60](https://github.com/EZfan/honestenv/pull/60)).
 
 - Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence ([#57](https://github.com/EZfan/honestenv/pull/57)).
@@ -26,8 +27,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
-- Set the Harbor dependency range to `harbor>=0.27.0,<1.0`.
-- Add a `test-latest-harbor` CI job.
+- Set the Harbor dependency range to `harbor>=0.27.0,<1.0` ([#61](https://github.com/EZfan/honestenv/pull/61)).
 - Improve Compose diagnostics and verifier delegation checks, and warn on unanchored grep ([#30](https://github.com/EZfan/honestenv/pull/30)).
 - Update the bilingual README navigation and workflow diagrams ([#31](https://github.com/EZfan/honestenv/pull/31), [#36](https://github.com/EZfan/honestenv/pull/36), [#37](https://github.com/EZfan/honestenv/pull/37)).
 
