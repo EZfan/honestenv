@@ -82,6 +82,14 @@ flowchart TD
 
 实线表示现有路径，虚线表示规划能力。`evidence-run` 按[证据重放文档](docs/evidence-replay.md)中的条件保留选定的 Harbor 案例，`replay` 重跑保留的快照；`verify-pack` 单独核验清单和哈希。
 
+工厂漏斗依次执行 generate → deduplicate → materialize → static → Docker（oracle 和 nop，重复验证）→ stability → split，并可从 checkpoint 续跑。切分按 family 分组；`write_lineage` 写出 `lineage.json`，`honestenv lineage <pack>` 检查切分泄漏，`record_exposure` 记录暴露。
+
+## 题包与数据集
+
+- [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md)：5 题，`audit/` 包含替代解、反例和重放说明。
+- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：尚未发布的本地数据集，由 `build.py` 确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+
 ## 检出示例
 
 <details>
@@ -122,7 +130,8 @@ honestenv verify-pack dataset
 | `test-gates` | 检查 `tasks/` 中的任务。 |
 | `pack` | 检查私有快照并打包。 |
 | `verify-pack` | 核验清单和内容哈希，无需 Docker。 |
-| `audit` | 运行有界的静态和 Docker 审计。 |
+| `audit` | 运行 static、docker 或 full 审计；网络默认为 `none`，`--allow-network` 选择 `bridge`。 |
+| `lineage` | 检查题包切分泄漏和暴露记录。 |
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
 
@@ -137,6 +146,7 @@ honestenv verify-pack dataset
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
 - `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本和 plan version；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。
+- `honestenv lineage <pack-dir> [--json]` 检查 family、参数和结构跨切分泄漏，并报告暴露记录。
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` 运行选定 Harbor 案例，失败、reward 无效或结论不符时保留证据；该 flag 强制保留。目标目录不得已存在。
 - `honestenv replay <pack>` 核验快照哈希并通过 Harbor 重跑保留的案例；需自行将 reward 与原报告比较。只重放可信证据包。
 
@@ -200,6 +210,8 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
+- 模型 trial（W16）和扩展到 100 题以上（W23）尚未完成；难度标签未经校准。
+- OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。
 - 需要联网安装依赖的验证器须显式指定 `--allow-network`。
@@ -221,3 +233,5 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 ## 项目链接
 
 [贡献指南](CONTRIBUTING.md) | [更新日志](CHANGELOG.md) | [安全](SECURITY.md) | [行为准则](CODE_OF_CONDUCT.md)
+
+[Terminal-Bench 2.1 证据索引](experiments/README.md) | [Hugging Face 博客草稿](docs/w28-hf-blog-draft.md)
