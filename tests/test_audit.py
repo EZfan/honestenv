@@ -109,6 +109,8 @@ class DockerAuditTests(unittest.TestCase):
             self.assertEqual(state['summary']['totals']['runtime_anomalies'], 1)
             audit(self.task, self.state, tier='docker', repeats=2, resume=True)
             self.assertEqual(fake.build.call_count, 1)
+            calls = [call.args[1] for call in fake.exec.call_args_list]
+            self.assertLess(calls.index(['mkdir', '-p', '/logs/verifier']), calls.index(['bash', '/tests/test.sh']))
 
     def test_missing_reward_and_timeout_cleanup(self):
         fake = self.fake((None,), (0,))
