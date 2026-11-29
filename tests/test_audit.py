@@ -61,3 +61,160 @@ class AuditTests(unittest.TestCase):
     def test_output_inside_task_rejected(self):
         with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--out', str(self.task / 'state.json')]), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(cli.run(), 2)
+
+
+class DockerAuditTests(unittest.TestCase):
+    def setUp(self):
+        from types import SimpleNamespace
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.task = self.root / 'task'
+        (self.task / 'environment').mkdir(parents=True)
+        (self.task / 'tests').mkdir()
+        (self.task / 'task.toml').write_text('')
+        (self.task / 'tests' / 'test.sh').write_text('echo 0 > /logs/verifier/reward.txt')
+        self.state = self.root / 'state.json'
+        self.result = lambda rc=0, out='': SimpleNamespace(returncode=rc, stdout=out, stderr='')
+
+    def fake(self, rewards=('0', '0'), rcs=(0, 0)):
+        from unittest.mock import MagicMock
+        fake = MagicMock()
+        fake.build.return_value = self.result()
+        fake.run.return_value = self.result()
+        fake.cp.return_value = self.result()
+        fake.rm.return_value = self.result()
+        values, codes = iter(rewards), iter(rcs)
+        def execute(cid, args, timeout):
+            if args[0] == 'cat':
+                value = next(values)
+                return self.result(1 if value is None else 0, value or '')
+            if args[:2] == ['bash', '/tests/test.sh']:
+                return self.result(next(codes))
+            return self.result()
+        fake.exec.side_effect = execute
+        return fake
+
+    def test_repeats_and_resume(self):
+        fake = self.fake(('0', '1'), (0, 1))
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            state = audit(self.task, self.state, tier='docker', repeats=2)
+            result = next(iter(state['results'].values()))
+            self.assertFalse(result['passed'])
+            self.assertEqual(state['summary']['totals']['judgment_changes'], 1)
+            self.assertEqual(state['summary']['totals']['runtime_anomalies'], 1)
+            audit(self.task, self.state, tier='docker', repeats=2, resume=True)
+            self.assertEqual(fake.build.call_count, 1)
+
+    def test_missing_reward_and_timeout_cleanup(self):
+        fake = self.fake((None,), (0,))
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            result = audit(self.task, self.state, tier='docker')
+            self.assertIsNone(next(iter(result['results'].values()))['reward'])
+        saved = json.loads(self.state.read_text())
+        next(iter(saved['results'].values()))['status'] = 'error'
+        self.state.write_text(json.dumps(saved))
+        fake = self.fake()
+        fake.exec.side_effect = subprocess.TimeoutExpired('docker exec', 1)
+        def verify_cleanup_before_record(*args, **kwargs):
+            if not kwargs.get('image'):
+                self.assertEqual(next(iter(json.loads(self.state.read_text())['results'].values()))['status'], 'error')
+            return self.result()
+        fake.rm.side_effect = verify_cleanup_before_record
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            result = audit(self.task, self.state, tier='docker', resume=True)
+            self.assertEqual(next(iter(result['results'].values()))['status'], 'timeout')
+            self.assertTrue(any(not c.kwargs.get('image', False) for c in fake.rm.call_args_list))
+
+    def test_budget_and_static_no_docker(self):
+        fake = self.fake()
+        class Clock:
+            value = 0
+            def now(self):
+                return self.value
+            def advance(self, seconds):
+                self.value += seconds
+        clock = Clock()
+        def build(*args):
+            clock.advance(2)
+            return self.result()
+        fake.build.side_effect = build
+        with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.time.monotonic', side_effect=clock.now):
+            result = audit(self.task, self.state, tier='docker', budget=1)
+            self.assertFalse(result['complete'])
+            self.assertEqual(next(iter(result['results'].values()))['status'], 'budget-skipped')
+        with patch('honestenv.runner.DockerRunner', side_effect=AssertionError), patch('honestenv.runner.check_schema', return_value=GateReport('schema', True, 'ok')), patch('honestenv.runner.check_lint', return_value=GateReport('lint', True, 'ok')), patch('honestenv.runner.check_baseline', return_value=GateReport('baseline', True, 'ok')):
+            self.assertTrue(audit(self.task, self.state, tier='static')['complete'])
+
+    def test_accept_and_changed_hash_reruns(self):
+        from honestenv.runner import NopCase
+        case = NopCase(label='must-accept')
+        first = self.fake(('1',), (0,))
+        second = self.fake(('1',), (0,))
+        with patch('honestenv.runner.NopCase', return_value=case), patch('honestenv.runner.DockerRunner', side_effect=[first, second]):
+            state = audit(self.task, self.state, tier='docker')
+            self.assertTrue(next(iter(state['results'].values()))['passed'])
+            (self.task / 'task.toml').write_text('# changed')
+            with self.assertRaises(ValueError):
+                audit(self.task, self.state, tier='docker', resume=True)
+            self.assertEqual(second.build.call_count, 0)
+
+    def test_identity_and_pruning(self):
+        fake = self.fake()
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            audit(self.task, self.state, tier='docker')
+            state = json.loads(self.state.read_text())
+            state['results']['stray'] = {'status': 'error'}
+            self.state.write_text(json.dumps(state))
+            self.assertNotIn('stray', audit(self.task, self.state, tier='docker', resume=True)['results'])
+            with self.assertRaises(ValueError):
+                audit(self.task, self.state, tier='static', resume=True)
+
+    def test_missing_rewards_not_judgment_change(self):
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake(('0', None), (0, 1))):
+            totals = audit(self.task, self.state, tier='docker', repeats=2)['summary']['totals']
+            self.assertEqual(totals['judgment_changes'], 0)
+            self.assertEqual(totals['runtime_anomalies'], 1)
+
+    def test_clear_reward_failure(self):
+        fake = self.fake()
+        execute = fake.exec.side_effect
+        fake.exec.side_effect = lambda cid, args, timeout: self.result(1) if args[0] == 'rm' else execute(cid, args, timeout)
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            result = next(iter(audit(self.task, self.state, tier='docker')['results'].values()))
+            self.assertEqual(result['status'], 'error')
+
+    def test_max_cases_and_retained_image(self):
+        fake = self.fake()
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            result = audit(self.task, self.state, tier='docker', max_cases=0)
+            self.assertFalse(result['complete'])
+            self.assertEqual(next(iter(result['results'].values()))['status'], 'budget-skipped')
+            fake.build.assert_not_called()
+            fake.rm.assert_not_called()
+
+    def test_cli_docker_exit_codes(self):
+        for status, expected in [('checked', 0), ('budget-skipped', 1), ('timeout', 1), ('error', 1)]:
+            with self.subTest(status=status):
+                result = {'complete': status == 'checked', 'results': {'case': {'status': status, 'label': 'must-reject', 'passed': status == 'checked', 'rewards': [0], 'test_rcs': [0]}}}
+                with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--tier', 'docker', '--out', str(self.state)]), patch('honestenv.cli.audit', return_value=result), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(cli.run(), expected)
+
+    def test_incomplete_retains_image_then_resume_cleans(self):
+        fake = self.fake()
+        fake.exec.side_effect = subprocess.TimeoutExpired('docker exec', 1)
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            state = audit(self.task, self.state, tier='docker')
+        self.assertFalse(state['complete'])
+        self.assertFalse(any(c.kwargs.get('image') for c in fake.rm.call_args_list))
+        saved = json.loads(self.state.read_text())
+        saved['complete'] = True
+        self.state.write_text(json.dumps(saved))
+        next_fake = self.fake(('0',), (0,))
+        def check_initial_save(*args):
+            self.assertFalse(json.loads(self.state.read_text())['complete'])
+            return self.result()
+        next_fake.build.side_effect = check_initial_save
+        with patch('honestenv.runner.DockerRunner', return_value=next_fake):
+            self.assertTrue(audit(self.task, self.state, tier='docker', resume=True)['complete'])
+        self.assertTrue(any(c.kwargs.get('image') for c in next_fake.rm.call_args_list))
