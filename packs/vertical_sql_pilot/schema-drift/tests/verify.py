@@ -1,18 +1,12 @@
-SCHEMA = 'CREATE TABLE events(account TEXT, payload TEXT)'
-ROWS = {'events': [('a', '{"amount":11}'), ('a', '{"cents":5,"amount":999}'), ('b', '{"amount":-2}'), ('b', '{"cents":0}')]}
-EXPECTED = [('a', 16), ('b', -2)]
+import csv
 import sqlite3
 import sys
 from pathlib import Path
 
-db = sqlite3.connect(":memory:")
-db.executescript(SCHEMA)
-for table, rows in ROWS.items():
-    db.executemany("INSERT INTO " + table + " VALUES (" + ",".join("?" for _ in rows[0]) + ")", rows)
-steps = [0]
-def progress():
-    steps[0] += 1
-    return int(steps[0] > 1000)
-db.set_progress_handler(progress, 1000)
-result = db.execute(Path(sys.argv[1]).read_text()).fetchall()
-assert result == EXPECTED, (result, EXPECTED)
+c=sqlite3.connect(sys.argv[1])
+assert [(r[1],r[2],r[3],r[5]) for r in c.execute('PRAGMA table_info(customers)')] == [('id','INTEGER',0,1),('name','TEXT',1,0)]
+assert [(r[1],r[2],r[3],r[5]) for r in c.execute('PRAGMA table_info(transactions)')] == [('customer_id','INTEGER',1,0),('cents','INTEGER',1,0)]
+assert c.execute('SELECT * FROM customers ORDER BY id').fetchall() == [(1,'Ada'),(2,'Lin')]
+assert c.execute('SELECT * FROM transactions ORDER BY customer_id,cents').fetchall() == [(1,12),(1,29),(2,7)]
+with Path(sys.argv[2]).open(newline='') as f:
+    assert list(csv.reader(f)) == [['1','Ada','41'],['2','Lin','7']]

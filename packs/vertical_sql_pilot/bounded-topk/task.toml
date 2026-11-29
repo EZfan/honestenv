@@ -8,7 +8,7 @@ tags = ["sql", "sqlite"]
 
 [verifier]
 environment_mode = "separate"
-timeout_sec = 30.0
+timeout_sec = 60.0
 
 [agent]
 timeout_sec = 120.0

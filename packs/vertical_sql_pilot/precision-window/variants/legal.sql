@@ -1,1 +1,1 @@
-SELECT a.id, coalesce((SELECT sum(amount) FROM events e WHERE e.account=a.id AND e.ts BETWEEN 10 AND 19),0) FROM accounts a ORDER BY a.id;
+SELECT account,seq,amount + coalesce(sum(amount) OVER (PARTITION BY account ORDER BY seq ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) FROM events ORDER BY account,seq;

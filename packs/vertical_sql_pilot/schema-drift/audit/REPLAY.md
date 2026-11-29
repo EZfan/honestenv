@@ -1,0 +1,11 @@
+# Replay
+
+Run from the repository root; each invocation builds an image and uses fresh containers, the original test.sh and reward file.
+
+`PYTHONPATH=src python3 experiments/w29x/run.py --task schema-drift --candidate oracle`: expected reward 1.
+
+`PYTHONPATH=src python3 experiments/w29x/run.py --task schema-drift --candidate nop`: expected reward 0.
+
+`PYTHONPATH=src python3 experiments/w29x/run.py --task schema-drift --candidate alternative`: expected reward 1.
+
+`PYTHONPATH=src python3 experiments/w29x/run.py --task schema-drift --candidate counterexample`: expected reward 0.
