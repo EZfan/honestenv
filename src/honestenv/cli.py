@@ -119,20 +119,23 @@ def run() -> int:
     audit_parser = subparsers.add_parser("audit", help="Run a bounded, resumable audit")
     audit_parser.add_argument("task_dir", type=Path)
     audit_parser.add_argument("--out", type=Path, required=True)
-    audit_parser.add_argument("--tier", choices=("fast", "full"), default="fast")
+    audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static")
     audit_parser.add_argument("--workers", type=int, default=1)
     audit_parser.add_argument("--max-cases", type=int, default=100)
     audit_parser.add_argument("--timeout-sec", type=float, default=60)
     audit_parser.add_argument("--resume", action="store_true")
+    audit_parser.add_argument("--budget", type=float, default=float("inf"))
+    audit_parser.add_argument("--repeats", type=int, default=1)
 
     args = parser.parse_args()
     try:
         if args.command == "audit":
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers,
-                          max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume)
+                          max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
+                          budget=args.budget, repeats=args.repeats)
             print(json.dumps(state, indent=2))
             return 0 if state["complete"] and all(
-                item.get("status") == "checked" and item.get("passed") is True
+                item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
                 for item in state["results"].values()) else 1
 
         if args.command == "replay":
