@@ -23,6 +23,52 @@ def _lower_bound(node):
     return isinstance(node, ast.Compare) and any(isinstance(op, (ast.Gt, ast.GtE, ast.Lt, ast.LtE)) for op in node.ops)
 
 
+def _config_text(node, assignments, seen=None):
+    seen = set() if seen is None else seen
+    for part in ast.walk(node):
+        if isinstance(part, ast.Constant) and isinstance(part.value, str):
+            if any(token in part.value.lower() for token in ('.conf', '.cfg', '.ini', '.yaml', '.yml', 'nginx', 'config')):
+                return True
+        if isinstance(part, ast.Name):
+            if any(token in part.id.lower() for token in ('config', 'conf', 'nginx')):
+                return True
+            if part.id in assignments and part.id not in seen and assignments[part.id] is not None:
+                seen.add(part.id)
+                if _config_text(assignments[part.id], assignments, seen):
+                    return True
+    return False
+
+
+def _strips_comments(node, assignments, seen=None):
+    seen = set() if seen is None else seen
+    for part in ast.walk(node):
+        if isinstance(part, ast.Call) and _name(part.func) in {'split', 'partition'}:
+            if part.args and isinstance(part.args[0], ast.Constant) and part.args[0].value == '#':
+                return True
+        if isinstance(part, ast.comprehension):
+            for condition in part.ifs:
+                if isinstance(condition, ast.UnaryOp) and isinstance(condition.op, ast.Not):
+                    test = condition.operand
+                    if (isinstance(test, ast.Call) and _name(test.func) == 'startswith' and test.args
+                            and isinstance(test.args[0], ast.Constant) and test.args[0].value == '#'):
+                        return True
+        if isinstance(part, ast.Name) and part.id in assignments and part.id not in seen:
+            seen.add(part.id)
+            if assignments[part.id] is not None and _strips_comments(assignments[part.id], assignments, seen):
+                return True
+    return False
+
+
+def _anchored_multiline(pattern, flags):
+    anchored = isinstance(pattern, ast.Constant) and isinstance(pattern.value, str) and pattern.value.startswith('^')
+    multiline = flags is not None and any(
+        isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name)
+        and part.value.id == 're' and part.attr in {'MULTILINE', 'M'}
+        for part in ast.walk(flags)
+    )
+    return anchored and multiline
+
+
 def python_verifier_warnings(root):
     warnings = []
     for path in sorted((root / 'tests').rglob('*.py')):
@@ -61,6 +107,17 @@ def python_verifier_warnings(root):
                 for node in ast.walk(check):
                     if _lower_bound(node) and has_intersection(node) and not exact:
                         warnings.append(f'HE-005: {relative}:{node.lineno}: intersection threshold may accept extra elements; compare the complete sets or penalize extras')
+            for call in (node for node in nodes if isinstance(node, ast.Call)):
+                if not (isinstance(call.func, ast.Attribute) and isinstance(call.func.value, ast.Name)
+                        and call.func.value.id == 're' and call.func.attr in {'search', 'findall', 'match'}):
+                    continue
+                arguments = {keyword.arg: keyword.value for keyword in call.keywords}
+                pattern = call.args[0] if call.args else arguments.get('pattern')
+                text = call.args[1] if len(call.args) > 1 else arguments.get('string')
+                flags = call.args[2] if len(call.args) > 2 else arguments.get('flags')
+                if (pattern is not None and text is not None and _config_text(text, assignments)
+                        and not _strips_comments(text, assignments) and not _anchored_multiline(pattern, flags)):
+                    warnings.append(f'HE-007: {relative}:{call.lineno}: regex may match commented configuration; strip # comments or anchor at line start with re.MULTILINE')
             # Only report checks that actually assert stdout or file existence, not mere reads.
             calls = [node for node in nodes if isinstance(node, ast.Call)]
             call_names = {_name(call.func) for call in calls}
