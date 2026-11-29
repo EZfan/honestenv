@@ -2,7 +2,7 @@
 <p align="center">可验证的智能体任务，在交付前完成检查。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.1.1/"><img src="https://img.shields.io/badge/PyPI-0.1.1-blue" alt="PyPI 0.1.1"></a>
+  <a href="https://pypi.org/project/honestenv/0.2.0/"><img src="https://img.shields.io/badge/PyPI-0.2.0-blue" alt="PyPI 0.2.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -10,7 +10,7 @@
 
 honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量门禁和任务包工具。
 
-[快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
+[快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli-参考) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
 
 ## 快速开始
 
@@ -40,9 +40,9 @@ honestenv check tasks/my-task --static-only
 | Harbor `lint` | 检查任务配置、隔离、镜像固定及常见运行风险；honestenv 复用它。 |
 | OpenEnv `openenv validate` | 校验环境结构与运行能力；Harbor 绑定支持语义检查，但执行范围取决于运行环境。 |
 | honestenv 0.1.1 | 补充工厂策略、Docker oracle/nop 门禁、检查过的快照打包与清单核验。 |
-| honestenv main（未发布） | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
+| honestenv 0.2.0 | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
 
-OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 固定的 Harbor 0.27.0 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
+OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
 OpenEnv 0.15.0 的 CLI 不加载第三方 `openenv.validation.graders` entry points：其源码中的 `GraderRegistry.load_entry_points` 没有调用者。honestenv 的 graders 在测试中直接调用。
 
@@ -86,21 +86,23 @@ flowchart TD
 
 ## 题包与数据集
 
+四个题包共含 135 题，`tasks/` 下另有任务。
+
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md)：5 题，`audit/` 包含替代解、反例和重放说明。
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：尚未发布的本地数据集，由 `build.py` 从两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `EZfan/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
 
 ## 检出示例
 
 <details>
 <summary>查看任务包示例</summary>
 
-wheel 不包含仓库中的任务包。检出 0.1.1 标签以使用该版本的示例：
+wheel 不包含仓库中的任务包。检出 0.2.0 标签以使用该版本的示例：
 
 ```sh
-git clone --branch v0.1.1 https://github.com/EZfan/honestenv.git
+git clone --branch v0.2.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -123,7 +125,7 @@ honestenv verify-pack dataset
 
 </details>
 
-## CLI 速查
+## CLI 概览
 
 | 命令 | 用途 |
 | --- | --- |
@@ -141,15 +143,15 @@ honestenv verify-pack dataset
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
 
-## CLI
+## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[W16](experiments/w16/) 本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
 
 - `honestenv init <org/task> [--force]` 在当前目录的 `tasks/<task>` 中写入任务骨架，并将 `org/task` 记录为任务名称。每个部分必须以字母或数字开头，且只能包含 ASCII 字母、数字、点、连字符和下划线。任何部分都不能包含 `..`。可以使用已有的空目录。非空目标目录需要使用 `--force`，该选项可能覆盖其中的文件。
-- `honestenv check <task-dir> [--static-only] [--out report.json]` 运行 schema 检查、工厂策略检查、`harbor lint --extend-select ALL` 和官方的 Docker 支持的 `harbor run` 检查。内置解答智能体（`-a oracle`）必须返回恰好为 1.0 的有效奖励，空智能体（`-a nop`）必须返回恰好为 0.0 的有效奖励。使用 `--static-only` 时，命令跳过运行时检查。该命令可以选择写入 JSON 报告。
+- `honestenv check <task-dir> [--static-only] [--out report.json]` 运行 schema 检查、工厂策略检查、`harbor lint --extend-select ALL` 和官方 `harbor run` Docker 检查。内置解答智能体（`-a oracle`）必须返回恰好为 1.0 的有效奖励，空智能体（`-a nop`）必须返回恰好为 0.0 的有效奖励。使用 `--static-only` 时，命令跳过运行时检查。该命令可以选择写入 JSON 报告。
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
@@ -177,7 +179,7 @@ jobs:
       honestenv-ref: <ref>
 ```
 
-工作流会检出调用方的仓库和指定的 honestenv ref。其 `test` 作业安装 honestenv，并对所有随附任务运行静态门禁。若还要运行调用方的测试，将可选输入 `test-command` 设为 shell 命令，例如 `python -m unittest discover -s tests -v`。其 `runtime` 作业运行官方的 Docker 支持的 Harbor 门禁。在拉取请求中，工作流比较自合并基点以来相对于基础 SHA 的更改：随附的 `tasks/<name>/` 下的更改会选择该任务；`src/`、`pyproject.toml`、`.github/workflows/` 或 `.github/actions/` 下的更改会选择所有任务。其他更改会跳过运行时门禁。推送到 main 时会运行所有任务。只有 `tasks/` 下包含 `task.toml` 的目录才是随附任务；金丝雀测试夹具不属于随附任务。
+工作流会检出调用方的仓库和指定的 honestenv ref。其 `test` 作业安装 honestenv，并对所有随附任务运行静态门禁。若还要运行调用方的测试，将可选输入 `test-command` 设为 shell 命令，例如 `python -m unittest discover -s tests -v`。其 `runtime` 作业运行官方 Harbor Docker 门禁。在拉取请求中，工作流以基础 SHA 确定合并基点，并检查此后发生的更改：随附的 `tasks/<name>/` 下的更改会选择该任务；`src/`、`pyproject.toml`、`.github/workflows/` 或 `.github/actions/` 下的更改会选择所有任务。其他更改会跳过运行时门禁。推送到 main 时会运行所有任务。只有 `tasks/` 下包含 `task.toml` 的目录才是随附任务；金丝雀测试夹具不属于随附任务。
 
 在拉取请求中，运行时作业会发布或更新一份 Markdown 检查报告，列出每个任务的 schema、lint、工厂和运行时结果。未更改任务的运行时结果标记为已跳过。该作业使用默认的 `GITHUB_TOKEN`；请向调用作业授予 `contents: read` 和 `pull-requests: write` 权限。来自 fork 的拉取请求可能收到只读令牌，因此检查报告评论可能无法发布。评论发布失败会产生警告，但不会改变任务检查结果。
 
@@ -207,7 +209,7 @@ jobs:
 
 ## 工厂策略
 
-工厂检查要求 Dockerfile 和 `environment.docker_image` 中的镜像使用摘要固定，要求显式分离的验证器、非 root 智能体用户以及受限的智能体网络策略。将 `environment.network_mode` 设为 `"no-network"`，或者使用非空的受限允许列表。智能体可以覆盖环境策略。Dockerfile 不得使用主机网络，测试材料不得从公共主机获取内容。奖励脚本会接受检查，以发现明显的无条件奖励、失败退出、非确定性以及缺少对打包产物的检查。这些静态检查是启发式的，可能产生误报，包括注释中包含 `date` 的情况。通过这些检查并不能证明验证器正确。运行时门禁检查 oracle 和空智能体，而非所有可能的解答。
+工厂检查要求 Dockerfile 和 `environment.docker_image` 中的镜像使用摘要固定，要求显式分离的验证器、非 root 智能体用户以及受限的智能体网络策略。将 `environment.network_mode` 设为 `"no-network"`，或者使用非空的受限允许列表。智能体可以覆盖环境策略。Dockerfile 不得使用主机网络，测试材料不得从公共主机获取内容。检查会识别奖励脚本中明显的无条件奖励、失败退出、非确定性以及缺少对打包产物的检查。这些静态检查是启发式的，可能产生误报，包括注释中包含 `date` 的情况。通过这些检查并不能证明验证器正确。运行时门禁检查 oracle 和空智能体，而非所有可能的解答。
 
 `tests/fixtures/bad_tasks/` 中故意设为无效的包用于验证工厂门禁会拒绝不合格任务。它们不属于随附的 `tasks/` 任务包。
 
@@ -218,7 +220,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（[W16](experiments/w16/)）和扩展到 100 题以上（[W23](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
+- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。
@@ -232,7 +234,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 ## 状态
 
-0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；此后的 main 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。
+0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。该版本还增加了来自三个来源的 130 道工厂题、`honestenv trial`，以及 `freeze`、`verify-freeze` 和 `retract` 命令。
 
 ## 许可证
 
