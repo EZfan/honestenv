@@ -4,7 +4,7 @@ import re
 import shlex
 from pathlib import Path
 
-from .probes import Case, _artifacts, _script
+from .probes import Case, _artifacts, _candidate_artifacts, _script
 
 
 def _noop(root):
@@ -23,10 +23,13 @@ def _mutations(package, seed: int = 0):
     for k in sorted({first_code, max(first_code, len(lines) // 2)}) if first_code else []:
         cases.append(Case(f"mutation:truncate-solve:{k}", "mutation", "unknown", f"reference solution truncated after line {k}", _script("".join(lines[:k]))))
     instruction = (root / "instruction.md").read_text().splitlines()
-    for artifact in _artifacts(root):
+    declared = _artifacts(root)
+    candidates = [(path, None) for path in declared] if declared else _candidate_artifacts(root)
+    for artifact, candidate_line in candidates:
         line = next((s.strip() for s in instruction if artifact in s), next((s.strip() for s in instruction if s.strip()), "instruction is empty"))
-        basis = f"task.toml artifacts: {artifact}; instruction: {line}"
-        cases.append(Case(f"mutation:remove-artifact:{artifact}", "mutation", "must-reject", basis, _script(original + "\nrm -f -- " + shlex.quote(artifact))))
+        basis = f"task.toml artifacts: {artifact}; instruction: {line}" if declared else f"instruction: {candidate_line}"
+        label = "must-reject" if declared else "unknown"
+        cases.append(Case(f"mutation:remove-artifact:{artifact}", "mutation", label, basis, _script(original + "\nrm -f -- " + shlex.quote(artifact))))
         relative = artifact.lstrip("/")
         relative_path = Path(relative)
         candidates = [root / "environment" / relative_path]
@@ -34,14 +37,18 @@ def _mutations(package, seed: int = 0):
             candidates.append(root / "environment" / Path(*relative_path.parts[1:]))
         candidates.append(root / "environment" / relative_path.name)
         source = next((p for p in candidates if p.is_file()), None)
-        if source is None:
+        if source is None and not declared:
+            q = shlex.quote(artifact)
+            command = f'tmp=$(mktemp); if [ -f {q} ]; then cp -- {q} "$tmp"; else rm -f "$tmp"; fi\n' + original + f'\nif [ -f "$tmp" ]; then cp -- "$tmp" {q}; rm -f "$tmp"; fi'
+            cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "unknown", basis + "; no pre-existing file; restore is a no-op baseline", _script(command)))
+        elif source is None:
             cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "generation-failed", basis + "; original not found in environment/", _noop))
         else:
             data = source.read_bytes()
             import base64
             payload = base64.b64encode(data).decode()
             command = f"printf %s {shlex.quote(payload)} | base64 -d > {shlex.quote(artifact)}"
-            cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "must-reject", basis, _script(original + "\n" + command)))
+            cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", label, basis, _script(original + "\n" + command)))
     # Recognize Python scripts and Python heredocs embedded in solve.sh.
     if re.search(r"python|\.py", original, re.I):
         op = r"(?:==|!=|<=|>=|(?<![<])<(?![<=])|(?<![>])>(?![>=]))"
