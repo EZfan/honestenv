@@ -1,0 +1,22 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+
+Step 1/5 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/5 : RUN apt update -y && apt install -y curl vim
+ ---> Using cache
+ ---> c4404787270b
+Step 3/5 : WORKDIR /app
+ ---> Using cache
+ ---> e45d8c0de49d
+Step 4/5 : RUN python3 -m pip install --upgrade pip==25.2
+ ---> Using cache
+ ---> 1ae1383ab227
+Step 5/5 : RUN python3 -m pip install --upgrade setuptools==75.6.0 wheel==0.45.1
+ ---> Using cache
+ ---> bdb215820f8f
+Successfully built bdb215820f8f
+Successfully tagged w25s4-pypi-server:latest

@@ -1,0 +1,8 @@
+{
+  "candidate": "candidates/large-scale-text-editing.sh",
+  "build_rc": 0,
+  "candidate_rc": 0,
+  "verifier_rc": 0,
+  "reward": "0",
+  "test_rc": 1
+}

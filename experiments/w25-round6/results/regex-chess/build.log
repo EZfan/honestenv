@@ -1,0 +1,19 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  7.168kB
+
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : COPY check.py /app/
+ ---> Using cache
+ ---> e90c2db25aa2
+Step 4/4 : RUN pip install chess
+ ---> Using cache
+ ---> f21bc494e047
+Successfully built f21bc494e047
+Successfully tagged w25r6-regex-chess:latest

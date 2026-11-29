@@ -1,0 +1,28 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  4.608kB
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : RUN pip install setuptools==80.9.0
+ ---> Running in 5db6a0ce12e6
+Collecting setuptools==80.9.0
+  Downloading setuptools-80.9.0-py3-none-any.whl.metadata (6.6 kB)
+Downloading setuptools-80.9.0-py3-none-any.whl (1.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.2/1.2 MB 609.2 kB/s  0:00:02
+Installing collected packages: setuptools
+Successfully installed setuptools-80.9.0
+[91mWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+[0m[91m
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+[0m ---> Removed intermediate container 5db6a0ce12e6
+ ---> fa41b439cf21
+Step 4/4 : COPY feal.py ./
+ ---> 0fdf3f5b2899
+Successfully built 0fdf3f5b2899
+Successfully tagged w25s2-feal-differential-cryptanalysis:latest

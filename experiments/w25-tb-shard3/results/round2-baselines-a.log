@@ -1,0 +1,5 @@
+{"task": "install-windows-3.11", "build_rc": 124}
+{"task": "mcmc-sampling-stan", "build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 124, "skipped": "solve timeout"}}
+{"task": "modernize-scientific-stack", "build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"candidate_rc": 0, "verifier_rc": 0, "reward": "0"}}
+{"task": "make-doom-for-mips", "build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "0"}}
+./experiments/w25-tb-shard3/replay.sh: line 5: nix:///Users/wangcai2/.colima/honestenv/docker.sock: No such file or directory

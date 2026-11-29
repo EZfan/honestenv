@@ -1,0 +1,19 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  436.2kB
+
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : COPY text.gcode.gz /app
+ ---> Using cache
+ ---> 74a1ac4dbe6b
+Step 4/4 : RUN gzip -d /app/text.gcode.gz
+ ---> Using cache
+ ---> 489a8fe35d41
+Successfully built 489a8fe35d41
+Successfully tagged w25r6-gcode-to-text:latest

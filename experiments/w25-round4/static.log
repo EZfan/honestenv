@@ -1,0 +1,78 @@
+
+--- cancel-async-tasks ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/cancel-async-tasks: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - /tmp/w25r4-venv/lib/python3.13/site-packages/harbor/cli/tasks.py:111: SyntaxWarning: invalid escape sequence '\['
+  Option("--no-package", help="Do not include \[task] section in task.toml."),
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- chess-best-move ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/chess-best-move: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/chess-best-move/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/chess-best-move/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/chess-best-move/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/chess-best-move/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM ubuntu:24.04 must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: environment/Dockerfile fetches a public host; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- filter-js-from-html ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/filter-js-from-html: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/filter-js-from-html/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/filter-js-from-html/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/filter-js-from-html/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/filter-js-from-html/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- log-summary-date-ranges ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/log-summary-date-ranges: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/log-summary-date-ranges/environment/Dockerfile:3 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/log-summary-date-ranges/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/log-summary-date-ranges/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/log-summary-date-ranges/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- openssl-selfsigned-cert ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/openssl-selfsigned-cert: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/openssl-selfsigned-cert/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/openssl-selfsigned-cert/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/openssl-selfsigned-cert/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/openssl-selfsigned-cert/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- polyglot-c-py ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/polyglot-c-py: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/polyglot-c-py/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM ubuntu:24.04 must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- regex-log ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/regex-log: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/regex-log/environment/Dockerfile:3 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/regex-log/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/regex-log/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/regex-log/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM ubuntu:24.04 must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact
+
+--- sqlite-db-truncate ---
+/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/sqlite-db-truncate: failed
+  schema: failed - schema_version must be "1.4"
+  lint: failed - experiments/w25-round4/upstream/tasks/sqlite-db-truncate/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
+experiments/w25-round4/upstream/tasks/sqlite-db-truncate/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.
+experiments/w25-round4/upstream/tasks/sqlite-db-truncate/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = "separate", including shared step overrides.
+experiments/w25-round4/upstream/tasks/sqlite-db-truncate/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.
+
+  factory: failed - image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; verifier: environment_mode must be explicitly "separate"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact

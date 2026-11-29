@@ -1,0 +1,11 @@
+{
+  "build_rc": 0,
+  "nop": {
+    "verifier_rc": 0,
+    "reward": "0"
+  },
+  "oracle": {
+    "solve_rc": 124,
+    "skip": "solve timeout"
+  }
+}

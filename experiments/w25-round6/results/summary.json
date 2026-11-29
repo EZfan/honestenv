@@ -1,0 +1,130 @@
+{
+  "build-cython-ext": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "db-wal-recovery": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "gcode-to-text": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "git-multibranch": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 127,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "nginx-request-logging": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "polyglot-rust-c": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "regex-chess": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  },
+  "write-compressor": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "verifier_rc": 0,
+      "reward": "1"
+    }
+  }
+}

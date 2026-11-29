@@ -1,0 +1,4 @@
+schemelike-metacircular-eval {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "0"}}
+tune-mjcf {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "0"}}
+winning-avg-corewars {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "0"}}
+torch-tensor-parallelism {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "0"}}

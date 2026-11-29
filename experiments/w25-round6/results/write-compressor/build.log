@@ -1,0 +1,25 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  34.82kB
+
+Step 1/6 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/6 : WORKDIR /app
+ ---> Using cache
+ ---> 656c26faa17b
+Step 3/6 : RUN apt-get update && apt-get install -y gcc rustc bc
+ ---> Using cache
+ ---> 1000e535e9bf
+Step 4/6 : COPY decomp.c /app
+ ---> Using cache
+ ---> 7eb26144e31e
+Step 5/6 : RUN gcc -O3 decomp.c -o /app/decomp
+ ---> Using cache
+ ---> d3850e43a5a7
+Step 6/6 : COPY data.txt /app
+ ---> Using cache
+ ---> 87dea253549a
+Successfully built 87dea253549a
+Successfully tagged w25r6-write-compressor:latest

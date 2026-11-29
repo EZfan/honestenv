@@ -1,0 +1,34 @@
+{
+  "package": {
+    "root": "/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/polyglot-c-py",
+    "content_hash": "1194594725c82eaa679a19b473c7b7a4ffaef18f715592b253bb6ce4a05a0f9c"
+  },
+  "gates": [
+    {
+      "name": "schema",
+      "passed": false,
+      "details": "schema_version must be \"1.4\""
+    },
+    {
+      "name": "lint",
+      "passed": false,
+      "details": "experiments/w25-round4/upstream/tasks/polyglot-c-py/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.\nexperiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.\nexperiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = \"separate\", including shared step overrides.\nexperiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest.\n"
+    },
+    {
+      "name": "factory",
+      "passed": false,
+      "details": "image: environment.docker_image must be digest-pinned; image: environment/Dockerfile FROM ubuntu:24.04 must be digest-pinned; verifier: environment_mode must be explicitly \"separate\"; network: effective agent policy must be restricted; agent: user must be present and non-root; test-network: tests/test.sh fetches a public host; reward: reward 1 is not conditional on a check of a packaged artifact; reward: test does not reference a packaged artifact"
+    },
+    {
+      "name": "oracle",
+      "passed": true,
+      "details": "Reward 1.0; expected 1.0"
+    },
+    {
+      "name": "nop",
+      "passed": true,
+      "details": "Reward 0.0; expected 0.0"
+    }
+  ],
+  "passed": false
+}

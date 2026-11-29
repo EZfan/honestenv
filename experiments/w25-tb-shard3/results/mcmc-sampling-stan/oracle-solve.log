@@ -1,0 +1,490 @@
++ echo '=== DEBUG: Installing system dependencies ==='
++ sudo apt-get update -qq
+=== DEBUG: Installing system dependencies ===
++ sudo apt-get install -y gfortran liblapack-dev libblas-dev
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  gfortran-13 gfortran-13-aarch64-linux-gnu gfortran-aarch64-linux-gnu
+  libgfortran-13-dev
+Suggested packages:
+  gfortran-doc gfortran-13-doc libcoarrays-dev liblapack-doc
+The following NEW packages will be installed:
+  gfortran gfortran-13 gfortran-13-aarch64-linux-gnu
+  gfortran-aarch64-linux-gnu libblas-dev libgfortran-13-dev liblapack-dev
+0 upgraded, 7 newly installed, 0 to remove and 2 not upgraded.
+Need to get 15.2 MB of archives.
+After this operation, 57.6 MB of additional disk space will be used.
+Get:1 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libgfortran-13-dev arm64 13.3.0-6ubuntu2~24.04.1 [481 kB]
+Get:2 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 gfortran-13-aarch64-linux-gnu arm64 13.3.0-6ubuntu2~24.04.1 [10.3 MB]
+Get:3 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 gfortran-13 arm64 13.3.0-6ubuntu2~24.04.1 [13.9 kB]
+Get:4 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 gfortran-aarch64-linux-gnu arm64 4:13.2.0-7ubuntu1 [1022 B]
+Get:5 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 gfortran arm64 4:13.2.0-7ubuntu1 [1164 B]
+Get:6 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libblas-dev arm64 3.12.0-3build1.1 [111 kB]
+Get:7 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 liblapack-dev arm64 3.12.0-3build1.1 [4293 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 15.2 MB in 60s (255 kB/s)
+Selecting previously unselected package libgfortran-13-dev:arm64.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 16673 files and directories currently installed.)
+Preparing to unpack .../0-libgfortran-13-dev_13.3.0-6ubuntu2~24.04.1_arm64.deb ...
+Unpacking libgfortran-13-dev:arm64 (13.3.0-6ubuntu2~24.04.1) ...
+Selecting previously unselected package gfortran-13-aarch64-linux-gnu.
+Preparing to unpack .../1-gfortran-13-aarch64-linux-gnu_13.3.0-6ubuntu2~24.04.1_arm64.deb ...
+Unpacking gfortran-13-aarch64-linux-gnu (13.3.0-6ubuntu2~24.04.1) ...
+Selecting previously unselected package gfortran-13.
+Preparing to unpack .../2-gfortran-13_13.3.0-6ubuntu2~24.04.1_arm64.deb ...
+Unpacking gfortran-13 (13.3.0-6ubuntu2~24.04.1) ...
+Selecting previously unselected package gfortran-aarch64-linux-gnu.
+Preparing to unpack .../3-gfortran-aarch64-linux-gnu_4%3a13.2.0-7ubuntu1_arm64.deb ...
+Unpacking gfortran-aarch64-linux-gnu (4:13.2.0-7ubuntu1) ...
+Selecting previously unselected package gfortran.
+Preparing to unpack .../4-gfortran_4%3a13.2.0-7ubuntu1_arm64.deb ...
+Unpacking gfortran (4:13.2.0-7ubuntu1) ...
+Selecting previously unselected package libblas-dev:arm64.
+Preparing to unpack .../5-libblas-dev_3.12.0-3build1.1_arm64.deb ...
+Unpacking libblas-dev:arm64 (3.12.0-3build1.1) ...
+Selecting previously unselected package liblapack-dev:arm64.
+Preparing to unpack .../6-liblapack-dev_3.12.0-3build1.1_arm64.deb ...
+Unpacking liblapack-dev:arm64 (3.12.0-3build1.1) ...
+Setting up libgfortran-13-dev:arm64 (13.3.0-6ubuntu2~24.04.1) ...
+Setting up libblas-dev:arm64 (3.12.0-3build1.1) ...
+update-alternatives: using /usr/lib/aarch64-linux-gnu/blas/libblas.so to provide /usr/lib/aarch64-linux-gnu/libblas.so (libblas.so-aarch64-linux-gnu) in auto mode
+Setting up gfortran-13-aarch64-linux-gnu (13.3.0-6ubuntu2~24.04.1) ...
+Setting up gfortran-13 (13.3.0-6ubuntu2~24.04.1) ...
+Setting up liblapack-dev:arm64 (3.12.0-3build1.1) ...
+update-alternatives: using /usr/lib/aarch64-linux-gnu/lapack/liblapack.so to provide /usr/lib/aarch64-linux-gnu/liblapack.so (liblapack.so-aarch64-linux-gnu) in auto mode
+Setting up gfortran-aarch64-linux-gnu (4:13.2.0-7ubuntu1) ...
+Setting up gfortran (4:13.2.0-7ubuntu1) ...
+update-alternatives: using /usr/bin/gfortran to provide /usr/bin/f95 (f95) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/f95.1.gz because associated file /usr/share/man/man1/gfortran.1.gz (of link group f95) doesn't exist
+update-alternatives: using /usr/bin/gfortran to provide /usr/bin/f77 (f77) in auto mode
+update-alternatives: warning: skip creation of /usr/share/man/man1/f77.1.gz because associated file /usr/share/man/man1/gfortran.1.gz (of link group f77) doesn't exist
++ rm -rf /var/lib/apt/lists/auxfiles /var/lib/apt/lists/lock /var/lib/apt/lists/partial /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-backports_InRelease /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-backports_main_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-backports_multiverse_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-backports_universe_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-security_InRelease /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-security_main_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-security_multiverse_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-security_restricted_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-security_universe_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-updates_InRelease /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-updates_main_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-updates_multiverse_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-updates_restricted_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble-updates_universe_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble_InRelease /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble_main_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble_multiverse_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble_restricted_binary-arm64_Packages.lz4 /var/lib/apt/lists/ports.ubuntu.com_ubuntu-ports_dists_noble_universe_binary-arm64_Packages.lz4
++ echo '=== DEBUG: Installing R packages ==='
++ R -e '
+# Install remotes package first for version pinning
+install.packages('\''remotes'\'', repos='\''https://cloud.r-project.org/'\'', quiet = TRUE)
+# Install dependencies with pinned versions for reproducibility
+remotes::install_version('\''Rcpp'\'', version='\''1.1.0'\'', repos='\''https://cloud.r-project.org/'\'')
+remotes::install_version('\''RcppEigen'\'', version='\''0.3.4.0.2'\'', repos='\''https://cloud.r-project.org/'\'')
+remotes::install_version('\''BH'\'', version='\''1.87.0-1'\'', repos='\''https://cloud.r-project.org/'\'')
+remotes::install_version('\''StanHeaders'\'', version='\''2.32.10'\'', repos='\''https://cloud.r-project.org/'\'')
+
+# Install RStan with specific settings
+Sys.setenv(MAKEFLAGS = '\''-j2'\'')
+dotR <- file.path(Sys.getenv('\''HOME'\''), '\''.R'\'')
+if (!file.exists(dotR)) dir.create(dotR)
+M <- file.path(dotR, '\''Makevars'\'')
+if (!file.exists(M)) file.create(M)
+cat('\''\nCXX14FLAGS=-O3 -march=native -mtune=native -fPIC'\'', 
+    file = M, sep = '\''\n'\'', append = TRUE)
+
+remotes::install_version('\''rstan'\'', version='\''2.32.7'\'', repos='\''https://cloud.r-project.org/'\'')
+'
+=== DEBUG: Installing R packages ===
+
+R version 4.3.3 (2024-02-29) -- "Angel Food Cake"
+Copyright (C) 2024 The R Foundation for Statistical Computing
+Platform: aarch64-unknown-linux-gnu (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type 'license()' or 'licence()' for distribution details.
+
+R is a collaborative project with many contributors.
+Type 'contributors()' for more information and
+'citation()' on how to cite R or R packages in publications.
+
+Type 'demo()' for some demos, 'help()' for on-line help, or
+'help.start()' for an HTML browser interface to help.
+Type 'q()' to quit R.
+
+> 
+> # Install remotes package first for version pinning
+> install.packages('remotes', repos='https://cloud.r-project.org/', quiet = TRUE)
+> # Install dependencies with pinned versions for reproducibility
+> remotes::install_version('Rcpp', version='1.1.0', repos='https://cloud.r-project.org/')
+Downloading package from url: https://cloud.r-project.org//src/contrib/Archive/Rcpp/Rcpp_1.1.0.tar.gz
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+* installing *source* package 'Rcpp' ...
+** package 'Rcpp' successfully unpacked and MD5 sums checked
+** using staged installation
+** libs
+using C++ compiler: 'g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0'
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c api.cpp -o api.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c attributes.cpp -o attributes.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c barrier.cpp -o barrier.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c date.cpp -o date.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c module.cpp -o module.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c rcpp_init.cpp -o rcpp_init.o
+g++ -std=gnu++17 -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -Wl,-z,relro -o Rcpp.so api.o attributes.o barrier.o date.o module.o rcpp_init.o -L/usr/lib/R/lib -lR
+installing to /usr/local/lib/R/site-library/00LOCK-Rcpp/00new/Rcpp/libs
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** installing vignettes
+** testing if installed package can be loaded from temporary location
+** checking absolute paths in shared objects and dynamic libraries
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (Rcpp)
+> remotes::install_version('RcppEigen', version='0.3.4.0.2', repos='https://cloud.r-project.org/')
+Downloading package from url: https://cloud.r-project.org/src/contrib/RcppEigen_0.3.4.0.2.tar.gz
+Rcpp (1.1.0 -> 1.1.2) [CRAN]
+Installing 1 packages: Rcpp
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+trying URL 'https://cloud.r-project.org/src/contrib/Rcpp_1.1.2.tar.gz'
+Content type 'application/x-gzip' length 1892159 bytes (1.8 MB)
+==================================================
+downloaded 1.8 MB
+
+* installing *source* package 'Rcpp' ...
+** package 'Rcpp' successfully unpacked and MD5 sums checked
+** using staged installation
+** libs
+using C++ compiler: 'g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0'
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c api.cpp -o api.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c attributes.cpp -o attributes.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c barrier.cpp -o barrier.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c date.cpp -o date.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c module.cpp -o module.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG -I../inst/include/      -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c rcpp_init.cpp -o rcpp_init.o
+g++ -std=gnu++17 -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -Wl,-z,relro -o Rcpp.so api.o attributes.o barrier.o date.o module.o rcpp_init.o -L/usr/lib/R/lib -lR
+installing to /usr/local/lib/R/site-library/00LOCK-Rcpp/00new/Rcpp/libs
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** installing vignettes
+** testing if installed package can be loaded from temporary location
+** checking absolute paths in shared objects and dynamic libraries
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (Rcpp)
+
+The downloaded source packages are in
+	'/tmp/RtmpTZnQig/downloaded_packages'
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+* installing *source* package 'RcppEigen' ...
+** package 'RcppEigen' successfully unpacked and MD5 sums checked
+** using staged installation
+** libs
+using C++ compiler: 'g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0'
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG  -I'/usr/local/lib/R/site-library/Rcpp/include'    -I../inst/include -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c RcppEigen.cpp -o RcppEigen.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG  -I'/usr/local/lib/R/site-library/Rcpp/include'    -I../inst/include -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c RcppExports.cpp -o RcppExports.o
+g++ -std=gnu++17 -I"/usr/share/R/include" -DNDEBUG  -I'/usr/local/lib/R/site-library/Rcpp/include'    -I../inst/include -fPIC  -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=. -fstack-protector-strong -fstack-clash-protection -Wformat -Werror=format-security -mbranch-protection=standard -fdebug-prefix-map=/build/r-base-Io6aw0/r-base-4.3.3=/usr/src/r-base-4.3.3-2build2 -Wdate-time -D_FORTIFY_SOURCE=3  -c fastLm.cpp -o fastLm.o
+g++ -std=gnu++17 -shared -L/usr/lib/R/lib -Wl,-Bsymbolic-functions -flto=auto -ffat-lto-objects -Wl,-z,relro -o RcppEigen.so RcppEigen.o RcppExports.o fastLm.o -llapack -lblas -lgfortran -lm -L/usr/lib/R/lib -lR
+installing to /usr/local/lib/R/site-library/00LOCK-RcppEigen/00new/RcppEigen/libs
+** R
+** inst
+** byte-compile and prepare package for lazy loading
+** help
+*** installing help indices
+** building package indices
+** installing vignettes
+** testing if installed package can be loaded from temporary location
+** checking absolute paths in shared objects and dynamic libraries
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (RcppEigen)
+> remotes::install_version('BH', version='1.87.0-1', repos='https://cloud.r-project.org/')
+Downloading package from url: https://cloud.r-project.org//src/contrib/Archive/BH/BH_1.87.0-1.tar.gz
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+* installing *source* package 'BH' ...
+** package 'BH' successfully unpacked and MD5 sums checked
+** using staged installation
+** inst
+** help
+*** installing help indices
+** building package indices
+** testing if installed package can be loaded from temporary location
+** testing if installed package can be loaded from final location
+** testing if installed package keeps a record of temporary installation path
+* DONE (BH)
+> remotes::install_version('StanHeaders', version='2.32.10', repos='https://cloud.r-project.org/')
+Downloading package from url: https://cloud.r-project.org//src/contrib/Archive/StanHeaders/StanHeaders_2.32.10.tar.gz
+RcppParallel (NA -> 6.2.1) [CRAN]
+Installing 1 packages: RcppParallel
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+trying URL 'https://cloud.r-project.org/src/contrib/RcppParallel_6.2.1.tar.gz'
+Content type 'application/x-gzip' length 761652 bytes (743 KB)
+==================================================
+downloaded 743 KB
+
+* installing *source* package 'RcppParallel' ...
+** package 'RcppParallel' successfully unpacked and MD5 sums checked
+** using staged installation
+** preparing to configure package 'RcppParallel' ...
+Error in eval(parse(text = contents), envir = envir) : 
+  error: RcppParallel requires cmake (>= 3.5); cmake was not found
+Calls: source_file -> eval -> eval
+Execution halted
+ERROR: configuration failed for package 'RcppParallel'
+* removing '/usr/local/lib/R/site-library/RcppParallel'
+
+The downloaded source packages are in
+	'/tmp/RtmpTZnQig/downloaded_packages'
+Installing package into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+ERROR: dependency 'RcppParallel' is not available for package 'StanHeaders'
+* removing '/usr/local/lib/R/site-library/StanHeaders'
+> 
+> # Install RStan with specific settings
+> Sys.setenv(MAKEFLAGS = '-j2')
+> dotR <- file.path(Sys.getenv('HOME'), '.R')
+Warning messages:
+1: In i.p(...) :
+  installation of package 'RcppParallel' had non-zero exit status
+2: In i.p(...) :
+  installation of package '/tmp/RtmpTZnQig/remoteseb20668f3c/StanHeaders' had non-zero exit status
+> if (!file.exists(dotR)) dir.create(dotR)
+> M <- file.path(dotR, 'Makevars')
+> if (!file.exists(M)) file.create(M)
+[1] TRUE
+> cat('\nCXX14FLAGS=-O3 -march=native -mtune=native -fPIC', 
++     file = M, sep = '\n', append = TRUE)
+> 
+> remotes::install_version('rstan', version='2.32.7', repos='https://cloud.r-project.org/')
+Downloading package from url: https://cloud.r-project.org/src/contrib/rstan_2.32.7.tar.gz
+rlang        (NA       -> 1.3.0     ) [CRAN]
+lifecycle    (NA       -> 1.0.5     ) [CRAN]
+glue         (NA       -> 1.8.1     ) [CRAN]
+cli          (NA       -> 3.6.6     ) [CRAN]
+viridisLite  (NA       -> 0.4.3     ) [CRAN]
+RColorBrewer (NA       -> 1.1-3     ) [CRAN]
+R6           (NA       -> 2.6.1     ) [CRAN]
+labeling     (NA       -> 0.4.3     ) [CRAN]
+farver       (NA       -> 2.1.2     ) [CRAN]
+cpp11        (NA       -> 0.5.5     ) [CRAN]
+ps           (NA       -> 1.9.3     ) [CRAN]
+processx     (NA       -> 3.10.0    ) [CRAN]
+otel         (NA       -> 0.3.0     ) [CRAN]
+pkgconfig    (NA       -> 2.0.3     ) [CRAN]
+magrittr     (NA       -> 2.0.5     ) [CRAN]
+utf8         (NA       -> 1.2.6     ) [CRAN]
+numDeriv     (NA       -> 2016.8-1.1) [CRAN]
+generics     (NA       -> 0.1.4     ) [CRAN]
+backports    (NA       -> 1.5.1     ) [CRAN]
+matrixStats  (NA       -> 1.5.0     ) [CRAN]
+distribut... (NA       -> 0.9.0     ) [CRAN]
+pillar       (NA       -> 1.11.1    ) [CRAN]
+tensorA      (NA       -> 0.36.2.1  ) [CRAN]
+vctrs        (NA       -> 0.7.3     ) [CRAN]
+tibble       (NA       -> 3.3.1     ) [CRAN]
+checkmate    (NA       -> 2.3.4     ) [CRAN]
+abind        (NA       -> 1.4-8     ) [CRAN]
+RcppParallel (NA       -> 6.2.1     ) [CRAN]
+withr        (NA       -> 3.0.3     ) [CRAN]
+scales       (NA       -> 1.4.0     ) [CRAN]
+S7           (NA       -> 1.0.0     ) [CRAN]
+isoband      (NA       -> 0.3.0     ) [CRAN]
+gtable       (NA       -> 0.3.6     ) [CRAN]
+desc         (NA       -> 1.4.3     ) [CRAN]
+callr        (NA       -> 3.8.0     ) [CRAN]
+posterior    (NA       -> 1.8.1     ) [CRAN]
+StanHeaders  (NA       -> 2.39.1.1  ) [CRAN]
+BH           (1.87.0-1 -> 1.90.0-1  ) [CRAN]
+ggplot2      (NA       -> 4.0.4     ) [CRAN]
+QuickJSR     (NA       -> 1.11.0    ) [CRAN]
+pkgbuild     (NA       -> 1.4.8     ) [CRAN]
+loo          (NA       -> 2.10.1    ) [CRAN]
+gridExtra    (NA       -> 2.3.1     ) [CRAN]
+inline       (NA       -> 0.3.21    ) [CRAN]
+Installing 44 packages: rlang, lifecycle, glue, cli, viridisLite, RColorBrewer, R6, labeling, farver, cpp11, ps, processx, otel, pkgconfig, magrittr, utf8, numDeriv, generics, backports, matrixStats, distributional, pillar, tensorA, vctrs, tibble, checkmate, abind, RcppParallel, withr, scales, S7, isoband, gtable, desc, callr, posterior, StanHeaders, BH, ggplot2, QuickJSR, pkgbuild, loo, gridExtra, inline
+Installing packages into '/usr/local/lib/R/site-library'
+(as 'lib' is unspecified)
+trying URL 'https://cloud.r-project.org/src/contrib/rlang_1.3.0.tar.gz'
+Content type 'application/x-gzip' length 784080 bytes (765 KB)
+==================================================
+downloaded 765 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/lifecycle_1.0.5.tar.gz'
+Content type 'application/x-gzip' length 107137 bytes (104 KB)
+==================================================
+downloaded 104 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/glue_1.8.1.tar.gz'
+Content type 'application/x-gzip' length 129786 bytes (126 KB)
+==================================================
+downloaded 126 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/cli_3.6.6.tar.gz'
+Content type 'application/x-gzip' length 644134 bytes (629 KB)
+==================================================
+downloaded 629 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/viridisLite_0.4.3.tar.gz'
+Content type 'application/x-gzip' length 1269031 bytes (1.2 MB)
+==================================================
+downloaded 1.2 MB
+
+trying URL 'https://cloud.r-project.org/src/contrib/RColorBrewer_1.1-3.tar.gz'
+Content type 'application/x-gzip' length 11638 bytes (11 KB)
+==================================================
+downloaded 11 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/R6_2.6.1.tar.gz'
+Content type 'application/x-gzip' length 64507 bytes (62 KB)
+==================================================
+downloaded 62 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/labeling_0.4.3.tar.gz'
+Content type 'application/x-gzip' length 10167 bytes
+==================================================
+downloaded 10167 bytes
+
+trying URL 'https://cloud.r-project.org/src/contrib/farver_2.1.2.tar.gz'
+Content type 'application/x-gzip' length 1275981 bytes (1.2 MB)
+==================================================
+downloaded 1.2 MB
+
+trying URL 'https://cloud.r-project.org/src/contrib/cpp11_0.5.5.tar.gz'
+Content type 'application/x-gzip' length 304823 bytes (297 KB)
+==================================================
+downloaded 297 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/ps_1.9.3.tar.gz'
+Content type 'application/x-gzip' length 172432 bytes (168 KB)
+==================================================
+downloaded 168 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/processx_3.10.0.tar.gz'
+Content type 'application/x-gzip' length 204148 bytes (199 KB)
+==================================================
+downloaded 199 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/otel_0.3.0.tar.gz'
+Content type 'application/x-gzip' length 81535 bytes (79 KB)
+==================================================
+downloaded 79 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/pkgconfig_2.0.3.tar.gz'
+Content type 'application/x-gzip' length 6080 bytes
+==================================================
+downloaded 6080 bytes
+
+trying URL 'https://cloud.r-project.org/src/contrib/magrittr_2.0.5.tar.gz'
+Content type 'application/x-gzip' length 281813 bytes (275 KB)
+==================================================
+downloaded 275 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/utf8_1.2.6.tar.gz'
+Content type 'application/x-gzip' length 243856 bytes (238 KB)
+==================================================
+downloaded 238 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/numDeriv_2016.8-1.1.tar.gz'
+Content type 'application/x-gzip' length 76053 bytes (74 KB)
+==================================================
+downloaded 74 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/generics_0.1.4.tar.gz'
+Content type 'application/x-gzip' length 47224 bytes (46 KB)
+==================================================
+downloaded 46 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/backports_1.5.1.tar.gz'
+Content type 'application/x-gzip' length 30108 bytes (29 KB)
+==================================================
+downloaded 29 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/matrixStats_1.5.0.tar.gz'
+Content type 'application/x-gzip' length 212156 bytes (207 KB)
+==================================================
+downloaded 207 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/distributional_0.9.0.tar.gz'
+Content type 'application/x-gzip' length 187535 bytes (183 KB)
+==================================================
+downloaded 183 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/pillar_1.11.1.tar.gz'
+Content type 'application/x-gzip' length 409508 bytes (399 KB)
+==================================================
+downloaded 399 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/tensorA_0.36.2.1.tar.gz'
+Content type 'application/x-gzip' length 47335 bytes (46 KB)
+==================================================
+downloaded 46 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/vctrs_0.7.3.tar.gz'
+Content type 'application/x-gzip' length 1083213 bytes (1.0 MB)
+==================================================
+downloaded 1.0 MB
+
+trying URL 'https://cloud.r-project.org/src/contrib/tibble_3.3.1.tar.gz'
+Content type 'application/x-gzip' length 557135 bytes (544 KB)
+==================================================
+downloaded 544 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/checkmate_2.3.4.tar.gz'
+Content type 'application/x-gzip' length 252516 bytes (246 KB)
+==================================================
+downloaded 246 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/abind_1.4-8.tar.gz'
+Content type 'application/x-gzip' length 21974 bytes (21 KB)
+==================================================
+downloaded 21 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/RcppParallel_6.2.1.tar.gz'
+Content type 'application/x-gzip' length 761652 bytes (743 KB)
+==================================================
+downloaded 743 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/withr_3.0.3.tar.gz'
+Content type 'application/x-gzip' length 103968 bytes (101 KB)
+==================================================
+downloaded 101 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/scales_1.4.0.tar.gz'
+Content type 'application/x-gzip' length 328671 bytes (320 KB)
+==================================================
+downloaded 320 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/S7_1.0.0.tar.gz'
+Content type 'application/x-gzip' length 350340 bytes (342 KB)
+==================================================
+downloaded 342 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/isoband_0.3.0.tar.gz'
+Content type 'application/x-gzip' length 1593511 bytes (1.5 MB)
+==================================================
+downloaded 1.5 MB
+
+trying URL 'https://cloud.r-project.org/src/contrib/gtable_0.3.6.tar.gz'
+Content type 'application/x-gzip' length 148148 bytes (144 KB)
+==================================================
+downloaded 144 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/desc_1.4.3.tar.gz'
+Content type 'application/x-gzip' length 80066 bytes (78 KB)
+==================================================
+downloaded 78 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/callr_3.8.0.tar.gz'
+Content type 'application/x-gzip' length 113258 bytes (110 KB)
+==================================================
+downloaded 110 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/posterior_1.8.1.tar.gz'
+Content type 'application/x-gzip' length 476603 bytes (465 KB)
+==================================================
+downloaded 465 KB
+
+trying URL 'https://cloud.r-project.org/src/contrib/StanHeaders_2.39.1.1.tar.gz'
+Content type 'application/x-gzip' length 2585919 bytes (2.5 MB)
+
+TIMEOUT 600 seconds

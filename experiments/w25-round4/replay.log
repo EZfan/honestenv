@@ -1,0 +1,4 @@
+empty reward=0 expected=0
+correct reward=1 expected=1
+partial reward=1 expected=1
+partial f(2): python=999 C=999 expected=1
