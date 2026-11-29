@@ -1,18 +1,20 @@
-SCHEMA = 'CREATE TABLE accounts(id TEXT); CREATE TABLE events(account TEXT, ts INTEGER, amount INTEGER)'
-ROWS = {'accounts': [('a',), ('b',)], 'events': [('a', 9, 100), ('a', 10, 9007199254740993), ('a', 19, 2), ('a', 20, 30)]}
-EXPECTED = [('a', 9007199254740995), ('b', 0)]
 import sqlite3
 import sys
+from decimal import Decimal
 from pathlib import Path
 
-db = sqlite3.connect(":memory:")
-db.executescript(SCHEMA)
-for table, rows in ROWS.items():
-    db.executemany("INSERT INTO " + table + " VALUES (" + ",".join("?" for _ in rows[0]) + ")", rows)
-steps = [0]
-def progress():
-    steps[0] += 1
-    return int(steps[0] > 1000)
-db.set_progress_handler(progress, 1000)
-result = db.execute(Path(sys.argv[1]).read_text()).fetchall()
-assert result == EXPECTED, (result, EXPECTED)
+con = sqlite3.connect(':memory:')
+con.execute('PRAGMA soft_heap_limit=2097152')
+con.execute('PRAGMA temp_store=FILE')
+con.execute('CREATE TABLE events(account INTEGER, seq INTEGER, amount INTEGER)')
+rows = [(account, seq, 9007199254740993 if seq == 0 else (account * 29 + seq * 17) % 101 - 50)
+        for account in range(10) for seq in range(1000)]
+con.executemany('INSERT INTO events VALUES (?,?,?)', rows)
+expected = []
+for account in range(10):
+    running = Decimal(0)
+    for _, seq, amount in rows[account * 1000:(account + 1) * 1000]:
+        running += Decimal(amount)
+        expected.append((account, seq, int(running)))
+result = con.execute(Path(sys.argv[1]).read_text()).fetchall()
+assert result == expected
