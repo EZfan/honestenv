@@ -55,6 +55,22 @@ class DatasetTest(unittest.TestCase):
                 restore(rows[0], restored)
                 self.assertTrue(check_task(restored, static_only=True).passed)
 
+    def test_retracted_task_is_skipped(self):
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            factory, pilot = root / 'factory', root / 'pilot'
+            shutil.copytree(ROOT / 'packs/vertical_sql_factory', factory)
+            shutil.copytree(ROOT / 'packs/vertical_sql_pilot', pilot)
+            data = json.loads((factory / 'FREEZE.json').read_text())
+            task_id = next(iter(data['tasks']))
+            data['retracted'].append({'id': task_id, 'date': '2026-11-29', 'reason': 'test'})
+            (factory / 'FREEZE.json').write_text(json.dumps(data))
+            builder.build(factory, pilot, root / 'output')
+            rows = [json.loads(line) for split in ('train', 'eval') for line in (root / 'output' / f'{split}.jsonl').read_text().splitlines()]
+            self.assertNotIn(task_id, [row['id'] for row in rows])
+            self.assertEqual(len(rows), 54)
+
     def test_committed_data_matches_packs(self):
         with tempfile.TemporaryDirectory() as tmp:
             output = Path(tmp)

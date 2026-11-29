@@ -11,6 +11,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
+from .freeze import task_digest, digest_json
 from .package import load
 from .runner import DockerRunner, _reward_path
 
@@ -27,9 +28,9 @@ def request_completion(base_url, body):
             with urllib.request.urlopen(request, timeout=300) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
+            error.close()
             if error.code < 500 or attempt == 3:
                 raise
-            error.close()
         except (urllib.error.URLError, TimeoutError, ConnectionError):
             if attempt == 3:
                 raise
@@ -78,7 +79,9 @@ def run_trials(args):
     agent_user = task_config.get('agent', {}).get('user', 'root')
     instruction = (root / 'instruction.md').read_text(encoding='utf-8')
     config = {key: getattr(args, key) for key in ('model', 'base_url', 'trials', 'max_turns', 'max_tokens', 'temperature', 'seed', 'command_timeout', 'output_chars')}
-    config.update(prompt_version=PROMPT_VERSION, task=os.path.relpath(root, Path.cwd()), agent_user=agent_user,
+    freeze_path = root.parent / 'FREEZE.json'
+    pack_version = json.loads(freeze_path.read_text(encoding='utf-8'))['version'] if freeze_path.exists() else None
+    config.update(task_digest=digest_json(task_digest(root)), pack_version=pack_version, prompt_version=PROMPT_VERSION, task=os.path.relpath(root, Path.cwd()), agent_user=agent_user,
                   docker_host=Path(os.environ.get('DOCKER_HOST', '')).name)
     args.out.mkdir(parents=True, exist_ok=True)
     runner = DockerRunner(network='none')
@@ -90,8 +93,9 @@ def run_trials(args):
         if path.exists():
             existing = json.loads(path.read_text(encoding='utf-8'))
             if existing.get('status') == 'complete':
-                keys = ('model', 'max_turns', 'max_tokens', 'temperature', 'seed', 'command_timeout')
-                differences = [f"{key}: {existing['config'].get(key)!r} != {config[key]!r}" for key in keys if existing['config'].get(key) != config[key]]
+                old_config = existing['config']
+                keys = sorted((old_config.keys() | config.keys()) - {'trials', 'task'})
+                differences = [f"{key}: {old_config.get(key)!r} != {config.get(key)!r}" for key in keys if key not in old_config or key not in config or old_config[key] != config[key]]
                 if differences:
                     raise ValueError('existing trial config differs: ' + '; '.join(differences))
                 results.append(existing)
@@ -135,11 +139,11 @@ def run_trials(args):
                     record['output'] = 'reply truncated; send one shorter command'
                     messages.extend([{'role': 'assistant', 'content': content}, {'role': 'user', 'content': record['output']}])
                     continue
-                if content.strip() == 'DONE':
-                    result['finish'] = 'done'
-                    break
                 match = re.search(r'```bash\s*\n?(.*?)```', content, re.DOTALL)
                 command = (match.group(1) if match else content.replace('```', '')).strip()
+                if command == 'DONE':
+                    result['finish'] = 'done'
+                    break
                 record['command'] = command
                 if command:
                     execution = runner._command(['exec', '-u', agent_user, '-w', '/app', cid, 'timeout', '-k', '5', str(args.command_timeout), 'bash', '-c', command], args.command_timeout + 30)

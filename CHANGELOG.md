@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Freeze, verify, revise and retract versioned task packs, and bind trial records to task content.
+
 - Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence.
 - Add a model-agnostic trial harness for local OpenAI-compatible models.
 - Add the factory funnel and default probes for the OpenEnv behavior grader (#52).
