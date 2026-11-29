@@ -1,5 +1,5 @@
 schema_version = "1.4"
-artifacts = ["/app/query.sql"]
+artifacts = ["/app/export.json", "/app/transformed.json", "/app/totals.json"]
 
 [metadata]
 difficulty = "hard"
@@ -8,7 +8,7 @@ tags = ["sql", "sqlite"]
 
 [verifier]
 environment_mode = "separate"
-timeout_sec = 30.0
+timeout_sec = 60.0
 
 [agent]
 timeout_sec = 120.0
