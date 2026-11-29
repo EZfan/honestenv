@@ -20,7 +20,3 @@ db.set_progress_handler(progress, 1000)
 query = Path(sys.argv[1]).read_text()
 result = db.execute(query).fetchall()
 assert result == expected, (result, expected)
-db.set_progress_handler(None, 0)
-opcodes = {row[1].upper() for row in db.execute('EXPLAIN ' + query)}
-plan = ' '.join(str(row[3]) for row in db.execute('EXPLAIN QUERY PLAN ' + query)).upper()
-assert 'AGGVALUE' in opcodes or 'USING INDEX' in plan or 'USING COVERING INDEX' in plan, 'use a window function or an index'

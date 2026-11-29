@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = sorted(p for p in (ROOT / 'packs/vertical_sql_pilot').iterdir() if p.is_dir())
 ENV = os.environ.copy()
-ENV['DOCKER_HOST'] = 'unix:///Users/wangcai2/.colima/honestenv/docker.sock'
+ENV.setdefault('DOCKER_HOST', 'unix:///Users/wangcai2/.colima/honestenv/docker.sock')
 
 
 def docker(*args, check=True, capture=False):
@@ -25,12 +25,18 @@ def main():
     args = parser.parse_args()
     candidates = [args.candidate] if args.candidate else ['oracle', 'nop', 'alternative', 'counterexample']
     results = []
+    fixture_count = None
     for task in TASKS:
         if args.task and task.name != args.task:
             continue
         image = 'w29x-' + uuid.uuid4().hex[:12]
         try:
             docker('build', '-q', '-t', image, task / 'environment')
+            if task.name == 'bounded-topk':
+                fixture_count = docker('run', '--rm', '--network', 'none', '--user', 'agent', image, 'sh', '-c',
+                                       "python3 /app/generate.py /app/scores.sqlite && sqlite3 /app/scores.sqlite 'select count(*) from scores'", capture=True).stdout.strip()
+                if fixture_count != '20000':
+                    raise RuntimeError(f'unexpected scores fixture row count: {fixture_count}')
             values = []
             for kind in candidates:
                 container = 'w29x-' + uuid.uuid4().hex[:12]
@@ -57,6 +63,8 @@ def main():
              '| --- | ' + ' | '.join('---' for _ in candidates) + ' | --- |']
     for row in results:
         lines.append('| ' + ' | '.join(row) + ' | fresh container; original test.sh |')
+    if fixture_count is not None:
+        lines.extend(['', f'Agent container: generated scores.sqlite row count = {fixture_count}.'])
     output = '\n'.join(lines) + '\n'
     print(output, end='')
     if not args.task and not args.candidate:

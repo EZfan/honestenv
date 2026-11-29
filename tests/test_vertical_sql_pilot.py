@@ -58,3 +58,10 @@ class VerticalSqlPilotTests(unittest.TestCase):
         for name in OUTPUTS[task.name]:
             with self.subTest(missing=name):
                 self.assertFalse(self.run_candidate(task, task / 'solution/solve.sh', omit=name))
+
+    def test_bounded_topk_accepts_plain_group_by(self):
+        task = ROOT / 'bounded-topk'
+        with tempfile.TemporaryDirectory() as directory:
+            candidate = Path(directory) / 'plain.sql'
+            candidate.write_text('SELECT user, sum(score) AS total FROM scores GROUP BY user ORDER BY total DESC, user LIMIT 3;')
+            self.assertTrue(self.run_candidate(task, candidate))

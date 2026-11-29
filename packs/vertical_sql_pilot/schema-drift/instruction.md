@@ -1,4 +1,4 @@
-# SQL pipeline repair
+# Schema drift alignment
 
 The canonical schema is `customers(id INTEGER PRIMARY KEY, name TEXT NOT NULL)`
 and `transactions(customer_id INTEGER NOT NULL, cents INTEGER NOT NULL)`.

@@ -1,4 +1,4 @@
-# SQL pipeline repair
+# Dirty state recovery
 
 Repair `/app/ledger.sqlite` in place. Its deterministic seed-29 fixture is
 created by `environment/generate.py`. `accounts(id)` is authoritative. In
