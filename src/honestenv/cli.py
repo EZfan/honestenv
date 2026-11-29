@@ -16,6 +16,7 @@ from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
+from .runner import audit
 from .scaffold import init_task
 from .types import CheckReport
 
@@ -115,8 +116,25 @@ def run() -> int:
     replay_parser = subparsers.add_parser("replay", help="Replay one retained case")
     replay_parser.add_argument("pack", type=Path)
 
+    audit_parser = subparsers.add_parser("audit", help="Run a bounded, resumable audit")
+    audit_parser.add_argument("task_dir", type=Path)
+    audit_parser.add_argument("--out", type=Path, required=True)
+    audit_parser.add_argument("--tier", choices=("fast", "full"), default="fast")
+    audit_parser.add_argument("--workers", type=int, default=1)
+    audit_parser.add_argument("--max-cases", type=int, default=100)
+    audit_parser.add_argument("--timeout-sec", type=float, default=60)
+    audit_parser.add_argument("--resume", action="store_true")
+
     args = parser.parse_args()
     try:
+        if args.command == "audit":
+            state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers,
+                          max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume)
+            print(json.dumps(state, indent=2))
+            return 0 if state["complete"] and all(
+                item.get("status") == "checked" and item.get("passed") is True
+                for item in state["results"].values()) else 1
+
         if args.command == "replay":
             return replay(args.pack)
 
