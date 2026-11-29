@@ -129,12 +129,31 @@ def run() -> int:
     audit_parser.add_argument("--seed", type=int, default=0)
     audit_parser.add_argument("--allow-network", action="store_true")
 
+    trial_parser = subparsers.add_parser("trial", help="Run model trials")
+    trial_parser.add_argument("task_dir", type=Path)
+    trial_parser.add_argument("--base-url", required=True)
+    trial_parser.add_argument("--model", required=True)
+    trial_parser.add_argument("--trials", type=int, default=3)
+    trial_parser.add_argument("--max-turns", type=int, default=30)
+    trial_parser.add_argument("--max-tokens", type=int, default=512)
+    trial_parser.add_argument("--temperature", type=float, default=0.0)
+    trial_parser.add_argument("--seed", type=int, default=0)
+    trial_parser.add_argument("--command-timeout", type=int, default=60)
+    trial_parser.add_argument("--output-chars", type=int, default=4000)
+    trial_parser.add_argument("--out", type=Path, required=True)
+
     lineage_parser = subparsers.add_parser("lineage", help="Check pack lineage")
     lineage_parser.add_argument("pack_dir", type=Path)
     lineage_parser.add_argument("--json", action="store_true")
 
     args = parser.parse_args()
     try:
+        if args.command == "trial":
+            from .trials import run_trials
+            if min(args.trials, args.max_turns, args.max_tokens, args.command_timeout, args.output_chars) < 1:
+                raise ValueError("trial counts, limits and timeouts must be positive")
+            return run_trials(args)
+
         if args.command == "lineage":
             from .factory import lineage_check, _read_lineage
             result = lineage_check(args.pack_dir)
@@ -227,7 +246,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 2 if args.command in ("audit", "lineage") else 1
+        return 2 if args.command in ("audit", "lineage", "trial") else 1
 
 
 def main() -> None:

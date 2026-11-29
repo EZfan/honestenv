@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add a model-agnostic trial harness for local OpenAI-compatible models.
 - Add the factory funnel and default probes for the OpenEnv behavior grader (#52).
 - Add the 50-task SQL factory pack, lineage checks, and exposure records (#55).
 - Add a local SQL vertical dataset layout and deterministic builder (#56).
