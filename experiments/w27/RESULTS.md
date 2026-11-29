@@ -19,9 +19,10 @@ roundtrip: 17-36 PASS
 roundtrip: 17-42 PASS
 roundtrip: 17-28 PASS
 roundtrip: 17-33 PASS
+byte-identical roundtrip: 55/55 PASS
 trl version: 1.19.0
 HarborSpec signature: (dataset: 'str', *, agent: 'str | type[HarborEnv]' = 'bash', environment_type: 'str' = 'docker', num_tasks: 'int | None' = None, indices: 'list[int] | None' = None, include_metadata: 'bool' = True) -> 'None'
-HarborSpec: constructed from reconstructed row 17-0
+HarborSpec: importable; constructor accepts (path, agent='bash', num_tasks=1); it does not validate the task directory at construction; no environment or training executed
 ```
 
-The HarborSpec constructor was exercised on a reconstructed task directory. This does not establish environment execution or training.
+The `trl.experimental.harbor.HarborSpec` constructor accepts `(path, agent="bash", num_tasks=1)` but does not validate the task directory at construction. No environment or training was executed.

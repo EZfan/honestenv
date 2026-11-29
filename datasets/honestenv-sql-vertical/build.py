@@ -9,7 +9,7 @@ FIELDS = ("id", "source", "split", "family_id", "template", "parameters_sha256",
 
 def task_row(path, metadata, source):
     files = {}
-    for folder in ("solution", "tests", "environment"):
+    for folder in ("solution", "tests", "environment", "audit"):
         for file in sorted((path / folder).rglob("*")):
             if file.is_file():
                 raw = file.read_bytes()

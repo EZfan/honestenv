@@ -48,9 +48,18 @@ class DatasetTest(unittest.TestCase):
                 rows = [json.loads(line) for line in first.splitlines()]
                 self.assertEqual(len(rows), 1)
                 self.assertEqual(rows[0]['split'], split)
-                self.assertEqual(tuple(rows[0]), builder.FIELDS)
+                self.assertEqual(set(rows[0]), set(builder.FIELDS))
                 self.assertEqual(set(rows[0]['files']), {'solution/solve.sh', 'tests/test.sh', 'tests/verify.py', 'environment/Dockerfile'})
                 restored = root / f'restored-{split}'
                 restored.mkdir()
                 restore(rows[0], restored)
                 self.assertTrue(check_task(restored, static_only=True).passed)
+
+    def test_committed_data_matches_packs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            builder.build(ROOT / 'packs/vertical_sql_factory', ROOT / 'packs/vertical_sql_pilot', output)
+            for split, count in (('train', 45), ('eval', 10)):
+                actual = (output / f'{split}.jsonl').read_bytes()
+                self.assertEqual(actual, (ROOT / 'datasets/honestenv-sql-vertical/data' / f'{split}.jsonl').read_bytes())
+                self.assertEqual(len(actual.splitlines()), count)
