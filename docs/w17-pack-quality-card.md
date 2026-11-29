@@ -1,9 +1,9 @@
-# W17 vertical SQL factory quality card
+# Vertical SQL factory quality card
 
 50 tasks; template 0: 26, template 1: 24; train: 40, eval: 10.
-Parameter ranges: window 10–362; threshold 85–9830; k 1–4.
+Parameter ranges: window 10-362; threshold 85-9830; k 1-4.
 
-Funnel statistics below are generated from the recorded checkpoint; seconds are sums of per-item stage times.
+Funnel statistics below are generated from the recorded checkpoint; seconds are sums of per-candidate stage times.
 
 | Stage | Input | Passed | Exclusions by reason | Seconds |
 | --- | ---: | ---: | --- | ---: |

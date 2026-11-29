@@ -2,7 +2,7 @@
 <p align="center">Verifiable agent tasks, checked before they ship.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.1.1/"><img src="https://img.shields.io/badge/PyPI-0.1.1-blue" alt="PyPI 0.1.1"></a>
+  <a href="https://pypi.org/project/honestenv/0.2.0/"><img src="https://img.shields.io/badge/PyPI-0.2.0-blue" alt="PyPI 0.2.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -10,7 +10,7 @@
 
 honestenv provides quality gates and task packs for [Harbor](https://docs.harborframework.com/)-compatible agent tasks.
 
-[Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Quickstart
 
@@ -40,9 +40,9 @@ The generated task is local to your current directory. Full checks require Docke
 | Harbor `lint` | Checks task configuration, isolation, image pinning, and common runtime risks; honestenv reuses it. |
 | OpenEnv `openenv validate` | Validates environment structure and operability; its Harbor binding supports semantic checks subject to the execution environment. |
 | honestenv 0.1.1 | Adds factory policy, Docker oracle/nop gates, checked snapshot packing, and manifest verification. |
-| honestenv main (unreleased) | Adds static, Docker and full audit tiers, deterministic probes and mutations, repeats and resume, and evidence-pack replay. |
+| honestenv 0.2.0 | Adds static, Docker and full audit tiers, deterministic probes and mutations, repeats and resume, and evidence-pack replay. |
 
-OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's pinned Harbor 0.27.0. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0’s CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv’s graders are invoked directly in tests.
+OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
 ## Workflow
 
@@ -84,21 +84,23 @@ The factory funnel runs generate → deduplicate → materialize → static → 
 
 ## Packs and datasets
 
+The four packs contain 135 tasks, in addition to the tasks under `tasks/`.
+
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md): five tasks, with alternative solutions, counterexamples and replay instructions in `audit/`.
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): an unpublished local dataset built deterministically from the two SQL packs by `build.py`, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is prepared under `datasets/honestenv-sql-vertical/` (rebuild with `build.py`); the Hugging Face repository `EZfan/honestenv-sql-vertical` will carry the same files, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
 
 ## Checkout examples
 
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.1.1 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.2.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.1.1 https://github.com/EZfan/honestenv.git
+git clone --branch v0.2.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -121,7 +123,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 
 </details>
 
-## CLI at a glance
+## CLI overview
 
 | Command | Purpose |
 | --- | --- |
@@ -139,9 +141,9 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 | `evidence-run` | Run a selected Harbor case and optionally retain evidence. |
 | `replay` | Replay a retained evidence pack. |
 
-## CLI
+## CLI reference
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. In [W16](experiments/w16/), local Qwen3.8-27B-8bit passed 15/15 trials across five tasks; difficulty labels need recalibration. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks; difficulty labels need recalibration. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
 
 <details>
 <summary>Command and manifest details</summary>
@@ -161,7 +163,7 @@ Each entry contains `content_sha256`, `schema_version`, `checked_at` (UTC
 ISO-8601 ending in `Z`), and `honestenv_version`. The content hash is SHA-256
 over task files in sorted relative POSIX path order. For each file, the UTF-8
 path and file bytes are each preceded by their length as an 8-byte big-endian
-integer. The digest is lowercase hexadecimal. Compare a check report’s `package.content_hash` to the manifest entry to check that they describe the same file content. The hash does not include permissions, empty directories, images, runtime, or network configuration. Packing checks the snapshot’s permissions and content for changes during the check.
+integer. The digest is lowercase hexadecimal. Compare a check report's `package.content_hash` to the manifest entry to check that they describe the same file content. The hash does not include permissions, empty directories, images, runtime, or network configuration. Packing checks the snapshot's permissions and content for changes during the check.
 
 </details>
 
@@ -240,7 +242,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
-- Model trials ([W16](experiments/w16/)) and expansion to 100+ tasks ([W23](docs/w23-scale-quality-card.md)) are complete; difficulty labels need recalibration.
+- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete; difficulty labels need recalibration.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.
@@ -254,7 +256,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 
 ## Status
 
-0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; main since then adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings.
+0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. It also adds 130 factory tasks from three sources, `honestenv trial`, and the `freeze`, `verify-freeze`, and `retract` commands.
 
 ## License
 
