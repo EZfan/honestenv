@@ -1,4 +1,9 @@
 import sys
+import hashlib
+from pathlib import Path
+FIXTURES = {'/app/access.log': '935e139b58a5557294820741e0c15e441e32481eefdafaaaa9aac2c83112ed59'}
+for path, digest in FIXTURES.items():
+    assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == digest
 import re
 from collections import defaultdict
 from pathlib import Path

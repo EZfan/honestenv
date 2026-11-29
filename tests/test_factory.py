@@ -86,8 +86,8 @@ class FunnelTests(unittest.TestCase):
     def test_lineage_splits_and_exposure(self):
         with tempfile.TemporaryDirectory() as directory:
             root = factory.Path(directory)
-            specs = list(generate(17, 30))
-            state = {'config': {'seed': 17, 'count': 30}, 'items': [
+            specs = list(generate(17, 50))
+            state = {'config': {'seed': 17, 'count': 50}, 'items': [
                 {'spec': spec, 'reason': None, 'stages': {'split': {'passed': True,
                  'data': {'split': 'eval' if int(factory._hash([17, spec['family_id']])[:16], 16) / 2**64 < .2 else 'train'}}}}
                 for spec in specs]}

@@ -3,7 +3,9 @@ set -eu
 python - <<'PYCODE'
 import csv
 with open('/app/daily.csv', newline='') as f: rows = list(csv.DictReader(f))
-regions = sorted({r['region'] for r in rows}); dates = sorted({r['date'] for r in rows})
+regions = sorted(['East, Central', 'North', 'South'])
+rows = [r for r in rows if '2024-01-08' <= r['date'] <= '2024-01-21' and r['region'] in regions]
+dates = sorted({r['date'] for r in rows})
 values = {(r['date'], r['region']): int(r['value']) for r in rows}
 with open('/app/pivot.csv', 'w', newline='') as f:
     w = csv.writer(f, lineterminator='\n'); w.writerow(['date'] + regions)

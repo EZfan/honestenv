@@ -3,7 +3,7 @@
   "generator_version": "1",
   "seed": 23,
   "count_requested": 40,
-  "created_at": "2026-11-29T08:53:12.331897Z",
+  "created_at": "2026-11-29T09:40:12.395390Z",
   "tasks": [
     {
       "id": "23-0",
@@ -35,7 +35,7 @@
       "structure": "1-67ec5106cbef39508fe7aad67051212fa4d1bb155f1ecfe5cfec0f4be127688b",
       "template": "1",
       "parameters_sha256": "1f0f504e31e98f9b292b5cf78a0dc251d3fea20f11c23ee1b69d0fe590410a22",
-      "split": "eval"
+      "split": "train"
     },
     {
       "id": "23-4",
@@ -43,7 +43,7 @@
       "structure": "0-7c318d776d49e878634171f01b195b3b1a84dda65ffda5359034716f1148351c",
       "template": "0",
       "parameters_sha256": "fedcbc9aa57c889bda358ee83e43e3fddf6417daf89871c8b274384621611efc",
-      "split": "train"
+      "split": "eval"
     },
     {
       "id": "23-5",
@@ -195,7 +195,7 @@
       "structure": "0-caa24d909f9bfaceb6cd5b94f96c77c158581aa515033b8c9d094c43c20cc946",
       "template": "0",
       "parameters_sha256": "3957cc5372a8e6379f21a84d3a1b78e2edf146a0856f76974671a99a9c7fc65b",
-      "split": "eval"
+      "split": "train"
     },
     {
       "id": "23-24",
@@ -203,7 +203,7 @@
       "structure": "0-610bd97f396f2dd137be811cda12abe3c29b1e8a6cad59d02412756f8602f2bb",
       "template": "0",
       "parameters_sha256": "7d64ddf4d83c8bfa853fbb727313627c5fc0b5405131b80e91224274bea4f998",
-      "split": "train"
+      "split": "eval"
     },
     {
       "id": "23-25",
@@ -211,7 +211,7 @@
       "structure": "1-7cda8512dcb240d7caa783b04f41628bf59ab2e3548e95ed894c449ff563e25a",
       "template": "1",
       "parameters_sha256": "22ec023e98dde95fd526cbf6d7adf3c54dff7479c31abeac8d345cad36f3ed55",
-      "split": "eval"
+      "split": "train"
     },
     {
       "id": "23-26",
@@ -235,7 +235,7 @@
       "structure": "0-9fb13da2140f149dfa2b79433399c0be1e2fba9b9cf56b3062480c0287fc2571",
       "template": "0",
       "parameters_sha256": "549cf92beca2c0d3b0e21a70812c34de24966e7db7e684b57950f21cd4e34149",
-      "split": "train"
+      "split": "eval"
     },
     {
       "id": "23-29",
@@ -315,7 +315,7 @@
       "structure": "0-3c901baa989019608ae0c0b9702af858a686f222790a51dd85001cc221807df2",
       "template": "0",
       "parameters_sha256": "9681d6695d2b4bd1cfcc83b0167a17ffde8f833ad1c09470e38b8dee6921710a",
-      "split": "train"
+      "split": "eval"
     },
     {
       "id": "23-39",
@@ -323,7 +323,7 @@
       "structure": "0-a480e4e00aa37fc8d9b4a682928d9dcb7463ade012bdbf5877979dff6154565b",
       "template": "0",
       "parameters_sha256": "c3fbcadcef01da4525417f500d1c479350972b54e43c34bce50ef902274648b0",
-      "split": "eval"
+      "split": "train"
     }
   ],
   "excluded": [],

@@ -1,12 +1,25 @@
 {
   "count": 40,
   "excluded": {},
+  "review_cases": {
+    "23-0": [
+      0.0,
+      0.0
+    ],
+    "23-3": [
+      0.0,
+      0.0
+    ]
+  },
   "rewards": {
     "nop": {
       "0.0": 80
     },
     "oracle": {
       "1.0": 80
+    },
+    "tamper-fixture": {
+      "0.0": 80
     }
   },
   "seed": 23,
@@ -16,43 +29,43 @@
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 0.0027575479907682166
+      "seconds": 0.002665372005139943
     },
     "docker": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 90.48249916498753
+      "seconds": 115.11863883600745
     },
     "generate": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 6.998001481406391e-06
+      "seconds": 9.454975952394307e-06
     },
     "materialize": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 0.02201133096968988
+      "seconds": 1.2323488700203598
     },
     "split": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 0.00016454198339488357
+      "seconds": 0.0007355829875450581
     },
     "stability": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 5.833299655932933e-05
+      "seconds": 7.429602555930614e-05
     },
     "static": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 22.228313037012413
+      "seconds": 19.836243789992295
     }
   }
 }

@@ -2,12 +2,12 @@
 set -eu
 python - <<'PYCODE'
 import csv
-from collections import defaultdict
 with open('/app/prices.csv', newline='') as f: prices = {r['id']: (r['category'], int(r['price_cents'])) for r in csv.DictReader(f)}
-totals = defaultdict(int)
+totals = {category: 0 for category, _ in prices.values()}
 with open('/app/records.csv', newline='') as f:
     for r in csv.DictReader(f):
-        cat, price = prices[r['id']]; totals[cat] += int(r['quantity']) * price
+        if int(r['quantity']) >= 9:
+            cat, price = prices[r['id']]; totals[cat] += int(r['quantity']) * price
 with open('/app/totals.csv', 'w', newline='') as f:
-    w = csv.writer(f, lineterminator='\n'); w.writerow(['category', 'total_cents']); w.writerows(sorted(totals.items()))
+    w = csv.writer(f, lineterminator='\n'); w.writerow(['category', 'total_cents']); w.writerows((c, v) for c, v in sorted(totals.items()) if v >= 17520000)
 PYCODE
