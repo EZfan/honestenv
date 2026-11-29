@@ -129,8 +129,22 @@ def run() -> int:
     audit_parser.add_argument("--seed", type=int, default=0)
     audit_parser.add_argument("--allow-network", action="store_true")
 
+    lineage_parser = subparsers.add_parser("lineage", help="Check pack lineage")
+    lineage_parser.add_argument("pack_dir", type=Path)
+    lineage_parser.add_argument("--json", action="store_true")
+
     args = parser.parse_args()
     try:
+        if args.command == "lineage":
+            from .factory import lineage_check, _read_lineage
+            result = lineage_check(args.pack_dir)
+            if args.json:
+                print(json.dumps(result, indent=2))
+            else:
+                exposures = _read_lineage(args.pack_dir)['exposure_log']
+                print(json.dumps({**result, 'exposure_log_count': len(exposures), 'recent_exposures': exposures[-3:]}, indent=2))
+            return 0 if result['ok'] else 1
+
         if args.command == "audit":
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers,
                           max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
@@ -213,7 +227,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 2 if args.command == "audit" else 1
+        return 2 if args.command in ("audit", "lineage") else 1
 
 
 def main() -> None:

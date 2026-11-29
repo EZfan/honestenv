@@ -83,6 +83,26 @@ class FactoryTests(unittest.TestCase):
 
 
 class FunnelTests(unittest.TestCase):
+    def test_lineage_splits_and_exposure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = factory.Path(directory)
+            specs = list(generate(17, 30))
+            state = {'config': {'seed': 17, 'count': 30}, 'items': [
+                {'spec': spec, 'reason': None, 'stages': {'split': {'passed': True,
+                 'data': {'split': 'eval' if int(factory._hash([17, spec['family_id']])[:16], 16) / 2**64 < .2 else 'train'}}}}
+                for spec in specs]}
+            factory.write_lineage(state, root)
+            self.assertTrue(factory.lineage_check(root)['ok'])
+            result = factory.record_exposure(root, split='eval', actor='test', note='review')
+            self.assertIn('warning', result)
+            self.assertEqual(len(json.loads((root / 'lineage.json').read_text())['exposure_log']), 1)
+            data = json.loads((root / 'lineage.json').read_text())
+            data['tasks'][0]['family_id'] = data['tasks'][-1]['family_id']
+            data['tasks'][0]['split'] = 'eval'
+            data['tasks'][-1]['split'] = 'train'
+            (root / 'lineage.json').write_text(json.dumps(data))
+            self.assertFalse(factory.lineage_check(root)['ok'])
+
     def test_materialize_deterministic_and_static(self):
         from honestenv.cli import check_task
         with tempfile.TemporaryDirectory() as directory:
