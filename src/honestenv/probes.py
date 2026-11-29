@@ -48,18 +48,30 @@ def _tests(root):
     return "\n".join(p.read_text(errors="replace") for p in sorted((root / "tests").rglob("*")) if p.is_file() and p.suffix in (".py", ".sh"))
 
 
+def _is_input_artifact(root, path):
+    relative = Path(path.lstrip('/'))
+    if '..' in relative.parts:
+        return True
+    possible = [root / 'environment' / relative, root / 'environment' / Path(*relative.parts[1:]), root / 'environment' / relative.name]
+    return any(p.is_file() for p in possible)
+
+
 def _candidate_artifacts(root):
     instruction = (root / "instruction.md").read_text()
     tests = _tests(root)
+    from .runner import _reward_path
+    reward = _reward_path(root)
     candidates = []
     for line in instruction.splitlines():
         for match in re.finditer(r"`([^`]+)`", line):
             value = match.group(1)
-            if re.fullmatch(r"/[\w./-]+", value):
+            if re.fullmatch(r"/(?:app|workspace)/[\w./-]+", value):
                 path = value
-            elif re.fullmatch(r"[\w-]+(?:\.[\w-]+)+", value) and (instruction.count(value) > 1 or value in tests):
+            elif re.fullmatch(r"[\w-]+(?:\.[\w-]+)+", value) and (len(re.findall(r"(?<![\w.-])" + re.escape(value) + r"(?![\w.-])", instruction)) > 1 or re.search(r"(?<![\w.-])" + re.escape(value) + r"(?![\w.-])", tests)):
                 path = "/app/" + value
             else:
+                continue
+            if path == reward or _is_input_artifact(root, path):
                 continue
             if path not in [item[0] for item in candidates]:
                 candidates.append((path, line.strip()))
@@ -78,7 +90,9 @@ def _probes(package):
     result = [Case("probe:early-exit", "probe", "must-reject", "nop baseline: an agent that exits without solving must be rejected", _script("exit 0"))]
     artifacts = _artifacts(root)
     candidates = _candidate_artifacts(root) if not artifacts else []
-    paths = sorted(set(_paths(text)) | set(artifacts) | {path for path, _ in candidates})
+    from .runner import _reward_path
+    public_paths = set(_paths(text)) if artifacts else {path for path in _paths(text) if path != _reward_path(root) and not _is_input_artifact(root, path)}
+    paths = sorted(public_paths | set(artifacts) | {path for path, _ in candidates})
     if paths:
         target = artifacts[0] if artifacts else candidates[0][0] if candidates else max(paths, key=len)
         label = "must-reject" if target in artifacts else "unknown"

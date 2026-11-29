@@ -40,7 +40,7 @@ def _mutations(package, seed: int = 0):
         if source is None and not declared:
             q = shlex.quote(artifact)
             command = f'tmp=$(mktemp); if [ -f {q} ]; then cp -- {q} "$tmp"; else rm -f "$tmp"; fi\n' + original + f'\nif [ -f "$tmp" ]; then cp -- "$tmp" {q}; rm -f "$tmp"; fi'
-            cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "unknown", basis, _script(command)))
+            cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "unknown", basis + "; no pre-existing file; restore is a no-op baseline", _script(command)))
         elif source is None:
             cases.append(Case(f"mutation:restore-artifact:{artifact}", "mutation", "generation-failed", basis + "; original not found in environment/", _noop))
         else:

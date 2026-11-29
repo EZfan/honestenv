@@ -77,13 +77,20 @@ def python_verifier_warnings(root):
         except (OSError, UnicodeError, SyntaxError):
             continue
         relative = path.relative_to(root).as_posix()
+        module_assignments = {}
+        for statement in tree.body:
+            if isinstance(statement, (ast.Assign, ast.AnnAssign)):
+                targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        module_assignments[target.id] = statement.value
         scopes = [node for node in ast.walk(tree) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))]
         scopes.append(tree)
         for scope in scopes:
             # Module-level checks exclude function bodies, which are inspected separately.
             body = scope.body
             nodes = [part for statement in body if not isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) for part in ast.walk(statement)]
-            assignments = {}
+            assignments = dict(module_assignments)
             for node in nodes:
                 if isinstance(node, (ast.Assign, ast.AnnAssign)):
                     targets = node.targets if isinstance(node, ast.Assign) else [node.target]
@@ -129,28 +136,45 @@ def python_verifier_warnings(root):
                     if node.id in assignments and node.id not in seen and assignments[node.id] is not None:
                         return string_value(assignments[node.id], seen | {node.id})
                 return False
-            def container(node, seen=None):
+            def known_non_text(node, seen=None):
                 seen = set() if seen is None else seen
-                if isinstance(node, (ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp)):
+                if isinstance(node, ast.Constant):
+                    return not isinstance(node.value, str)
+                if isinstance(node, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
                     return True
-                if isinstance(node, ast.Call) and _name(node.func) in {'list', 'set', 'dict', 'split', 'splitlines', 'fullmatch', 'match', 'search', 'group', 'groups', 'loads'}:
+                if isinstance(node, ast.Call) and _name(node.func) in {'list', 'tuple', 'set', 'frozenset', 'dict', 'sorted', 'split', 'splitlines', 'keys', 'values', 'items', 'groups', 'loads'}:
                     return True
                 if isinstance(node, ast.Name) and node.id in assignments and node.id not in seen and assignments[node.id] is not None:
-                    return container(assignments[node.id], seen | {node.id})
+                    return known_non_text(assignments[node.id], seen | {node.id})
+                return False
+            def text_value(node, seen=None):
+                seen = set() if seen is None else seen
+                if isinstance(node, ast.Constant):
+                    return isinstance(node.value, str)
+                if isinstance(node, ast.JoinedStr):
+                    return True
+                if isinstance(node, ast.Name):
+                    if node.id in assignments and node.id not in seen and assignments[node.id] is not None:
+                        return text_value(assignments[node.id], seen | {node.id})
+                    return False
+                if isinstance(node, ast.Call):
+                    if isinstance(node.func, ast.Name) and node.func.id == 'str':
+                        return True
+                    if isinstance(node.func, ast.Attribute) and node.func.attr in {'strip', 'lstrip', 'rstrip', 'lower', 'upper', 'title', 'replace', 'format', 'decode', 'join', 'read', 'readline', 'read_text', 'group'}:
+                        receiver = node.func.value
+                        return node.func.attr == 'group' or not known_non_text(receiver)
                 return False
             assertions = [n.test for n in nodes if isinstance(n, ast.Assert)]
             assertions += [n for n in nodes if isinstance(n, ast.Call) and _name(n.func) == 'assertIn']
             for check in assertions:
-                if any(w.startswith(('HE-004:', 'HE-007:')) and f'{relative}:{part.lineno}:' in w for part in ast.walk(check) if hasattr(part, 'lineno') for w in warnings):
-                    continue
                 pairs = []
                 for part in ast.walk(check):
                     if isinstance(part, ast.Compare):
                         operands = [part.left] + part.comparators
-                        pairs.extend((operands[i], operands[i + 1]) for i, op in enumerate(part.ops) if isinstance(op, ast.In))
+                        pairs.extend((operands[i], operands[i + 1]) for i, op in enumerate(part.ops) if isinstance(op, (ast.In, ast.NotIn)))
                 if isinstance(check, ast.Call) and _name(check.func) == 'assertIn' and len(check.args) >= 2:
                     pairs.append((check.args[0], check.args[1]))
-                if any(string_value(left) and not container(right) for left, right in pairs):
+                if any(string_value(left) and text_value(right) for left, right in pairs):
                     warnings.append(f'HE-008: {relative}:{check.lineno}: substring membership may accept a longer wrong value; compare complete values (strip() ==) or parse and compare per element')
             # Only report checks that actually assert stdout or file existence, not mere reads.
             calls = [node for node in nodes if isinstance(node, ast.Call)]

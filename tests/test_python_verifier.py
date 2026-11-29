@@ -67,15 +67,30 @@ class PythonVerifierTest(unittest.TestCase):
                 self.assertFalse(any('HE-007' in item for item in self.warnings(source)))
 
     def test_substring_membership(self):
-        for source in ('expected_output = "79586"\nassert expected_output in actual_output',
-                       'for c in soln.split():\n    assert c in data',
-                       'self.assertIn("value", output)'):
-            self.assertEqual(len([w for w in self.warnings(source) if 'HE-008' in w]), 1)
+        for source in ('expected_output = "79586"\nactual_output = Path("/app/out").read_text()\nassert expected_output in actual_output',
+                       'data = open("/app/out").read()\nfor c in soln.split():\n    assert c in data',
+                       'output = str(value)\nself.assertIn("value", output)',
+                       'assert "x" in m.group(1)', 'output = raw.strip()\nassert "Error" not in output',
+                       'TEXT = "abc"\ndef check():\n    assert "a" in TEXT'):
+            with self.subTest(source=source):
+                self.assertEqual(len([w for w in self.warnings(source) if 'HE-008' in w]), 1)
         for source in ('assert value == actual', 'assert re.fullmatch("x", actual)',
                        'parsed_list = data.split()\nassert "x" in parsed_list',
                        'match = re.fullmatch("x", data)\nassert "x" in match',
-                       'groups = re.search("x", data).groups()\nassert "x" in groups'):
-            self.assertFalse(any('HE-008' in w for w in self.warnings(source)))
+                       'groups = re.search("x", data).groups()\nassert "x" in groups',
+                       'assert "a" in ("a", "b")', 'd = {"a": 1}\nassert "a" in d.keys()',
+                       'EXPECTED = ["a", "b"]\ndef check():\n    assert "a" in EXPECTED',
+                       'assert "-v" in sys.argv', 'data = json.loads(raw)\nassert "x" in data["items"]',
+                       'assert "x" in sorted(items)', 'assert "x" in (x for x in items)',
+                       'assert "x" in self.items', 'assert "x" in yaml.safe_load(raw)',
+                       'assert "x" in tuple(items)', 'assert "x" in dataframe', 'assert "x" in unknown'):
+            with self.subTest(source=source):
+                self.assertFalse(any('HE-008' in w for w in self.warnings(source)))
+
+    def test_regex_and_substring_findings_coexist(self):
+        result = self.warnings('text = raw.strip()\nassert re.search("x", config) and "a" in text')
+        self.assertTrue(any('HE-007' in w for w in result))
+        self.assertTrue(any('HE-008' in w for w in result))
 
 
 if __name__ == '__main__':
