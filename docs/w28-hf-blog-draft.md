@@ -75,7 +75,7 @@ An independent replay rebuilt an image and created a new container for each cand
 | --- | --- | --- |
 | `build-pmars` | A fake executable and placeholder source directories earned reward 1. | A: the required build was not established. |
 | `sqlite-with-gcov` | A fake sqlite3 command and empty coverage files earned reward 1. | A: the required executable and coverage artifacts were not established. |
-| `distribution-search` | After the reference solution ran, deleting required `search_distributions.py` still earned reward 1. | A: the required script was missing. |
+| `distribution-search` | After the reference solution ran, its script was deleted; no script remained and reward stayed 1. The instruction names only `/app/dist.npy`, not the script path. | A: the instruction's "Create a Python script" requirement is not checked. |
 
 ### Functional errors on untested inputs
 
