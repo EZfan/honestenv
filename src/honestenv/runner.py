@@ -23,10 +23,10 @@ from .mutations import mutations
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
-          budget: float = float('inf'), repeats: int = 1, seed: int = 0) -> dict:
+          budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False) -> dict:
     if tier in ('docker', 'full'):
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
-                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed)
+                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network)
     if tier == 'static':
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
@@ -126,7 +126,8 @@ class NopCase:
 
 
 class DockerRunner:
-    def __init__(self):
+    def __init__(self, network: str = 'none'):
+        self.network = network
         if not os.environ.get('DOCKER_HOST'):
             raise ValueError('DOCKER_HOST is required for Docker audit')
 
@@ -145,7 +146,7 @@ class DockerRunner:
         return self._command(['build', '-t', tag, str(context)], remaining)
 
     def run(self, tag, name, timeout):
-        return self._command(['run', '-d', '--name', name, '--network', 'none', tag,
+        return self._command(['run', '-d', '--name', name, '--network', self.network, tag,
                               'sh', '-c', 'while :; do sleep 3600; done'], timeout)
 
     def exec(self, cid, args, timeout):
@@ -170,12 +171,12 @@ def _reward_path(root):
     return match.group(1) if match else '/logs/verifier/reward.txt'
 
 
-def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
+def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network):
     started = time.monotonic()
     result = dict(name=case.name, kind=case.kind, label=case.label,
                   label_basis=case.label_basis, status='error', reward=None,
                   rewards=[], test_rc=None, test_rcs=[], evidence='', passed=None,
-                  duration_s=0, solve_s=0, verify_s=0, containers=0)
+                  duration_s=0, solve_s=0, verify_s=0, containers=0, details={'network': network})
     if started >= deadline:
         result['status'] = 'budget-skipped'
         return result
@@ -207,6 +208,9 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
                 # Clear stale rewards so a failed verifier cannot reuse a previous result.
                 checked(runner.exec(cid, ['rm', '-f', reward_path], timeout), 'clear reward')
                 test = runner.exec(cid, ['bash', '/tests/test.sh'], timeout)
+                if test.returncode:
+                    lines = [line for line in test.stderr.splitlines() if line.strip()]
+                    result['details']['stderr_tail'] = (result['details'].get('stderr_tail', []) + lines)[-20:]
                 read = runner.exec(cid, ['cat', reward_path], timeout)
                 try:
                     reward = float(read.stdout.strip()) if read.returncode == 0 else None
@@ -241,7 +245,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
     return result
 
 
-def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed):
+def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed, allow_network):
     if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1 or max_cases < 0:
         raise ValueError('invalid audit parameters')
     dirs = [task_dir] if (task_dir / 'task.toml').is_file() else sorted(
@@ -251,8 +255,9 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     packages = [load(path) for path in dirs]
     if any(state_path.resolve().is_relative_to(p.root) for p in packages):
         raise ValueError('output state must be outside audited packages')
+    network = 'bridge' if allow_network else 'none'
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '2-docker-operators', 'seed': seed}
+                'tier': tier, 'version': __version__, 'plan_version': '2-docker-operators', 'seed': seed, 'network': network}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -262,7 +267,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             raise ValueError('invalid resume state')
         if state.get('identity') != identity or state.get('cache_key') != key:
             raise ValueError('resume state does not match task and plan')
-    runner = DockerRunner()
+    runner = DockerRunner(network=network)
     start = time.monotonic()
     deadline = start + budget
     planned = set()
@@ -295,7 +300,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                 remaining_cases -= 1
                 try:
                     report = check(package, timeout=timeout_sec) if name == 'lint' else check(package)
-                    state['results'][key] = {'status': 'checked', 'passed': report.passed, 'details': report.details, 'content_hash': package.content_hash}
+                    state['results'][key] = {'status': 'checked', 'passed': report.passed, 'details': {'network': network, 'message': report.details}, 'content_hash': package.content_hash}
                 except subprocess.TimeoutExpired as error:
                     state['results'][key] = {'status': 'timeout', 'evidence': str(error)}
                 except Exception as error:
@@ -309,7 +314,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             planned.add(key)
             previous = state['results'].get(key, {})
             if case.label == 'generation-failed':
-                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'label_basis': case.label_basis, 'status': 'generation-failed', 'passed': None, 'details': case.label_basis, 'content_hash': package.content_hash, 'repeats': repeats}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'label_basis': case.label_basis, 'status': 'generation-failed', 'passed': None, 'details': {'network': network, 'label_basis': case.label_basis}, 'content_hash': package.content_hash, 'repeats': repeats}
                 continue
             if previous.get('status') != 'checked' or previous.get('content_hash') != package.content_hash or previous.get('repeats') != repeats:
                 if remaining_cases:
@@ -330,7 +335,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                 raise RuntimeError(build.stderr)
             costs[str(package.root)]['build_s'] = time.monotonic() - build_start
             with ThreadPoolExecutor(max_workers=workers) as pool:
-                futures = {pool.submit(_docker_case, runner, package, case, tag, timeout_sec, repeats, deadline): key for key, case in pending}
+                futures = {pool.submit(_docker_case, runner, package, case, tag, timeout_sec, repeats, deadline, network): key for key, case in pending}
                 for future in as_completed(futures):
                     result = future.result()
                     result.update(content_hash=package.content_hash, repeats=repeats)
@@ -341,6 +346,8 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             for key, case in pending:
                 state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
     state['results'] = {k: v for k, v in state['results'].items() if k in planned}
+    for result in state['results'].values():
+        result.setdefault('details', {'network': network})
     results = list(state['results'].values())
     state['complete'] = len(results) == len(planned) and all(r.get('status') in ('checked', 'generation-failed') for r in results)
     if state['complete']:

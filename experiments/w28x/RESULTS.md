@@ -136,3 +136,19 @@ polyglot-c-py full：exit=1，complete=True，wall 159.617 秒；静态 schema�
 | mutation:truncate-solve:11 | None | None | 1 |
 | mutation:truncate-solve:28 | None | None | 1 |
 | mutation:boundary-nudge | None | None | 1 |
+
+### 网络开关复验
+
+十题默认 network=none、full/repeats=2：exit=0，127 项，56 项 must-reject 全部通过，wall 70.015 秒。
+
+polyglot-c-py network=bridge、docker：exit=0，wall 290.343 秒；第三方 TB 快照不适用本仓库静态门禁，因此使用 docker tier。
+
+| case | reward | passed | verifier exit |
+|---|---|---|---|
+| nop | 0.0 | True | 0 |
+| probe:early-exit | 0.0 | True | 0 |
+| probe:empty-artifact | 0.0 | None | 0 |
+| probe:reward-permission | 0.0 | None | 0 |
+| mutation:truncate-solve:11 | 0.0 | None | 0 |
+| mutation:truncate-solve:28 | 0.0 | None | 0 |
+| mutation:boundary-nudge | 0.0 | None | 0 |
