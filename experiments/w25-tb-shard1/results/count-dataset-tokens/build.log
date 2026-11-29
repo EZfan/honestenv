@@ -1,0 +1,12 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+Step 1/2 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/2 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Successfully built ffee6af309a3
+Successfully tagged w25shard1-count-dataset-tokens:latest

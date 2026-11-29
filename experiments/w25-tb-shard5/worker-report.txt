@@ -1,0 +1,3 @@
+本轮确认 6 项边界，其中 4 项 A 级、2 项 B 级；完整证据、逐题表和重放脚本已保存并清理本分片容器与镜像。
+逐题结果：reshard-c4-data 构建超时；rstan-to-pystan nop 0、oracle solve 超时；sam-cell-seg nop verifier 超时；sanitize-git-repo B；schemelike-metacircular-eval 候选 0；sparql-university A；sqlite-with-gcov A；torch-pipeline-parallelism A；torch-tensor-parallelism 候选 0；train-fasttext 重建超时；tune-mjcf 候选 0；video-processing A；vulnerable-secret B；winning-avg-corewars 候选 0。
+未完成的是三道原基线及 train-fasttext 深度探针，原因和原始日志均见报告。

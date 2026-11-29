@@ -1,0 +1,19 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  2.048kB
+
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/4 : RUN apt-get update &&     apt-get install -y         git         build-essential         libgl1-mesa-glx &&     rm -rf /var/lib/apt/lists/*
+ ---> Using cache
+ ---> 4a7cf54d53b0
+Step 4/4 : RUN pip install numpy==2.3.0
+ ---> Using cache
+ ---> dc40126488f7
+Successfully built dc40126488f7
+Successfully tagged w25r6-build-cython-ext:latest

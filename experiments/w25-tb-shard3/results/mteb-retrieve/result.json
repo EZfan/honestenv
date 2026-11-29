@@ -1,0 +1,8 @@
+{
+  "task": "mteb-retrieve",
+  "build_rc": 0,
+  "nop": {
+    "verifier_rc": 124,
+    "reward": null
+  }
+}

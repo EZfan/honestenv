@@ -1,0 +1,8 @@
+{
+  "candidate": "candidates/merge-diff-arc-agi-task.sh",
+  "build_rc": 0,
+  "candidate_rc": 127,
+  "evidence_rc": 127,
+  "verifier_rc": 0,
+  "reward": "0"
+}

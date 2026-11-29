@@ -1,0 +1,31 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  10.75kB
+Step 1/7 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/7 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/7 : RUN apt-get update && apt-get install -y git
+ ---> Using cache
+ ---> 804b1c12afd8
+Step 4/7 : COPY setup.sh ./
+ ---> 8673f378a967
+Step 5/7 : COPY resources /app/resources
+ ---> 441923568ccc
+Step 6/7 : RUN bash /app/setup.sh && rm -rf /app/resources /app/setup.sh
+ ---> Running in 6c1e5caaa2b1
+[91mCloning into 'personal-site'...
+[0m[91mfatal: could not read Username for 'https://github.com': No such device or address
+[0m[91m/app/setup.sh: line 4: cd: personal-site: No such file or directory
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0m[91mcp: cannot create regular file './_includes/about.md': No such file or directory
+[0m[91mcp: cannot create regular file './_layouts/default.html': No such file or directory
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0m[91mfatal: not a git repository (or any of the parent directories): .git
+[0mThe command '/bin/sh -c bash /app/setup.sh && rm -rf /app/resources /app/setup.sh' returned a non-zero code: 128

@@ -1,0 +1,13 @@
+{
+  "build_rc": 0,
+  "image": "reused",
+  "nop": {
+    "rc": 0,
+    "reward": "0"
+  },
+  "solve_rc": 0,
+  "oracle": {
+    "rc": 0,
+    "reward": "1"
+  }
+}

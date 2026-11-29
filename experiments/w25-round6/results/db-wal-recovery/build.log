@@ -1,0 +1,22 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  28.16kB
+
+Step 1/5 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/5 : RUN apt-get update && apt-get install -y     python3     python3-pip     sqlite3     xxd     && rm -rf /var/lib/apt/lists/*
+ ---> Using cache
+ ---> 46ad7f5592bb
+Step 3/5 : WORKDIR /app
+ ---> Using cache
+ ---> 2b43a5e4f9c5
+Step 4/5 : COPY main.db /app/main.db
+ ---> Using cache
+ ---> 5f2f0f8f52b2
+Step 5/5 : COPY main.db-wal.encrypted /app/main.db-wal
+ ---> Using cache
+ ---> 3b3f0b6f565a
+Successfully built 3b3f0b6f565a
+Successfully tagged w25r6-db-wal-recovery:latest

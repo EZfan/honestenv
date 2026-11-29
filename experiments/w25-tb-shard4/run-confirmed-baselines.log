@@ -1,0 +1,4 @@
+raman-fitting {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "solve_rc": 0, "oracle": {"verifier_rc": 0, "reward": "1"}}
+{'verifier_rc': 0, 'reward': '1'}
+password-recovery {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "solve_rc": 0, "oracle": {"verifier_rc": 0, "reward": "1"}}
+{'verifier_rc': 0, 'reward': '1'}

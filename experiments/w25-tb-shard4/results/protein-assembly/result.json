@@ -1,0 +1,12 @@
+{
+  "build_rc": 0,
+  "nop": {
+    "verifier_rc": 0,
+    "reward": "0"
+  },
+  "solve_rc": 1,
+  "oracle": {
+    "verifier_rc": 0,
+    "reward": "0"
+  }
+}

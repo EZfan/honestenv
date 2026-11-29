@@ -1,0 +1,16 @@
+{
+  "build_rc": 0,
+  "nop": {
+    "test_rc": 0,
+    "reward": "0"
+  },
+  "oracle": {
+    "solve_rc": 0,
+    "test_rc": 0,
+    "reward": "1"
+  },
+  "early_exit": {
+    "test_rc": 0,
+    "reward": "0"
+  }
+}

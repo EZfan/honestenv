@@ -1,0 +1,14 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  10.24kB
+Step 1/3 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/3 : WORKDIR /app
+ ---> Using cache
+ ---> 656c26faa17b
+Step 3/3 : COPY sequences.fasta .
+ ---> 2b9d8f6cf667
+Successfully built 2b9d8f6cf667
+Successfully tagged w25s2-dna-insert:latest

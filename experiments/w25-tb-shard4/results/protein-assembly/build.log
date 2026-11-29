@@ -1,0 +1,19 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  10.75kB
+
+Step 1/5 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/5 : WORKDIR /app
+ ---> Using cache
+ ---> 36fe26aa8775
+Step 3/5 : COPY antibody.fasta .
+ ---> fbcb5c4b8553
+Step 4/5 : COPY plasmid.gb .
+ ---> 1b1bd756f15f
+Step 5/5 : COPY pdb_ids.txt .
+ ---> 857135306f60
+Successfully built 857135306f60
+Successfully tagged w25s4-protein-assembly:latest

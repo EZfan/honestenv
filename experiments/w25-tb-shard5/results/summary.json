@@ -1,0 +1,23 @@
+{
+  "reshard-c4-data": {
+    "build_rc": 124
+  },
+  "sam-cell-seg": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 124,
+      "skip": "verifier timeout"
+    }
+  },
+  "rstan-to-pystan": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 124,
+      "skip": "solve timeout"
+    }
+  }
+}

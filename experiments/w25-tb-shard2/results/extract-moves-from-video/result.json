@@ -1,0 +1,13 @@
+{
+  "build_rc": 0,
+  "nop": {
+    "rc": 0,
+    "reward": "0"
+  },
+  "solve_rc": 0,
+  "oracle": {
+    "rc": 124,
+    "reward": null
+  },
+  "skip": "oracle verifier timeout"
+}

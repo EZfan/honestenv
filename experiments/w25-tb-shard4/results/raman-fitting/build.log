@@ -1,0 +1,15 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  92.16kB
+
+Step 1/3 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/3 : WORKDIR /app
+ ---> Using cache
+ ---> 25464cadd7e4
+Step 3/3 : COPY task-deps/ ./
+ ---> db212b1c4e8c
+Successfully built db212b1c4e8c
+Successfully tagged w25s4-raman-fitting:latest

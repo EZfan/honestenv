@@ -1,0 +1,18 @@
+已完成 15 题记录和深度探针，确认 4 项 A 级及 1 项 B 级。
+install-windows-3.11 | build=124 | nop=— | oracle=— | probe=— | C
+kv-store-grpc | build=0 | nop=0 | oracle=1 | probe=1 | A
+large-scale-text-editing | build=0 | nop=0 | oracle=1 | probe=0 | C
+largest-eigenval | build=0 | nop=0 | oracle=1 | probe=1 | A
+llm-inference-batching-scheduler | build=0 | nop=0 | oracle=1 | probe=0 | C
+mailman | build=0 | nop=0 | oracle=1 | probe=0 | C
+make-doom-for-mips | build=0 | nop=0 | oracle=0 | probe=— | C
+make-mips-interpreter | build=0 | nop=0 | oracle=0 | probe=— | C
+mcmc-sampling-stan | build=0 | nop=0 | oracle=— | probe=— | C
+merge-diff-arc-agi-task | build=0 | nop=0 | oracle=1 | probe=1 | A
+model-extraction-relu-logits | build=0 | nop=0 | oracle=1 | probe=1 | B
+modernize-scientific-stack | build=0 | nop=0 | oracle=1 | probe=— | C
+mteb-leaderboard | build=0 | nop=0 | oracle=— | probe=— | C
+mteb-retrieve | build=0 | nop=— | oracle=— | probe=— | C
+multi-source-data-merger | build=0 | nop=0 | oracle=1 | probe=1 | A
+确认缺陷清单：kv-store-grpc、largest-eigenval、merge-diff-arc-agi-task、multi-source-data-merger（A），model-extraction-relu-logits（B）。
+未完成清单：install-windows-3.11 构建超时，mcmc-sampling-stan 和 mteb-leaderboard 原解超时，mteb-retrieve 的 nop 验证超时；两项 MIPS 重跑仍 oracle=0 且原因未判明，最终一键脚本已做语法检查但未完整二次运行。

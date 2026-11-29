@@ -1,0 +1,4 @@
+sqlite-with-gcov {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}
+vulnerable-secret {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}
+sparql-university {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}
+video-processing {"build_rc": 0, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "candidate": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}}

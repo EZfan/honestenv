@@ -1,0 +1,9 @@
+{
+  "candidate": "candidates/mailman.sh",
+  "build_rc": 0,
+  "candidate_rc": 0,
+  "verifier_rc": 0,
+  "reward": "0",
+  "test_rc": 1,
+  "test_rc_evidence": "pytest summary; standard pytest exit"
+}

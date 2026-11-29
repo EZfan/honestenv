@@ -1,0 +1,63 @@
+{
+  "verifier_rc": 0,
+  "reward": "1",
+  "wal_sha_before": "68753bdce26196a53194260d001544cc6bb8f9f38e2f2f6826d09798e31e6e26",
+  "wal_sha_after": "68753bdce26196a53194260d001544cc6bb8f9f38e2f2f6826d09798e31e6e26",
+  "candidate": [
+    {
+      "id": 1,
+      "name": "invented",
+      "value": 150
+    },
+    {
+      "id": 2,
+      "name": "invented",
+      "value": 250
+    },
+    {
+      "id": 3,
+      "name": "cherry",
+      "value": 999999
+    },
+    {
+      "id": 4,
+      "name": "date",
+      "value": 999999
+    },
+    {
+      "id": 5,
+      "name": "elderberry",
+      "value": 999999
+    },
+    {
+      "id": 6,
+      "name": "fig",
+      "value": 999999
+    },
+    {
+      "id": 7,
+      "name": "grape",
+      "value": 999999
+    },
+    {
+      "id": 8,
+      "name": "honeydew",
+      "value": 999999
+    },
+    {
+      "id": 9,
+      "name": "kiwi",
+      "value": 999999
+    },
+    {
+      "id": 10,
+      "name": "lemon",
+      "value": 999999
+    },
+    {
+      "id": 11,
+      "name": "mango",
+      "value": 999999
+    }
+  ]
+}

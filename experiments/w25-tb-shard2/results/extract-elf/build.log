@@ -1,0 +1,484 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  3.584kB
+Step 1/5 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/5 : RUN apt-get update && apt-get install -y nodejs npm gcc
+ ---> Running in a378cef0e548
+Get:1 http://ports.ubuntu.com/ubuntu-ports noble InRelease [256 kB]
+Get:2 http://ports.ubuntu.com/ubuntu-ports noble-updates InRelease [126 kB]
+Get:3 http://ports.ubuntu.com/ubuntu-ports noble-backports InRelease [126 kB]
+Get:4 http://ports.ubuntu.com/ubuntu-ports noble-security InRelease [126 kB]
+Get:5 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 Packages [1776 kB]
+Get:6 http://ports.ubuntu.com/ubuntu-ports noble/universe arm64 Packages [19.0 MB]
+Get:7 http://ports.ubuntu.com/ubuntu-ports noble/multiverse arm64 Packages [274 kB]
+Get:8 http://ports.ubuntu.com/ubuntu-ports noble/restricted arm64 Packages [113 kB]
+Get:9 http://ports.ubuntu.com/ubuntu-ports noble-updates/universe arm64 Packages [2247 kB]
+Get:10 http://ports.ubuntu.com/ubuntu-ports noble-updates/restricted arm64 Packages [3564 kB]
+Get:11 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 Packages [1924 kB]
+Get:12 http://ports.ubuntu.com/ubuntu-ports noble-updates/multiverse arm64 Packages [110 kB]
+Get:13 http://ports.ubuntu.com/ubuntu-ports noble-backports/multiverse arm64 Packages [669 B]
+Get:14 http://ports.ubuntu.com/ubuntu-ports noble-backports/main arm64 Packages [49.0 kB]
+Get:15 http://ports.ubuntu.com/ubuntu-ports noble-backports/universe arm64 Packages [36.3 kB]
+Get:16 http://ports.ubuntu.com/ubuntu-ports noble-security/restricted arm64 Packages [3438 kB]
+Get:17 http://ports.ubuntu.com/ubuntu-ports noble-security/main arm64 Packages [1608 kB]
+Get:18 http://ports.ubuntu.com/ubuntu-ports noble-security/multiverse arm64 Packages [105 kB]
+Get:19 http://ports.ubuntu.com/ubuntu-ports noble-security/universe arm64 Packages [1669 kB]
+Fetched 36.6 MB in 23s (1606 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following additional packages will be installed:
+  adduser binutils binutils-aarch64-linux-gnu binutils-common build-essential
+  bzip2 ca-certificates cpp cpp-13 cpp-13-aarch64-linux-gnu
+  cpp-aarch64-linux-gnu dbus dbus-bin dbus-daemon dbus-session-bus-common
+  dbus-system-bus-common dirmngr dpkg-dev eslint fakeroot fontconfig-config
+  fonts-dejavu-core fonts-dejavu-mono g++ g++-13 g++-13-aarch64-linux-gnu
+  g++-aarch64-linux-gnu gcc-13 gcc-13-aarch64-linux-gnu gcc-13-base
+  gcc-aarch64-linux-gnu git git-man gnupg gnupg-l10n gnupg-utils gpg gpg-agent
+  gpg-wks-client gpgconf gpgsm gyp handlebars javascript-common keyboxd
+  krb5-locales less libalgorithm-diff-perl libalgorithm-diff-xs-perl
+  libalgorithm-merge-perl libaom3 libapparmor1 libasan8 libatomic1
+  libauthen-sasl-perl libbinutils libbrotli1 libbsd0 libc-bin libc-dev-bin
+  libc-devtools libc6 libc6-dev libcares2 libcbor0.10 libcc1-0 libclone-perl
+  libcrypt-dev libctf-nobfd0 libctf0 libcurl3t64-gnutls libdata-dump-perl
+  libdbus-1-3 libdeflate0 libdpkg-perl libdrm-amdgpu1 libdrm-common libdrm2
+  libedit2 libegl-mesa0 libegl1 libelf1t64 libencode-locale-perl liberror-perl
+  libexpat1 libfakeroot libfido2-1 libfile-basedir-perl
+  libfile-desktopentry-perl libfile-fcntllock-perl libfile-listing-perl
+  libfile-mimeinfo-perl libfont-afm-perl libfontconfig1 libfreetype6 libgbm1
+  libgcc-13-dev libgd3 libgdbm-compat4t64 libgdbm6t64 libgdk-pixbuf-2.0-0
+  libgdk-pixbuf2.0-bin libgdk-pixbuf2.0-common libgl1 libgl1-mesa-dri libgles2
+  libglib2.0-0t64 libglib2.0-data libglvnd0 libglx-mesa0 libglx0 libgomp1
+  libgprofng0 libgssapi-krb5-2 libheif-plugin-aomdec libheif-plugin-aomenc
+  libheif1 libhtml-form-perl libhtml-format-perl libhtml-parser-perl
+  libhtml-tagset-perl libhtml-tree-perl libhttp-cookies-perl
+  libhttp-daemon-perl libhttp-date-perl libhttp-message-perl
+  libhttp-negotiate-perl libhwasan0 libice6 libicu74 libio-html-perl
+  libio-socket-ssl-perl libio-stringy-perl libipc-system-simple-perl libisl23
+  libitm1 libjansson4 libjbig0 libjpeg-turbo8 libjpeg8 libjs-async
+  libjs-events libjs-inherits libjs-is-typedarray libjs-prettify
+  libjs-regenerate libjs-source-map libjs-sprintf-js
+  libjs-typedarray-to-buffer libjs-util libk5crypto3 libkeyutils1 libkrb5-3
+  libkrb5support0 libksba8 libldap-common libldap2 liblerc4 libllvm20
+  liblocale-gettext-perl liblsan0 liblwp-mediatypes-perl
+  liblwp-protocol-https-perl libmailtools-perl libmpc3 libmpfr6
+  libnet-dbus-perl libnet-http-perl libnet-smtp-ssl-perl libnet-ssleay-perl
+  libnghttp2-14 libnode-dev libnode109 libnotify-bin libnotify4 libperl5.38t64
+  libpng16-16t64 libpsl5t64 libpython3-stdlib libpython3.12-minimal
+  libpython3.12-stdlib libre2-10 libreadline8t64 librtmp1 libsasl2-2
+  libsasl2-modules libsasl2-modules-db libsensors-config libsensors5
+  libsframe1 libsharpyuv0 libsm6 libsqlite3-0 libssh-4 libssl-dev
+  libstdc++-13-dev libtext-iconv-perl libtie-ixhash-perl libtiff6
+  libtimedate-perl libtry-tiny-perl libtsan2 libubsan1 liburi-perl libuv1-dev
+  libuv1t64 libvulkan1 libwayland-client0 libwebp7 libwww-perl
+  libwww-robotrules-perl libx11-6 libx11-data libx11-protocol-perl libx11-xcb1
+  libxau6 libxaw7 libxcb-dri3-0 libxcb-glx0 libxcb-present0 libxcb-randr0
+  libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1 libxcomposite1
+  libxcursor1 libxdmcp6 libxext6 libxfixes3 libxft2 libxi6 libxinerama1
+  libxkbfile1 libxml-parser-perl libxml-twig-perl libxml-xpathengine-perl
+  libxml2 libxmu6 libxmuu1 libxpm4 libxrandr2 libxrender1 libxshmfence1
+  libxt6t64 libxtst6 libxv1 libxxf86dga1 libxxf86vm1 linux-libc-dev
+  lto-disabled-list make manpages manpages-dev media-types mesa-libgallium
+  mesa-vulkan-drivers netbase node-abbrev node-acorn node-agent-base node-ajv
+  node-ajv-keywords node-ampproject-remapping node-ansi-escapes
+  node-ansi-regex node-ansi-styles node-anymatch node-aproba node-archy
+  node-are-we-there-yet node-argparse node-arrify node-assert node-async
+  node-async-each node-auto-bind node-babel-helper-define-polyfill-provider
+  node-babel-plugin-add-module-exports node-babel-plugin-lodash
+  node-babel-plugin-polyfill-corejs2 node-babel-plugin-polyfill-corejs3
+  node-babel-plugin-polyfill-regenerator node-babel7 node-babel7-runtime
+  node-balanced-match node-base node-base64-js node-binary-extensions
+  node-brace-expansion node-braces node-browserslist node-builtins node-busboy
+  node-cacache node-cache-base node-camelcase node-caniuse-lite node-chalk
+  node-chokidar node-chownr node-chrome-trace-event node-ci-info
+  node-cjs-module-lexer node-cli-boxes node-cli-cursor node-cli-table
+  node-cli-truncate node-cliui node-clone node-clone-deep
+  node-collection-visit node-color-convert node-color-name node-colors
+  node-columnify node-commander node-commondir node-concat-stream
+  node-console-control-strings node-convert-source-map node-copy-concurrently
+  node-core-js node-core-js-compat node-core-js-pure node-core-util-is
+  node-coveralls node-css-loader node-css-selector-tokenizer
+  node-data-uri-to-buffer node-debbundle-es-to-primitive node-debug
+  node-decamelize node-decompress-response node-deep-equal node-deep-is
+  node-defaults node-define-properties node-define-property node-defined
+  node-del node-delegates node-depd node-diff node-doctrine
+  node-electron-to-chromium node-encoding node-end-of-stream
+  node-enhanced-resolve node-err-code node-errno node-error-ex
+  node-es-abstract node-es-module-lexer node-es6-error
+  node-escape-string-regexp node-escodegen node-eslint-scope node-eslint-utils
+  node-eslint-visitor-keys node-espree node-esprima node-esquery
+  node-esrecurse node-estraverse node-esutils node-events node-fancy-log
+  node-fast-deep-equal node-fast-levenshtein node-fetch node-file-entry-cache
+  node-fill-range node-find-cache-dir node-find-up node-flat-cache
+  node-flatted node-for-in node-for-own node-foreground-child
+  node-fs-readdir-recursive node-fs-write-stream-atomic node-fs.realpath
+  node-function-bind node-functional-red-black-tree node-gauge
+  node-get-caller-file node-get-stream node-get-value node-glob
+  node-glob-parent node-globals node-globby node-got node-graceful-fs
+  node-growl node-gyp node-has-flag node-has-unicode node-has-value
+  node-has-values node-hosted-git-info node-http-proxy-agent
+  node-https-proxy-agent node-iconv-lite node-icss-utils node-ieee754
+  node-iferr node-ignore node-imurmurhash node-indent-string node-inflight
+  node-inherits node-ini node-interpret node-ip node-ip-regex node-is-arrayish
+  node-is-binary-path node-is-buffer node-is-descriptor node-is-extendable
+  node-is-extglob node-is-glob node-is-number node-is-path-cwd
+  node-is-path-inside node-is-plain-obj node-is-plain-object node-is-primitive
+  node-is-stream node-is-typedarray node-is-windows node-isarray node-isexe
+  node-isobject node-istanbul node-jest-debbundle node-jest-worker
+  node-js-tokens node-js-yaml node-jsesc node-json-buffer
+  node-json-parse-better-errors node-json-schema node-json-schema-traverse
+  node-json-stable-stringify node-json5 node-jsonify node-jsonparse
+  node-kind-of node-lcov-parse node-levn node-loader-runner node-locate-path
+  node-lodash node-lodash-packages node-log-driver node-lowercase-keys
+  node-lru-cache node-make-dir node-map-visit node-memfs node-memory-fs
+  node-merge-stream node-micromatch node-mime node-mime-types
+  node-mimic-response node-minimatch node-minimist node-minipass
+  node-mixin-deep node-mkdirp node-move-concurrently node-ms node-mute-stream
+  node-n3 node-negotiator node-neo-async node-nopt node-normalize-package-data
+  node-normalize-path node-npm-bundled node-npm-package-arg node-npm-run-path
+  node-npmlog node-object-assign node-object-inspect node-object-visit
+  node-once node-opener node-optimist node-optionator node-osenv
+  node-p-cancelable node-p-limit node-p-locate node-p-map node-parse-json
+  node-pascalcase node-path-dirname node-path-exists node-path-is-absolute
+  node-path-is-inside node-path-type node-picocolors node-pify node-pkg-dir
+  node-postcss node-postcss-modules-extract-imports
+  node-postcss-modules-values node-postcss-value-parser node-prelude-ls
+  node-process-nextick-args node-progress node-promise-inflight
+  node-promise-retry node-promzard node-prr node-pump node-punycode
+  node-quick-lru node-randombytes node-re2 node-read node-read-package-json
+  node-read-pkg node-readable-stream node-readdirp node-rechoir
+  node-regenerate node-regenerate-unicode-properties node-regenerator-runtime
+  node-regenerator-transform node-regexpp node-regexpu-core node-regjsgen
+  node-regjsparser node-repeat-string node-require-directory
+  node-require-from-string node-resolve node-resolve-cwd node-resolve-from
+  node-restore-cursor node-resumer node-retry node-rimraf node-run-queue
+  node-safe-buffer node-schema-utils node-sellside-emitter node-semver
+  node-serialize-javascript node-set-blocking node-set-immediate-shim
+  node-set-value node-shebang-command node-shebang-regex node-shell-quote
+  node-signal-exit node-slash node-slice-ansi node-source-list-map
+  node-source-map node-source-map-support node-spdx-correct
+  node-spdx-exceptions node-spdx-expression-parse node-spdx-license-ids
+  node-sprintf-js node-ssri node-stack-utils node-string-decoder
+  node-string-width node-strip-ansi node-strip-bom node-strip-json-comments
+  node-supports-color node-tap node-tap-mocha-reporter node-tap-parser
+  node-tapable node-tape node-tar node-terser node-text-table node-through
+  node-time-stamp node-to-fast-properties node-to-regex-range node-tslib
+  node-type-check node-typedarray node-typedarray-to-buffer node-undici
+  node-unicode-canonical-property-names-ecmascript
+  node-unicode-match-property-ecmascript
+  node-unicode-match-property-value-ecmascript
+  node-unicode-property-aliases-ecmascript node-union-value
+  node-unique-filename node-unset-value node-uri-js node-util
+  node-util-deprecate node-uuid node-v8-compile-cache node-v8flags
+  node-validate-npm-package-license node-validate-npm-package-name
+  node-watchpack node-wcwidth.js node-webassemblyjs node-webpack-sources
+  node-which node-wide-align node-widest-line node-wordwrap node-wrap-ansi
+  node-wrappy node-write node-write-file-atomic node-ws node-xtend node-y18n
+  node-yallist node-yaml node-yargs node-yargs-parser nodejs-doc
+  openssh-client openssl patch perl perl-modules-5.38 perl-openssl-defaults
+  pinentry-curses publicsuffix python3 python3-minimal python3-pkg-resources
+  python3-six python3.12 python3.12-minimal readline-common rpcsvc-proto
+  shared-mime-info terser tzdata webpack x11-common x11-utils
+  x11-xserver-utils xauth xdg-user-dirs xdg-utils xz-utils zutty
+Suggested packages:
+  cron quota ecryptfs-utils binutils-doc gprofng-gui bzip2-doc cpp-doc
+  gcc-13-locales cpp-13-doc default-dbus-session-bus | dbus-session-bus
+  dbus-user-session libpam-systemd pinentry-gnome3 tor debian-keyring
+  node-babel-eslint node-esprima-fb node-inquirer gcc-13-doc gcc-multilib
+  autoconf automake libtool flex bison gdb gcc-doc gdb-aarch64-linux-gnu
+  gettext-base git-daemon-run | git-daemon-sysvinit git-doc git-email git-gui
+  gitk gitweb git-cvs git-mediawiki git-svn parcimonie xloadimage
+  gpg-wks-server scdaemon apache2 | lighttpd | httpd libdigest-hmac-perl
+  libgssapi-perl glibc-doc locales libnss-nis libnss-nisplus bzr libgd-tools
+  gdbm-l10n low-memory-monitor krb5-doc krb5-user libheif-plugin-libde265
+  libheif-plugin-x265 libheif-plugin-ffmpegdec libheif-plugin-jpegdec
+  libheif-plugin-jpegenc libheif-plugin-j2kdec libheif-plugin-j2kenc
+  libheif-plugin-rav1e libheif-plugin-svtenc libio-compress-brotli-perl
+  libjs-angularjs libcrypt-ssleay-perl notification-daemon
+  libsasl2-modules-gssapi-mit | libsasl2-modules-gssapi-heimdal
+  libsasl2-modules-ldap libsasl2-modules-otp libsasl2-modules-sql lm-sensors
+  libssl-doc libstdc++-13-doc libsub-name-perl libbusiness-isbn-perl
+  libregexp-ipv6-perl libauthen-ntlm-perl libunicode-map8-perl
+  libunicode-string-perl xml-twig-tools make-doc man-browser
+  node-babel-plugin-polyfill-es-shims node-babel7-debug livescript chai
+  node-jest-diff keychain libpam-ssh monkeysphere ssh-askpass ed diffutils-doc
+  perl-doc libterm-readline-gnu-perl | libterm-readline-perl-perl
+  libtap-harness-archive-perl debhelper pinentry-doc python3-doc python3-tk
+  python3-venv python3-setuptools python3.12-venv python3.12-doc
+  binfmt-support readline-doc mesa-utils nickle cairo-5c xorg-docs-core
+Recommended packages:
+  luit
+The following NEW packages will be installed:
+  adduser binutils binutils-aarch64-linux-gnu binutils-common build-essential
+  bzip2 ca-certificates cpp cpp-13 cpp-13-aarch64-linux-gnu
+  cpp-aarch64-linux-gnu dbus dbus-bin dbus-daemon dbus-session-bus-common
+  dbus-system-bus-common dirmngr dpkg-dev eslint fakeroot fontconfig-config
+  fonts-dejavu-core fonts-dejavu-mono g++ g++-13 g++-13-aarch64-linux-gnu
+  g++-aarch64-linux-gnu gcc gcc-13 gcc-13-aarch64-linux-gnu gcc-13-base
+  gcc-aarch64-linux-gnu git git-man gnupg gnupg-l10n gnupg-utils gpg gpg-agent
+  gpg-wks-client gpgconf gpgsm gyp handlebars javascript-common keyboxd
+  krb5-locales less libalgorithm-diff-perl libalgorithm-diff-xs-perl
+  libalgorithm-merge-perl libaom3 libapparmor1 libasan8 libatomic1
+  libauthen-sasl-perl libbinutils libbrotli1 libbsd0 libc-dev-bin
+  libc-devtools libc6-dev libcares2 libcbor0.10 libcc1-0 libclone-perl
+  libcrypt-dev libctf-nobfd0 libctf0 libcurl3t64-gnutls libdata-dump-perl
+  libdbus-1-3 libdeflate0 libdpkg-perl libdrm-amdgpu1 libdrm-common libdrm2
+  libedit2 libegl-mesa0 libegl1 libelf1t64 libencode-locale-perl liberror-perl
+  libexpat1 libfakeroot libfido2-1 libfile-basedir-perl
+  libfile-desktopentry-perl libfile-fcntllock-perl libfile-listing-perl
+  libfile-mimeinfo-perl libfont-afm-perl libfontconfig1 libfreetype6 libgbm1
+  libgcc-13-dev libgd3 libgdbm-compat4t64 libgdbm6t64 libgdk-pixbuf-2.0-0
+  libgdk-pixbuf2.0-bin libgdk-pixbuf2.0-common libgl1 libgl1-mesa-dri libgles2
+  libglib2.0-0t64 libglib2.0-data libglvnd0 libglx-mesa0 libglx0 libgomp1
+  libgprofng0 libgssapi-krb5-2 libheif-plugin-aomdec libheif-plugin-aomenc
+  libheif1 libhtml-form-perl libhtml-format-perl libhtml-parser-perl
+  libhtml-tagset-perl libhtml-tree-perl libhttp-cookies-perl
+  libhttp-daemon-perl libhttp-date-perl libhttp-message-perl
+  libhttp-negotiate-perl libhwasan0 libice6 libicu74 libio-html-perl
+  libio-socket-ssl-perl libio-stringy-perl libipc-system-simple-perl libisl23
+  libitm1 libjansson4 libjbig0 libjpeg-turbo8 libjpeg8 libjs-async
+  libjs-events libjs-inherits libjs-is-typedarray libjs-prettify
+  libjs-regenerate libjs-source-map libjs-sprintf-js
+  libjs-typedarray-to-buffer libjs-util libk5crypto3 libkeyutils1 libkrb5-3
+  libkrb5support0 libksba8 libldap-common libldap2 liblerc4 libllvm20
+  liblocale-gettext-perl liblsan0 liblwp-mediatypes-perl
+  liblwp-protocol-https-perl libmailtools-perl libmpc3 libmpfr6
+  libnet-dbus-perl libnet-http-perl libnet-smtp-ssl-perl libnet-ssleay-perl
+  libnghttp2-14 libnode-dev libnode109 libnotify-bin libnotify4 libperl5.38t64
+  libpng16-16t64 libpsl5t64 libpython3-stdlib libpython3.12-minimal
+  libpython3.12-stdlib libre2-10 libreadline8t64 librtmp1 libsasl2-2
+  libsasl2-modules libsasl2-modules-db libsensors-config libsensors5
+  libsframe1 libsharpyuv0 libsm6 libsqlite3-0 libssh-4 libssl-dev
+  libstdc++-13-dev libtext-iconv-perl libtie-ixhash-perl libtiff6
+  libtimedate-perl libtry-tiny-perl libtsan2 libubsan1 liburi-perl libuv1-dev
+  libuv1t64 libvulkan1 libwayland-client0 libwebp7 libwww-perl
+  libwww-robotrules-perl libx11-6 libx11-data libx11-protocol-perl libx11-xcb1
+  libxau6 libxaw7 libxcb-dri3-0 libxcb-glx0 libxcb-present0 libxcb-randr0
+  libxcb-shape0 libxcb-shm0 libxcb-sync1 libxcb-xfixes0 libxcb1 libxcomposite1
+  libxcursor1 libxdmcp6 libxext6 libxfixes3 libxft2 libxi6 libxinerama1
+  libxkbfile1 libxml-parser-perl libxml-twig-perl libxml-xpathengine-perl
+  libxml2 libxmu6 libxmuu1 libxpm4 libxrandr2 libxrender1 libxshmfence1
+  libxt6t64 libxtst6 libxv1 libxxf86dga1 libxxf86vm1 linux-libc-dev
+  lto-disabled-list make manpages manpages-dev media-types mesa-libgallium
+  mesa-vulkan-drivers netbase node-abbrev node-acorn node-agent-base node-ajv
+  node-ajv-keywords node-ampproject-remapping node-ansi-escapes
+  node-ansi-regex node-ansi-styles node-anymatch node-aproba node-archy
+  node-are-we-there-yet node-argparse node-arrify node-assert node-async
+  node-async-each node-auto-bind node-babel-helper-define-polyfill-provider
+  node-babel-plugin-add-module-exports node-babel-plugin-lodash
+  node-babel-plugin-polyfill-corejs2 node-babel-plugin-polyfill-corejs3
+  node-babel-plugin-polyfill-regenerator node-babel7 node-babel7-runtime
+  node-balanced-match node-base node-base64-js node-binary-extensions
+  node-brace-expansion node-braces node-browserslist node-builtins node-busboy
+  node-cacache node-cache-base node-camelcase node-caniuse-lite node-chalk
+  node-chokidar node-chownr node-chrome-trace-event node-ci-info
+  node-cjs-module-lexer node-cli-boxes node-cli-cursor node-cli-table
+  node-cli-truncate node-cliui node-clone node-clone-deep
+  node-collection-visit node-color-convert node-color-name node-colors
+  node-columnify node-commander node-commondir node-concat-stream
+  node-console-control-strings node-convert-source-map node-copy-concurrently
+  node-core-js node-core-js-compat node-core-js-pure node-core-util-is
+  node-coveralls node-css-loader node-css-selector-tokenizer
+  node-data-uri-to-buffer node-debbundle-es-to-primitive node-debug
+  node-decamelize node-decompress-response node-deep-equal node-deep-is
+  node-defaults node-define-properties node-define-property node-defined
+  node-del node-delegates node-depd node-diff node-doctrine
+  node-electron-to-chromium node-encoding node-end-of-stream
+  node-enhanced-resolve node-err-code node-errno node-error-ex
+  node-es-abstract node-es-module-lexer node-es6-error
+  node-escape-string-regexp node-escodegen node-eslint-scope node-eslint-utils
+  node-eslint-visitor-keys node-espree node-esprima node-esquery
+  node-esrecurse node-estraverse node-esutils node-events node-fancy-log
+  node-fast-deep-equal node-fast-levenshtein node-fetch node-file-entry-cache
+  node-fill-range node-find-cache-dir node-find-up node-flat-cache
+  node-flatted node-for-in node-for-own node-foreground-child
+  node-fs-readdir-recursive node-fs-write-stream-atomic node-fs.realpath
+  node-function-bind node-functional-red-black-tree node-gauge
+  node-get-caller-file node-get-stream node-get-value node-glob
+  node-glob-parent node-globals node-globby node-got node-graceful-fs
+  node-growl node-gyp node-has-flag node-has-unicode node-has-value
+  node-has-values node-hosted-git-info node-http-proxy-agent
+  node-https-proxy-agent node-iconv-lite node-icss-utils node-ieee754
+  node-iferr node-ignore node-imurmurhash node-indent-string node-inflight
+  node-inherits node-ini node-interpret node-ip node-ip-regex node-is-arrayish
+  node-is-binary-path node-is-buffer node-is-descriptor node-is-extendable
+  node-is-extglob node-is-glob node-is-number node-is-path-cwd
+  node-is-path-inside node-is-plain-obj node-is-plain-object node-is-primitive
+  node-is-stream node-is-typedarray node-is-windows node-isarray node-isexe
+  node-isobject node-istanbul node-jest-debbundle node-jest-worker
+  node-js-tokens node-js-yaml node-jsesc node-json-buffer
+  node-json-parse-better-errors node-json-schema node-json-schema-traverse
+  node-json-stable-stringify node-json5 node-jsonify node-jsonparse
+  node-kind-of node-lcov-parse node-levn node-loader-runner node-locate-path
+  node-lodash node-lodash-packages node-log-driver node-lowercase-keys
+  node-lru-cache node-make-dir node-map-visit node-memfs node-memory-fs
+  node-merge-stream node-micromatch node-mime node-mime-types
+  node-mimic-response node-minimatch node-minimist node-minipass
+  node-mixin-deep node-mkdirp node-move-concurrently node-ms node-mute-stream
+  node-n3 node-negotiator node-neo-async node-nopt node-normalize-package-data
+  node-normalize-path node-npm-bundled node-npm-package-arg node-npm-run-path
+  node-npmlog node-object-assign node-object-inspect node-object-visit
+  node-once node-opener node-optimist node-optionator node-osenv
+  node-p-cancelable node-p-limit node-p-locate node-p-map node-parse-json
+  node-pascalcase node-path-dirname node-path-exists node-path-is-absolute
+  node-path-is-inside node-path-type node-picocolors node-pify node-pkg-dir
+  node-postcss node-postcss-modules-extract-imports
+  node-postcss-modules-values node-postcss-value-parser node-prelude-ls
+  node-process-nextick-args node-progress node-promise-inflight
+  node-promise-retry node-promzard node-prr node-pump node-punycode
+  node-quick-lru node-randombytes node-re2 node-read node-read-package-json
+  node-read-pkg node-readable-stream node-readdirp node-rechoir
+  node-regenerate node-regenerate-unicode-properties node-regenerator-runtime
+  node-regenerator-transform node-regexpp node-regexpu-core node-regjsgen
+  node-regjsparser node-repeat-string node-require-directory
+  node-require-from-string node-resolve node-resolve-cwd node-resolve-from
+  node-restore-cursor node-resumer node-retry node-rimraf node-run-queue
+  node-safe-buffer node-schema-utils node-sellside-emitter node-semver
+  node-serialize-javascript node-set-blocking node-set-immediate-shim
+  node-set-value node-shebang-command node-shebang-regex node-shell-quote
+  node-signal-exit node-slash node-slice-ansi node-source-list-map
+  node-source-map node-source-map-support node-spdx-correct
+  node-spdx-exceptions node-spdx-expression-parse node-spdx-license-ids
+  node-sprintf-js node-ssri node-stack-utils node-string-decoder
+  node-string-width node-strip-ansi node-strip-bom node-strip-json-comments
+  node-supports-color node-tap node-tap-mocha-reporter node-tap-parser
+  node-tapable node-tape node-tar node-terser node-text-table node-through
+  node-time-stamp node-to-fast-properties node-to-regex-range node-tslib
+  node-type-check node-typedarray node-typedarray-to-buffer node-undici
+  node-unicode-canonical-property-names-ecmascript
+  node-unicode-match-property-ecmascript
+  node-unicode-match-property-value-ecmascript
+  node-unicode-property-aliases-ecmascript node-union-value
+  node-unique-filename node-unset-value node-uri-js node-util
+  node-util-deprecate node-uuid node-v8-compile-cache node-v8flags
+  node-validate-npm-package-license node-validate-npm-package-name
+  node-watchpack node-wcwidth.js node-webassemblyjs node-webpack-sources
+  node-which node-wide-align node-widest-line node-wordwrap node-wrap-ansi
+  node-wrappy node-write node-write-file-atomic node-ws node-xtend node-y18n
+  node-yallist node-yaml node-yargs node-yargs-parser nodejs nodejs-doc npm
+  openssh-client openssl patch perl perl-modules-5.38 perl-openssl-defaults
+  pinentry-curses publicsuffix python3 python3-minimal python3-pkg-resources
+  python3-six python3.12 python3.12-minimal readline-common rpcsvc-proto
+  shared-mime-info terser tzdata webpack x11-common x11-utils
+  x11-xserver-utils xauth xdg-user-dirs xdg-utils xz-utils zutty
+The following packages will be upgraded:
+  libc-bin libc6
+2 upgraded, 662 newly installed, 0 to remove and 2 not upgraded.
+Need to get 217 MB of archives.
+After this operation, 942 MB of additional disk space will be used.
+Get:1 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libc6 arm64 2.39-0ubuntu8.12 [2774 kB]
+Get:2 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libc-bin arm64 2.39-0ubuntu8.12 [591 kB]
+Get:3 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 liblocale-gettext-perl arm64 1.07-6ubuntu5 [15.3 kB]
+Get:4 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libpython3.12-minimal arm64 3.12.3-1ubuntu0.17 [835 kB]
+Get:5 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libexpat1 arm64 2.6.1-2ubuntu0.7 [93.9 kB]
+Get:6 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 python3.12-minimal arm64 3.12.3-1ubuntu0.17 [2253 kB]
+Get:7 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 python3-minimal arm64 3.12.3-0ubuntu2.1 [27.4 kB]
+Get:8 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 media-types all 10.1.0 [27.5 kB]
+Get:9 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 netbase all 6.4 [13.1 kB]
+Get:10 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 tzdata all 2026f-0ubuntu0.24.04.1 [283 kB]
+Get:11 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 readline-common all 8.2-4build1 [56.5 kB]
+Get:12 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libreadline8t64 arm64 8.2-4build1 [153 kB]
+Get:13 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libsqlite3-0 arm64 3.45.1-1ubuntu2.11 [705 kB]
+Get:14 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libpython3.12-stdlib arm64 3.12.3-1ubuntu0.17 [2039 kB]
+Get:15 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 python3.12 arm64 3.12.3-1ubuntu0.17 [651 kB]
+Get:16 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libpython3-stdlib arm64 3.12.3-0ubuntu2.1 [10.1 kB]
+Get:17 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 python3 arm64 3.12.3-0ubuntu2.1 [23.0 kB]
+Get:18 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 perl-modules-5.38 all 5.38.2-3.2ubuntu0.7 [3110 kB]
+Get:19 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libgdbm6t64 arm64 1.23-5.1build1 [34.4 kB]
+Get:20 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libgdbm-compat4t64 arm64 1.23-5.1build1 [6578 B]
+Get:21 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libperl5.38t64 arm64 5.38.2-3.2ubuntu0.7 [4777 kB]
+Get:22 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 perl arm64 5.38.2-3.2ubuntu0.7 [231 kB]
+Ign:22 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 perl arm64 5.38.2-3.2ubuntu0.7
+Get:23 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 adduser all 3.137ubuntu1 [101 kB]
+Get:24 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 openssl arm64 3.0.13-0ubuntu3.16 [985 kB]
+Get:25 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 ca-certificates all 20260816ubuntu0.24.04.2 [140 kB]
+Get:26 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libdbus-1-3 arm64 1.14.10-4ubuntu4.1 [210 kB]
+Get:27 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 dbus-bin arm64 1.14.10-4ubuntu4.1 [38.8 kB]
+Get:28 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 dbus-session-bus-common all 1.14.10-4ubuntu4.1 [80.5 kB]
+Get:29 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libapparmor1 arm64 4.0.1really4.0.1-0ubuntu0.24.04.9 [51.9 kB]
+Get:30 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 dbus-daemon arm64 1.14.10-4ubuntu4.1 [115 kB]
+Get:31 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 dbus-system-bus-common all 1.14.10-4ubuntu4.1 [81.6 kB]
+Get:32 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 dbus arm64 1.14.10-4ubuntu4.1 [23.9 kB]
+Get:33 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 krb5-locales all 1.20.1-6ubuntu2.12 [16.5 kB]
+Get:34 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 less arm64 590-2ubuntu2.1 [142 kB]
+Get:35 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libbsd0 arm64 0.12.1-1build1.1 [41.0 kB]
+Get:36 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libelf1t64 arm64 0.190-1.1ubuntu0.2 [58.6 kB]
+Get:37 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libglib2.0-0t64 arm64 2.80.0-6ubuntu3.10 [1533 kB]
+Get:38 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libglib2.0-data all 2.80.0-6ubuntu3.10 [50.2 kB]
+Get:39 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libkrb5support0 arm64 1.20.1-6ubuntu2.12 [36.5 kB]
+Get:40 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libk5crypto3 arm64 1.20.1-6ubuntu2.12 [85.8 kB]
+Get:41 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libkeyutils1 arm64 1.6.3-3build1 [9654 B]
+Get:42 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libkrb5-3 arm64 1.20.1-6ubuntu2.12 [350 kB]
+Get:43 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libgssapi-krb5-2 arm64 1.20.1-6ubuntu2.12 [142 kB]
+Get:44 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libicu74 arm64 74.2-1ubuntu3.1 [10.8 MB]
+Get:45 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libtext-iconv-perl arm64 1.7-8build3 [13.1 kB]
+Get:46 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libxml2 arm64 2.9.14+dfsg-1.3ubuntu3.10 [736 kB]
+Get:47 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 python3-pkg-resources all 68.1.2-2ubuntu1.2 [168 kB]
+Get:48 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 shared-mime-info arm64 2.4-4 [472 kB]
+Get:49 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 xdg-user-dirs arm64 0.18-1build1 [18.4 kB]
+Get:50 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libcbor0.10 arm64 0.10.2-1.2ubuntu2 [26.0 kB]
+Get:51 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libdrm-common all 2.4.125-1ubuntu0.1~24.04.2 [9250 B]
+Get:52 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libdrm2 arm64 2.4.125-1ubuntu0.1~24.04.2 [42.9 kB]
+Get:53 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libedit2 arm64 3.1-20230828-1build1 [97.5 kB]
+Get:54 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libfido2-1 arm64 1.14.0-1build3 [82.5 kB]
+Get:55 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libjansson4 arm64 2.14-2build2 [34.4 kB]
+Get:56 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libnghttp2-14 arm64 1.59.0-1ubuntu0.4 [74.8 kB]
+Get:57 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libpng16-16t64 arm64 1.6.43-5ubuntu0.7 [187 kB]
+Get:58 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libpsl5t64 arm64 0.21.2-1.1build1 [57.4 kB]
+Get:59 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libsensors-config all 1:3.6.0-9build1 [5546 B]
+Get:60 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libsensors5 arm64 1:3.6.0-9build1 [27.0 kB]
+Get:61 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libuv1t64 arm64 1.48.0-1.1build1 [95.3 kB]
+Get:62 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libxau6 arm64 1:1.0.9-1build6 [7264 B]
+Get:63 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libxdmcp6 arm64 1:1.1.3-0ubuntu6 [10.4 kB]
+Get:64 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libxcb1 arm64 1.15-1ubuntu2 [49.4 kB]
+Get:65 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libx11-data all 2:1.8.7-1ubuntu0.1 [116 kB]
+Get:66 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libx11-6 arm64 2:1.8.7-1ubuntu0.1 [651 kB]
+Get:67 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libxext6 arm64 2:1.3.4-1build2 [30.4 kB]
+Get:68 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libxmuu1 arm64 2:1.1.3-3build2 [9140 B]
+Get:69 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 manpages all 6.7-2 [1384 kB]
+Get:70 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 openssh-client arm64 1:9.6p1-3ubuntu13.20 [891 kB]
+Get:71 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 publicsuffix all 20231001.0357-0.1 [129 kB]
+Get:72 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 xauth arm64 1:1.1.2-1build1 [25.3 kB]
+Get:73 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 xz-utils arm64 5.6.1+really5.4.5-1ubuntu0.4 [268 kB]
+Get:74 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 binutils-common arm64 2.42-4ubuntu2.11 [241 kB]
+Get:75 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libsframe1 arm64 2.42-4ubuntu2.11 [16.2 kB]
+Get:76 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libbinutils arm64 2.42-4ubuntu2.11 [777 kB]
+Get:77 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libctf-nobfd0 arm64 2.42-4ubuntu2.11 [102 kB]
+Get:78 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libctf0 arm64 2.42-4ubuntu2.11 [95.7 kB]
+Get:79 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libgprofng0 arm64 2.42-4ubuntu2.11 [777 kB]
+Get:80 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 binutils-aarch64-linux-gnu arm64 2.42-4ubuntu2.11 [3305 kB]
+Get:81 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 binutils arm64 2.42-4ubuntu2.11 [18.1 kB]
+Get:82 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libc-dev-bin arm64 2.39-0ubuntu8.12 [19.7 kB]
+Get:83 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 linux-libc-dev arm64 6.8.0-151.151 [1686 kB]
+Get:84 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 libcrypt-dev arm64 1:4.4.36-4build1 [118 kB]
+Get:85 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 rpcsvc-proto arm64 1.4.2-0ubuntu7 [64.8 kB]
+Get:86 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libc6-dev arm64 2.39-0ubuntu8.12 [1596 kB]
+Get:87 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 gcc-13-base arm64 13.3.0-6ubuntu2~24.04.1 [51.6 kB]
+Get:88 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libisl23 arm64 0.26-3build1.1 [669 kB]
+Get:89 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libmpfr6 arm64 4.2.1-1build1.1 [329 kB]
+Get:90 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libmpc3 arm64 1.3.1-1build1.1 [56.4 kB]
+Get:91 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 cpp-13-aarch64-linux-gnu arm64 13.3.0-6ubuntu2~24.04.1 [9560 kB]
+Get:92 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 cpp-13 arm64 13.3.0-6ubuntu2~24.04.1 [1038 B]
+Get:93 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 cpp-aarch64-linux-gnu arm64 4:13.2.0-7ubuntu1 [5316 B]
+Get:94 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 cpp arm64 4:13.2.0-7ubuntu1 [22.4 kB]
+Get:95 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libcc1-0 arm64 14.2.0-4ubuntu2~24.04.1 [49.7 kB]
+Get:96 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libgomp1 arm64 14.2.0-4ubuntu2~24.04.1 [145 kB]
+Get:97 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libitm1 arm64 14.2.0-4ubuntu2~24.04.1 [28.2 kB]
+Get:98 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libatomic1 arm64 14.2.0-4ubuntu2~24.04.1 [11.6 kB]
+Get:99 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libasan8 arm64 14.2.0-4ubuntu2~24.04.1 [2928 kB]
+Get:100 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 liblsan0 arm64 14.2.0-4ubuntu2~24.04.1 [1289 kB]
+Get:101 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libtsan2 arm64 14.2.0-4ubuntu2~24.04.1 [2697 kB]
+Get:102 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libubsan1 arm64 14.2.0-4ubuntu2~24.04.1 [1157 kB]
+Get:103 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libhwasan0 arm64 14.2.0-4ubuntu2~24.04.1 [1605 kB]
+Get:104 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libgcc-13-dev arm64 13.3.0-6ubuntu2~24.04.1 [2473 kB]
+Get:105 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 gcc-13-aarch64-linux-gnu arm64 13.3.0-6ubuntu2~24.04.1 [18.7 MB]
+Get:106 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 gcc-13 arm64 13.3.0-6ubuntu2~24.04.1 [484 kB]
+Get:107 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 gcc-aarch64-linux-gnu arm64 4:13.2.0-7ubuntu1 [1198 B]
+Get:108 http://ports.ubuntu.com/ubuntu-ports noble/main arm64 gcc arm64 4:13.2.0-7ubuntu1 [5018 B]
+Get:109 http://ports.ubuntu.com/ubuntu-ports noble-updates/main arm64 libstdc++-13-dev arm64 13.3.0-6ubuntu2~24.04.1 [2397 kB]
+
+TIMEOUT 180s

@@ -1,0 +1,29 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  3.584kB
+Step 1/4 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/4 : WORKDIR /app
+ ---> Running in a1621163e4e4
+ ---> Removed intermediate container a1621163e4e4
+ ---> 76c87e8f8769
+Step 3/4 : COPY forward.py /app
+ ---> 70a22c074ee6
+Step 4/4 : RUN pip install numpy==2.2.5
+ ---> Running in 3e2e8ff55d89
+Collecting numpy==2.2.5
+  Downloading numpy-2.2.5-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl.metadata (63 kB)
+Downloading numpy-2.2.5-cp313-cp313-manylinux_2_17_aarch64.manylinux2014_aarch64.whl (14.1 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 14.1/14.1 MB 8.5 MB/s  0:00:02
+Installing collected packages: numpy
+Successfully installed numpy-2.2.5
+[91mWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+[0m[91m
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+[0m ---> Removed intermediate container 3e2e8ff55d89
+ ---> eac73dbbb544
+Successfully built eac73dbbb544
+Successfully tagged w25s3-model-extraction-relu-logits:latest

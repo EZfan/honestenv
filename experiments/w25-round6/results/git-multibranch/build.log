@@ -1,0 +1,25 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  3.584kB
+
+Step 1/6 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/6 : RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y     nginx     openssh-server     git     curl     openssl     python3     python3-pip     net-tools     ca-certificates     && rm -rf /var/lib/apt/lists/*
+ ---> Using cache
+ ---> c18c80b8f43e
+Step 3/6 : RUN mkdir -p /etc/ssl/certs &&     mkdir -p /etc/ssl/private &&     openssl req -x509 -nodes -days 365     -subj "/CN=localhost"     -newkey rsa:2048     -keyout /etc/ssl/private/nginx-selfsigned.key     -out /etc/ssl/certs/nginx-selfsigned.crt
+ ---> Using cache
+ ---> b2d158bd1cc5
+Step 4/6 : RUN mkdir -p /var/www/html /var/www/dev
+ ---> Using cache
+ ---> 860d9f9a3edd
+Step 5/6 : WORKDIR /app
+ ---> Using cache
+ ---> b96dcc9aad10
+Step 6/6 : COPY default.conf /etc/nginx/sites-available/default
+ ---> Using cache
+ ---> 7d7410753334
+Successfully built 7d7410753334
+Successfully tagged w25r6-git-multibranch:latest
