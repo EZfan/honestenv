@@ -40,6 +40,14 @@ def custom_probe(package):
 
 `package` is a loaded task package, with `package.root` pointing to its source. The example's setup changes the copied task, not the source. To run it in the current implementation, integrate the returned case into the case list in `runner._docker_audit` alongside `probes(package)` and `mutations(package, seed=seed)`; there is no CLI registration hook. A mutation can use the same protocol with `kind="mutation"` and derive its setup from the package and seed.
 
+## HE-008: substring membership
+
+HE-008 warns on assertions such as `"x" in text` and `"x" not in text` when the right-hand side can be established as text. It does not warn for containers, unresolved names, attributes, or unknown calls; these cases fail open.
+
+## Instruction-derived artifact candidates
+
+When `artifacts` is empty, probes can derive up to three candidates from backtick-quoted `/app/` or `/workspace/` paths, or backtick-quoted filenames appearing more than once at word boundaries in the instruction or also in tests. Reward paths and files already present in `environment/` are excluded. These candidates have label `unknown`, since their output role is unconfirmed. The Docker runner creates the reward parent directory before running `test.sh`.
+
 ## Resume and costs
 
 `--resume` reuses compatible checked results and retries unfinished work. Identity includes task paths and content hashes, normalized tier, tool version and plan version. Docker/full identity also includes seed and network; a mismatch or malformed state exits 2. Docker results also check the repeat count before reuse. Static's `static` and `fast` share the normalized `fast` identity; seed and network do not affect static identity.
