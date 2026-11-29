@@ -92,7 +92,7 @@ flowchart TD
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `EZfan/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `D11PMINDER/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/hf-dataset.md)。
 
 ## 检出示例
 
@@ -244,4 +244,4 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 [贡献指南](CONTRIBUTING.md) | [更新日志](CHANGELOG.md) | [安全](SECURITY.md) | [行为准则](CODE_OF_CONDUCT.md)
 
-[Terminal-Bench 2.1 证据索引](experiments/README.md) | [Hugging Face 博客草稿](docs/w28-hf-blog-draft.md)
+[Terminal-Bench 2.1 证据索引](experiments/README.md)

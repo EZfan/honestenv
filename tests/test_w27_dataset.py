@@ -82,12 +82,12 @@ class DatasetTest(unittest.TestCase):
 
     def test_publication_text_has_no_internal_markers(self):
         import re
-        pattern = re.compile(r"\x2fUsers\x2f|\x2fhome\x2f[^/\s]+|\x2fprivate\x2f(?:tmp|var)\x2f|unix:///[^\s]*?/docker\.sock|coli\x6da|orca|codex|coordinator|worker|\bw-?\d{2}[a-z0-9-]*\b|摸底|任务书|切片|item [0-9]", re.I)
+        pattern = re.compile(r"\x2fUsers\x2f|\x2fhome\x2f[^/\s]+|\x2fprivate\x2f(?:tmp|var)\x2f|unix:///[^\s]*?/docker\.sock|coli\x6da|(?<![\w])orca(?![\w])|codex|coordinator|(?<![-\w])workers?(?![\w])|\bw-?\d{2}[a-z0-9-]*\b|摸底|任务书|切片|items?\s*\d+", re.I)
         for path in (ROOT / "datasets/honestenv-sql-vertical/README.md", ROOT / "datasets/honestenv-sql-vertical/build.py", ROOT / "docs/hf-dataset.md"):
             self.assertIsNone(pattern.search(path.read_text()), str(path))
-        for text in ("w27", "W-27", "w25-round6", "feat-w25-r5b-v2", "Orca", "切片"):
+        for text in ("w27", "W-27", "w25-round6", "feat-w25-r5b-v2", "Orca", "切片", "item43", "items 43", "worker", "workers"):
             self.assertIsNotNone(pattern.search(text), text)
-        for text in ("/app", "/tests/test.sh", "/logs/verifier", "workspace", "owner", "task", "agent", "w3c", "/tmp/build", "PR #57", "test", "solution", "environment", "audit", "train", "eval", "schema", "Docker", "Harbor", "SQL", "fixture", "query", "replay", "dataset", "factory", "pilot"):
+        for text in ("/app", "/tests/test.sh", "/logs/verifier", "workspace", "coworker", "coworkers", "norcal", "owner", "task", "agent", "w3c", "/tmp/build", "PR #57", "test", "solution", "environment", "audit", "train", "eval", "schema", "Docker", "Harbor", "SQL", "fixture", "query", "replay", "dataset", "factory", "pilot"):
             self.assertIsNone(pattern.search(text), text)
 
     def test_data_has_no_local_identity(self):
