@@ -1,0 +1,150 @@
+{
+  "requested": [
+    {
+      "task": "tasks/bind-config",
+      "trials": 3
+    },
+    {
+      "task": "tasks/cut-field",
+      "trials": 3
+    },
+    {
+      "task": "tasks/date-shift",
+      "trials": 3
+    },
+    {
+      "task": "tasks/invoice-cents",
+      "trials": 3
+    },
+    {
+      "task": "tasks/job-order",
+      "trials": 3
+    },
+    {
+      "task": "tasks/quoted-csv",
+      "trials": 3
+    },
+    {
+      "task": "tasks/record-sort",
+      "trials": 3
+    },
+    {
+      "task": "tasks/reservation-window",
+      "trials": 3
+    },
+    {
+      "task": "tasks/text-normalize",
+      "trials": 3
+    },
+    {
+      "task": "tasks/version-compare",
+      "trials": 3
+    },
+    {
+      "task": "packs/vertical_sql_factory/17-0",
+      "trials": 2
+    },
+    {
+      "task": "packs/vertical_sql_factory/17-2",
+      "trials": 2
+    },
+    {
+      "task": "packs/text_log_factory/23-0",
+      "trials": 2
+    },
+    {
+      "task": "packs/text_log_factory/23-3",
+      "trials": 2
+    },
+    {
+      "task": "packs/csv_transform_factory/29-0",
+      "trials": 2
+    },
+    {
+      "task": "packs/csv_transform_factory/29-1",
+      "trials": 2
+    }
+  ],
+  "completed": [
+    {
+      "task": "tasks/bind-config",
+      "trials": 3,
+      "directory": "tasks__bind-config"
+    },
+    {
+      "task": "tasks/cut-field",
+      "trials": 3,
+      "directory": "tasks__cut-field"
+    },
+    {
+      "task": "tasks/date-shift",
+      "trials": 3,
+      "directory": "tasks__date-shift"
+    },
+    {
+      "task": "tasks/invoice-cents",
+      "trials": 3,
+      "directory": "tasks__invoice-cents"
+    },
+    {
+      "task": "tasks/job-order",
+      "trials": 3,
+      "directory": "tasks__job-order"
+    },
+    {
+      "task": "tasks/quoted-csv",
+      "trials": 3,
+      "directory": "tasks__quoted-csv"
+    },
+    {
+      "task": "tasks/record-sort",
+      "trials": 3,
+      "directory": "tasks__record-sort"
+    },
+    {
+      "task": "tasks/reservation-window",
+      "trials": 3,
+      "directory": "tasks__reservation-window"
+    },
+    {
+      "task": "tasks/text-normalize",
+      "trials": 3,
+      "directory": "tasks__text-normalize"
+    },
+    {
+      "task": "tasks/version-compare",
+      "trials": 3,
+      "directory": "tasks__version-compare"
+    },
+    {
+      "task": "packs/vertical_sql_factory/17-0",
+      "trials": 2,
+      "directory": "packs__vertical_sql_factory__17-0"
+    },
+    {
+      "task": "packs/vertical_sql_factory/17-2",
+      "trials": 2,
+      "directory": "packs__vertical_sql_factory__17-2"
+    },
+    {
+      "task": "packs/text_log_factory/23-0",
+      "trials": 2,
+      "directory": "packs__text_log_factory__23-0"
+    },
+    {
+      "task": "packs/text_log_factory/23-3",
+      "trials": 2,
+      "directory": "packs__text_log_factory__23-3"
+    },
+    {
+      "task": "packs/csv_transform_factory/29-0",
+      "trials": 2,
+      "directory": "packs__csv_transform_factory__29-0"
+    },
+    {
+      "task": "packs/csv_transform_factory/29-1",
+      "trials": 2,
+      "directory": "packs__csv_transform_factory__29-1"
+    }
+  ]
+}

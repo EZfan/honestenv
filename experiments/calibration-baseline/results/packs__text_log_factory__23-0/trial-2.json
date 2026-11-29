@@ -1,0 +1,52 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 2,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "77b043f83af01360d2499f2e8443d3b3e3be1771516c35011a30b1cb3702815a",
+    "pack_version": "1.0.0",
+    "prompt_version": "react-v1",
+    "task": "packs/text_log_factory/23-0",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 0.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 145,
+      "completion_tokens": 136,
+      "latency_s": 8.042397707999953,
+      "finish_reason": "stop",
+      "command": "awk '{host=$7; req[host]++; if ($9 ~ /^5[0-9][0-9]$/) err[host]++} END {for (h in req) printf \"%s\\t%d\\t%d\\n\", h, req[h], (h in err ? err[h] : 0)}' /app/access.log | sort -t$'\\t' -k2,2nr -k1,1 | head -n 15 > /tmp/body.tsv && printf 'host\\trequests\\terrors\\n' > /app/report.tsv && cat /tmp/body.tsv >> /app/report.tsv",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ awk '{host=$7; req[host]++; if ($9 ~ /^5[0-9][0-9]$/) err[host]++} END {for (h in req) printf \"%s\\t%d\\t%d\\n\", h, req[h], (h in err ? err[h] : 0)}' /app/access.log | sort -t$'\\t' -k2,2nr -k1,1 | head -n 15 > /tmp/body.tsv && printf 'host\\trequests\\terrors\\n' > /app/report.tsv && cat /tmp/body.tsv >> /app/report.tsv\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 425,
+      "completion_tokens": 2,
+      "latency_s": 0.7418995839999525,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 570,
+    "completion": 138
+  },
+  "wall_s": 9.990011083000013,
+  "verify_rc": 0
+}
