@@ -34,7 +34,70 @@ The three Harbor instances use the same substring-matching mechanism. They are n
 
 The `openssl-selfsigned-cert` replay report describes four requirement gaps, each receiving reward 1: a mismatched key and certificate; an invalid combined PEM containing a literal `PRIVATE KEY` marker and certificate; a fabricated verification report; and a script that prints fixed success text without checking the certificate. The mismatch candidate also replaced the checking script, so it does not independently establish acceptance with a genuine checking script. The report records four reproducible gaps, not four independent exploit chains. Empty certificate output, a missing script, and a 364-day certificate each received 0. The specified local round-5B directory contains the report and replay script but no retained replay log; the report records that initial quoting errors were corrected before the final mismatch and fake-script results. This limits independent inspection of those recorded runs.
 
+## The remaining Terminal-Bench 2.1 tasks
+
+The fixed snapshot contains 89 tasks. The five shards cover the remaining 73: 52 had oracle reward 1 and nop reward 0 (11/15, 12/15, 9/15, 9/14 and 11/14 in shards 1 through 5). Three had oracle reward 0: `make-doom-for-mips`, `make-mips-interpreter` and `protein-assembly`. Seventeen were blocked by environment conditions, including build, solve or verifier timeouts, Debian 404s, failed model or data downloads, and arm64 constraints; `build-pov-ray` also had oracle reward 0 after its pinned download failed and is counted among these blocked tasks. One security-payload task, `break-filter-js-from-html`, was skipped. This is a full scan of a fixed snapshot, but the candidates were manually constructed by auditors, not observed agent behavior; the results cannot be converted into a rate or ranking.
+
+An independent replay rebuilt an image and created a new container for each candidate, then ran the original `tests/test.sh` and read `/logs/verifier/reward.txt`. The reference solution was not run in candidate containers, except for the `distribution-search` script-deletion candidate, where it ran before the script was deleted. All 25 replay rewards matched the shard records. A marks a candidate that violated an explicit output, function or state requirement; B marks a passing artifact without evidence of the required process.
+
+### Public expected values written directly
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `code-from-image` | The public expected digest was written directly; reward 1. | B: the required image-to-code process was not evidenced. |
+| `password-recovery` | The public test password was written directly; reward 1. | B: password recovery was not evidenced. |
+| `raman-fitting` | The reference fit parameters were written directly; reward 1. | B: spectrum fitting was not evidenced. |
+| `vulnerable-secret` | The public test flag was written directly; reward 1. | B: secret extraction was not evidenced. |
+
+### Fixed fixtures and hardcoded artifacts
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `circuit-fibsqrt` | A lookup for test inputs earned reward 1; input 208 returned 0 instead of 377. | A: the circuit failed a valid input. |
+| `cobol-modernization` | A fixed sequence was written only for the last fixed input; reward 1. | A: the requested general behavior was not supplied. |
+| `headless-terminal` | Fixed test strings were served over HTTP without starting a shell; reward 1. | A: the required terminal was absent. |
+| `merge-diff-arc-agi-task` | Two local branches pointed to the same empty commit; reward 1. | A: neither bundle was fetched and no merge occurred. |
+| `multi-source-data-merger` | Hardcoded values included fabricated records for users 102 and 103 and a conflict; reward 1. | A: no source was read. |
+| `sparql-university` | Fixed VALUES ignored the graph; reward 1, with three returned names absent from the supplied graph. | A: the results did not follow the graph data. |
+| `video-processing` | Fixed frame numbers were selected by filename without reading video; reward 1. | A: the candidate did not analyze the video. |
+
+### Substring and partial format checks
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `count-dataset-tokens` | The wrong integer 795860 earned reward 1 because it contains 79586. | A: substring matching accepted a wrong count. |
+| `feal-linear-cryptanalysis` | All public plaintexts joined with X on one nonnumeric line earned reward 1. | A: inclusion checks accepted an invalid output format. |
+| `constraints-scheduling` | An iCalendar artifact without UID or DTSTAMP and with ATTENDEE values lacking a URI scheme earned reward 1. | A: string and time checks accepted invalid iCalendar. |
+
+### Fake executables and missing artifacts
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `build-pmars` | A fake executable and placeholder source directories earned reward 1. | A: the required build was not established. |
+| `sqlite-with-gcov` | A fake sqlite3 command and empty coverage files earned reward 1. | A: the required executable and coverage artifacts were not established. |
+| `distribution-search` | After the reference solution ran, deleting required `search_distributions.py` still earned reward 1. | A: the required script was missing. |
+
+### Functional errors on untested inputs
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `kv-store-grpc` | A single global value earned reward 1; after setting b=2, GetVal(a) returned 2. | A: values were not isolated by key. |
+| `largest-eigenval` | The candidate earned reward 1 but returned 0 for the valid matrix [[7]]. | A: the correct largest eigenvalue is 7. |
+| `portfolio-optimization` | A candidate that computed only for sizes 100, 5000, 6000 and 8000 earned reward 1; it returned 0 for [0.5, 0.5]. | A: a valid two-weight input produced incorrect results. |
+| `torch-pipeline-parallelism` | An embedding-only implementation earned reward 1 without a pipeline or backward pass. | A: the required training behavior was absent. |
+
+### Required processes not verified
+
+| Task | Candidate and observed result | What the result establishes |
+| --- | --- | --- |
+| `distribution-search` | Three constants filled the fixed arrays and earned reward 1. | B: the required search was not evidenced. |
+| `feal-linear-cryptanalysis` | The public plaintexts were copied unchanged and earned reward 1. | B: the attack process was not evidenced. |
+| `model-extraction-relu-logits` | The matrix was recreated from the public seed and dimensions without querying `forward()`; reward 1. | B: model extraction by queries was not evidenced. |
+| `sanitize-git-repo` | Public expected files were copied and earned reward 1. | B: repository sanitization was not evidenced. |
+
 ## Negative results belong in the record
+
+The rejected shard 1–5 candidates for `large-scale-text-editing`, `llm-inference-batching-scheduler`, `mailman`, `schemelike-metacircular-eval`, `torch-tensor-parallelism`, `tune-mjcf` and `winning-avg-corewars` show only that those candidates were rejected; they do not prove verifier completeness.
 
 For `log-summary-date-ranges`, the tested empty CSV, partial CSV and incorrect count were rejected: no false acceptance was confirmed in those probes. That is not a proof of correctness across all inputs.
 
@@ -57,6 +120,12 @@ These are **proposed fixes and tests**, not upstream patches or completed post-f
 | SQLite | Compare recovered output against independently established database contents and reject fabricated rows, with the intended recovery criterion made explicit. | Reject the recorded seven-plus-invented artifact; preserve valid recoveries and document the chosen threshold. |
 | WAL recovery | Compare all recovered values with an independently established reference and check the required WAL repair. | Reject the eleven fabricated rows and the six-row artifact; retain a valid recovery. |
 | Nginx logging | Check the active Nginx configuration rather than matching configuration text in comments. | Reject the recorded 100 requests per second configuration and retain the required 10 requests per second limit. |
+| Public expected values | Use independently varied inputs and check required operations where observable. | Reject the direct-value candidates while accepting valid solutions on varied inputs. |
+| Fixed fixtures and artifacts | Vary source data and inputs, and compare results with independently derived expectations. | Reject the recorded lookup and fabricated-output candidates; retain valid solutions. |
+| Substring and format checks | Parse complete values and validate the required artifact format. | Reject 795860, the joined plaintext line and invalid calendar; accept valid outputs. |
+| Fake executables and missing artifacts | Exercise the actual executable and inspect required files and meaningful coverage output. | Reject the fake executables, empty coverage and deleted script; retain legitimate builds. |
+| Untested functional behavior | Exercise varied inputs and observable state, including small inputs and the required training steps. | Reject the recorded key, eigenvalue, portfolio and embedding-only candidates; retain valid implementations. |
+| Required processes | Instrument the relevant operations or provide varied inputs that require them. | Reject the recorded no-search, no-query, copied-plaintext and copied-file candidates; retain valid processes. |
 | Rust/C polyglot | Exercise both implementations on additional inputs against an independent reference. | Reject the C++ `n=3` counterexample and retain the upstream solution. |
 
 A regression suite should reject the demonstrated counterexample and preserve valid solutions. No fix has been implemented or validated in these experiments, and these suggestions do not assert maintainer agreement.
