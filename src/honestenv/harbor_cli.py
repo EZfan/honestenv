@@ -7,13 +7,14 @@ from pathlib import Path
 from .types import CommandResult
 
 
-def lint(task_dir: Path, *, extend_select_all: bool = True) -> CommandResult:
+def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | None = None) -> CommandResult:
     argv = ["harbor", "lint"]
     if extend_select_all:
         argv.extend(["--extend-select", "ALL"])
     argv.append(str(task_dir))
 
-    result = subprocess.run(argv, capture_output=True, text=True, check=False)
+    options = {} if timeout is None else {"timeout": timeout}
+    result = subprocess.run(argv, capture_output=True, text=True, check=False, **options)
     return CommandResult(
         argv=argv,
         returncode=result.returncode,

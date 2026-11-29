@@ -1,0 +1,63 @@
+import contextlib
+import io
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from honestenv.runner import audit
+from honestenv.types import GateReport
+import honestenv.cli as cli
+
+
+class AuditTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.task = self.root / 'task'
+        self.task.mkdir()
+        (self.task / 'task.toml').write_text('')
+        self.state = self.root / 'state.json'
+        self.report = GateReport('test', True, 'ok')
+
+    def test_budget_resume_and_content_identity(self):
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
+            self.assertFalse(audit(self.task, self.state, max_cases=2)['complete'])
+            result = audit(self.task, self.state, resume=True)
+            self.assertTrue(result['complete'])
+            self.assertEqual(json.loads(self.state.read_text()), result)
+            (self.task / 'task.toml').write_text('changed')
+            with self.assertRaises(ValueError):
+                audit(self.task, self.state, resume=True)
+
+    def test_resume_retries_error(self):
+        with patch('honestenv.runner.check_schema', side_effect=[RuntimeError('failure'), self.report]) as schema, patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
+            first = audit(self.task, self.state)
+            self.assertEqual(first['results']['task:schema']['status'], 'error')
+            result = audit(self.task, self.state, resume=True)
+            self.assertEqual(result['results']['task:schema']['status'], 'checked')
+            self.assertEqual(schema.call_count, 2)
+
+    def test_lint_subprocess_timeout(self):
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.harbor_cli.subprocess.run', side_effect=subprocess.TimeoutExpired('harbor', 0.1)):
+            result = audit(self.task, self.state, timeout_sec=1)
+            self.assertEqual(result['results']['task:lint']['status'], 'timeout')
+
+    def test_corrupt_state_returns_exit_two(self):
+        for value in ('[]', '{"results": []}', '{"results": {"bad": []}}', '{'):
+            with self.subTest(value=value):
+                self.state.write_text(value)
+                with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--out', str(self.state), '--resume']), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(cli.run(), 2)
+
+    def test_cli_real_task_passes(self):
+        with patch.object(sys, 'argv', ['honestenv', 'audit', 'tasks/version-compare', '--out', str(self.state)]), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.run(), 0)
+
+    def test_output_inside_task_rejected(self):
+        with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--out', str(self.task / 'state.json')]), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.run(), 2)
