@@ -7,6 +7,10 @@ import hashlib
 import json
 import os
 import random
+from datetime import datetime, timezone
+import tempfile
+
+GENERATOR_VERSION = '1'
 from pathlib import Path
 
 
@@ -214,7 +218,7 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False):
                     if any(len(v) != 2 or len(set(v)) != 1 for v in data.values()):
                         reason = 'unstable_rewards'
                 elif stage == 'split':
-                    data = {'split': 'eval' if spec['structure'].startswith('1-') else 'train',
+                    data = {'split': 'eval' if int(_hash([seed, spec['family_id']])[:16], 16) / 2**64 < 0.2 else 'train',
                             'quality': 'pending_manual_review'}
             except (OSError, ValueError, RuntimeError) as exc:
                 reason = f'{stage}_error:{type(exc).__name__}:{exc}'
@@ -229,3 +233,88 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False):
         state['stages'][stage] = {'input': len(records), 'passed': sum(x['passed'] for x in records), 'excluded': reasons, 'seconds': sum(x['seconds'] for x in records)}
         save()
     return state
+
+
+def _write_lineage(root, data):
+    root = Path(root)
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=root, delete=False) as f:
+        name = f.name
+        json.dump(data, f, indent=2)
+        f.write('\n')
+    try:
+        os.replace(name, root / 'lineage.json')
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def write_lineage(state, pack_dir, *, created_at=None):
+    tasks, excluded = [], []
+    for item in state['items']:
+        spec = item['spec']
+        if item['reason']:
+            stage = next(k for k, v in item['stages'].items() if not v['passed'])
+            excluded.append({'id': spec['id'], 'stage': stage, 'reason': item['reason']})
+        elif item['stages'].get('split', {}).get('passed'):
+            tasks.append({'id': spec['id'], 'family_id': spec['family_id'],
+                          'structure': spec['structure'], 'template': spec['structure'].split('-', 1)[0],
+                          'parameters_sha256': _hash(spec['parameters']),
+                          'split': item['stages']['split']['data']['split']})
+    data = {'generator': 'parameterized-sql-v1', 'generator_version': GENERATOR_VERSION,
+            'seed': state['config']['seed'], 'count_requested': state['config']['count'],
+            'created_at': created_at or datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+            'tasks': tasks, 'excluded': excluded, 'exposure_log': []}
+    _write_lineage(pack_dir, data)
+    return data
+
+
+def _read_lineage(pack_dir):
+    try:
+        data = json.loads((Path(pack_dir) / 'lineage.json').read_text(encoding='utf-8'))
+        if not isinstance(data, dict) or not all(isinstance(data[k], list) for k in ('tasks', 'excluded', 'exposure_log')):
+            raise ValueError('invalid manifest')
+        if any(not isinstance(data[k], str) or not data[k] for k in ('generator', 'generator_version', 'created_at')) or any(type(data[k]) is not int for k in ('seed', 'count_requested')):
+            raise ValueError('invalid manifest metadata')
+        for task in data['tasks']:
+            if any(not isinstance(task[k], str) or not task[k] for k in ('id', 'family_id', 'structure', 'template', 'parameters_sha256', 'split')) or task['split'] not in ('train', 'eval'):
+                raise ValueError('invalid task')
+        for entry in data['exposure_log']:
+            if any(not isinstance(entry[k], str) for k in ('at', 'split', 'actor', 'note')) or entry['split'] not in ('train', 'eval', 'all'):
+                raise ValueError('invalid exposure')
+        return data
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ValueError(f'invalid or missing lineage manifest: {exc}') from exc
+
+
+def lineage_check(pack_dir):
+    data = _read_lineage(pack_dir)
+    counts = {'train': 0, 'eval': 0, 'per_template': {}, 'per_family': {}}
+    violations = []
+    for task in data['tasks']:
+        split = task['split']
+        counts[split] += 1
+        for field, key in (('per_template', 'template'), ('per_family', 'family_id')):
+            group = counts[field].setdefault(task[key], {'train': 0, 'eval': 0})
+            group[split] += 1
+    for key in ('family_id', 'parameters_sha256', 'structure'):
+        groups = {}
+        for task in data['tasks']:
+            groups.setdefault(task[key], set()).add(task['split'])
+        violations.extend(f'{key} {value} occurs across splits' for value, splits in groups.items() if len(splits) > 1)
+    missing = [key for key, v in counts['per_template'].items() if v['eval'] and not v['train']]
+    if missing:
+        violations.append('eval templates not present in train: ' + ', '.join(missing))
+    return {'ok': not violations, 'violations': violations, 'counts': counts}
+
+
+def record_exposure(pack_dir, *, split, actor, note):
+    if split not in ('train', 'eval', 'all'):
+        raise ValueError('split must be train, eval, or all')
+    if not isinstance(actor, str) or not isinstance(note, str):
+        raise ValueError('actor and note must be strings')
+    data = _read_lineage(pack_dir)
+    entry = {'at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
+             'split': split, 'actor': actor, 'note': note}
+    data['exposure_log'].append(entry)
+    _write_lineage(pack_dir, data)
+    return {**entry, **({'warning': 'eval split exposed; hold-out status changed'} if split in ('eval', 'all') else {})}
