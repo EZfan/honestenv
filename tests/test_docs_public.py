@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCUMENTS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
     "docs/factory-openenv-preview.md", "docs/w17-pack-quality-card.md",
-    "docs/w23-scale-quality-card.md",
+    "docs/w23-scale-quality-card.md", "docs/multi-rule-quality-card.md",
+    "experiments/multi-rule/RESULTS.md", "packs/README.md",
 )
 PATTERN = re.compile(
     r"(?<![\w/])W-?\d{2}\b|(?<![-\w])workers?(?![\w])|"

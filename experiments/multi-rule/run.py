@@ -45,8 +45,8 @@ def verify():
 
 
 def run(seed, count, workdir):
-    if os.environ.get('DOCKER_HOST') != 'unix:///Users/wangcai2/.colima/honestenv/docker.sock':
-        raise ValueError('set DOCKER_HOST to the honestenv Colima socket')
+    if not os.environ.get('DOCKER_HOST'):
+        raise ValueError('set DOCKER_HOST to a Docker daemon socket')
     for attempt in range(3):
         result = subprocess.run(['docker', 'pull', IMAGE], capture_output=True, text=True)
         if result.returncode == 0:
@@ -99,12 +99,12 @@ def main():
     parser.add_argument('--seed', type=int, default=31)
     parser.add_argument('--count', type=int, default=40)
     parser.add_argument('--verify-only', action='store_true')
-    parser.add_argument('--workdir', default='/private/tmp/multi-rule/')
+    parser.add_argument('--workdir', default=None)
     args = parser.parse_args()
     if args.verify_only:
         verify()
     else:
-        run(args.seed, args.count, args.workdir)
+        run(args.seed, args.count, args.workdir or tempfile.mkdtemp(prefix='honestenv-multi-rule-'))
 
 
 if __name__ == '__main__':
