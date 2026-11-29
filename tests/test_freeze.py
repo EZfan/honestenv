@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import tempfile
 import unittest
@@ -50,10 +51,31 @@ class FreezeTests(unittest.TestCase):
     def test_not_frozen(self):
         self.assertEqual(verify(self.root), (False, ['not frozen'], []))
 
+    def test_generated_files_do_not_change_freeze(self):
+        freeze(self.root, '1', '2026-01-01')
+        task = self.root / 'one'
+        (task / '.DS_Store').write_bytes(b'noise')
+        (task / 'other.pyc').write_bytes(b'noise')
+        (task / '__pycache__').mkdir()
+        (task / '__pycache__' / 'anything').write_bytes(b'noise')
+        self.assertEqual(verify(self.root), (True, [], []))
+
 
 class TrialFreezeTests(unittest.TestCase):
     setUp = test_trials.TrialTests.setUp
     run_script = test_trials.TrialTests.run_script
+
+    def test_resume_from_another_working_directory(self):
+        _, first = self.run_script(['DONE'])
+        self.runner.calls.clear()
+        previous = Path.cwd()
+        try:
+            os.chdir(self.args.task_dir)
+            _, resumed = self.run_script([])
+        finally:
+            os.chdir(previous)
+        self.assertEqual(resumed, first)
+        self.assertEqual(self.runner.calls, [])
 
     def test_config_and_fenced_done_and_resume(self):
         _, record = self.run_script(['```bash\nDONE\n```'])

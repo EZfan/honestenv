@@ -94,7 +94,7 @@ def run_trials(args):
             existing = json.loads(path.read_text(encoding='utf-8'))
             if existing.get('status') == 'complete':
                 old_config = existing['config']
-                keys = sorted((old_config.keys() | config.keys()) - {'trials'})
+                keys = sorted((old_config.keys() | config.keys()) - {'trials', 'task'})
                 differences = [f"{key}: {old_config.get(key)!r} != {config.get(key)!r}" for key in keys if key not in old_config or key not in config or old_config[key] != config[key]]
                 if differences:
                     raise ValueError('existing trial config differs: ' + '; '.join(differences))

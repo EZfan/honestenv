@@ -17,7 +17,9 @@ def digest_json(value):
 
 def task_digest(task_dir):
     root = Path(task_dir)
-    return {p.relative_to(root).as_posix(): _hash(p.read_bytes()) for p in sorted(root.rglob('*')) if p.is_file()}
+    return {p.relative_to(root).as_posix(): _hash(p.read_bytes()) for p in sorted(root.rglob('*'))
+            if p.is_file() and '__pycache__' not in p.relative_to(root).parts
+            and p.name != '.DS_Store' and not p.name.endswith('.pyc')}
 
 
 def pack_digest(pack_dir):
