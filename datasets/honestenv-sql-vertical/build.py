@@ -1,6 +1,7 @@
 """Build deterministic, local Hugging Face JSONL rows from SQL packs."""
 import base64
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -24,8 +25,14 @@ def task_row(path, metadata, source):
 def build(factory, pilot, output):
     factory, pilot, output = map(Path, (factory, pilot, output))
     lineage = json.loads((factory / "lineage.json").read_text(encoding="utf-8"))
-    rows = [task_row(factory / entry["id"], entry, "vertical_sql_factory") for entry in lineage["tasks"]]
-    rows += [task_row(path, {"split": "train"}, "vertical_sql_pilot") for path in sorted(pilot.iterdir()) if path.is_dir() and (path / "task.toml").is_file()]
+    def active(pack, task_id):
+        freeze = pack / "FREEZE.json"
+        if freeze.exists() and any(item["id"] == task_id for item in json.loads(freeze.read_text(encoding="utf-8"))["retracted"]):
+            print(f"retracted: {task_id}", file=sys.stderr)
+            return False
+        return True
+    rows = [task_row(factory / entry["id"], entry, "vertical_sql_factory") for entry in lineage["tasks"] if active(factory, entry["id"])]
+    rows += [task_row(path, {"split": "train"}, "vertical_sql_pilot") for path in sorted(pilot.iterdir()) if path.is_dir() and (path / "task.toml").is_file() and active(pilot, path.name)]
     output.mkdir(parents=True, exist_ok=True)
     for split in ("train", "eval"):
         with (output / f"{split}.jsonl").open("w", encoding="utf-8", newline="\n") as handle:

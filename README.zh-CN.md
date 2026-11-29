@@ -88,7 +88,9 @@ flowchart TD
 
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md)：5 题，`audit/` 包含替代解、反例和重放说明。
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：尚未发布的本地数据集，由 `build.py` 确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
+- [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：尚未发布的本地数据集，由 `build.py` 从两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
 
 ## 检出示例
 
@@ -130,12 +132,18 @@ honestenv verify-pack dataset
 | `test-gates` | 检查 `tasks/` 中的任务。 |
 | `pack` | 检查私有快照并打包。 |
 | `verify-pack` | 核验清单和内容哈希，无需 Docker。 |
+| `trial` | 运行模型试验并记录题目来源。 |
+| `freeze` | 冻结或修订题包。 |
+| `verify-freeze` | 校验冻结内容。 |
+| `retract` | 记录题目撤回。 |
 | `audit` | 运行 static、docker 或 full 审计；网络默认为 `none`，`--allow-network` 选择 `bridge`。 |
 | `lineage` | 检查题包切分泄漏和暴露记录。 |
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
 
 ## CLI
+
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[W16](experiments/w16/) 本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
@@ -210,7 +218,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（W16）和扩展到 100 题以上（W23）尚未完成；难度标签未经校准。
+- 模型 trial（[W16](experiments/w16/)）和扩展到 100 题以上（[W23](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。

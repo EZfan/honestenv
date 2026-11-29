@@ -1,0 +1,66 @@
+import json
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+
+from honestenv.freeze import freeze, verify, retract, digest_json, task_digest
+import test_trials
+
+
+class FreezeTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name) / 'pack'
+        self.root.mkdir()
+        self.task('one')
+
+    def task(self, name):
+        task = self.root / name
+        task.mkdir()
+        (task / 'task.toml').write_text('task')
+        (task / 'instruction.md').write_text('original')
+
+    def test_lifecycle(self):
+        self.assertEqual(freeze(self.root, '1', '2026-01-01'), 'frozen')
+        self.assertEqual(verify(self.root), (True, [], []))
+        before = (self.root / 'FREEZE.json').read_bytes()
+        self.assertEqual(freeze(self.root, '1', '2026-01-02'), 'unchanged')
+        self.assertEqual(before, (self.root / 'FREEZE.json').read_bytes())
+        (self.root / 'one/instruction.md').write_text('changed')
+        self.task('two')
+        ok, problems, _ = verify(self.root)
+        self.assertFalse(ok)
+        self.assertIn('added: two', problems)
+        self.assertTrue(any('changed: one' in p and 'instruction.md' in p for p in problems))
+        with self.assertRaisesRegex(ValueError, 'one'):
+            freeze(self.root, '1', '2026-01-02')
+        self.assertEqual(freeze(self.root, '2', '2026-01-02', revise=True, reason='correction'), 'revised')
+        data = json.loads((self.root / 'FREEZE.json').read_text())
+        self.assertEqual(data['revisions'][0]['changed'], ['one', 'two'])
+        retract(self.root, 'one', 'defect', '2026-01-03')
+        self.assertEqual(verify(self.root)[2][0]['id'], 'one')
+        self.assertTrue(verify(self.root)[0])
+        with self.assertRaises(ValueError):
+            retract(self.root, 'one', 'again', '2026-01-03')
+        shutil.rmtree(self.root / 'two')
+        self.assertIn('removed: two', verify(self.root)[1])
+
+    def test_not_frozen(self):
+        self.assertEqual(verify(self.root), (False, ['not frozen'], []))
+
+
+class TrialFreezeTests(unittest.TestCase):
+    setUp = test_trials.TrialTests.setUp
+    run_script = test_trials.TrialTests.run_script
+
+    def test_config_and_fenced_done_and_resume(self):
+        _, record = self.run_script(['```bash\nDONE\n```'])
+        self.assertEqual(record['finish'], 'done')
+        self.assertEqual(record['config']['task_digest'], digest_json(task_digest(self.args.task_dir)))
+        self.assertEqual(record['config']['pack_version'], '0.5.0')
+        self.assertFalse(any(c[0] == 'command' and 'timeout' in c[1][0] for c in self.runner.calls))
+        self.args.base_url += '/different'
+        with self.assertRaisesRegex(ValueError, 'base_url'):
+            self.run_script([])

@@ -146,8 +146,42 @@ def run() -> int:
     lineage_parser.add_argument("pack_dir", type=Path)
     lineage_parser.add_argument("--json", action="store_true")
 
+    freeze_parser = subparsers.add_parser("freeze", help="Freeze or revise a task pack")
+    freeze_parser.add_argument("pack_dir", type=Path)
+    freeze_parser.add_argument("--version", required=True)
+    freeze_parser.add_argument("--date")
+    freeze_parser.add_argument("--revise", action="store_true")
+    freeze_parser.add_argument("--reason")
+    verify_freeze_parser = subparsers.add_parser("verify-freeze", help="Verify a frozen task pack")
+    verify_freeze_parser.add_argument("pack_dir", type=Path)
+    retract_parser = subparsers.add_parser("retract", help="Retract a frozen task")
+    retract_parser.add_argument("pack_dir", type=Path)
+    retract_parser.add_argument("task_id")
+    retract_parser.add_argument("--reason", required=True)
+    retract_parser.add_argument("--date")
+
     args = parser.parse_args()
     try:
+        if args.command in ("freeze", "verify-freeze", "retract"):
+            from .freeze import freeze, verify, retract, _read
+            if args.command == "freeze":
+                status = freeze(args.pack_dir, args.version, args.date, revise=args.revise, reason=args.reason)
+                data = _read(args.pack_dir)
+                print(f"{status} {args.pack_dir.name} {data['version']} {len(data['tasks'])} tasks")
+                return 0
+            if args.command == "retract":
+                retract(args.pack_dir, args.task_id, args.reason, args.date)
+                return 0
+            ok, problems, retracted = verify(args.pack_dir)
+            if not ok:
+                for problem in problems:
+                    print(problem)
+                return 1
+            data = _read(args.pack_dir)
+            suffix = f", retracted: {len(retracted)}" if retracted else ""
+            print(f"ok {args.pack_dir.name} {data['version']} {len(data['tasks'])} tasks{suffix}")
+            return 0
+
         if args.command == "trial":
             from .trials import run_trials
             if min(args.trials, args.max_turns, args.max_tokens, args.command_timeout, args.output_chars) < 1:
