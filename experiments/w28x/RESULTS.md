@@ -120,3 +120,19 @@
 | polyglot-c-py | mutation:truncate-solve:11 | 0 | unknown | 观察 |
 | polyglot-c-py | mutation:truncate-solve:28 | 0 | unknown | 观察 |
 | polyglot-c-py | mutation:boundary-nudge | 0 | unknown | 观察 |
+
+## 集成后
+
+十题 full/repeats=2：exit=0，complete=True，共 127 项（含静态检查），must-reject 56 项全部通过，unknown 41 项，generation-failed 0 项，总 wall 72.569 秒。
+
+polyglot-c-py full：exit=1，complete=True，wall 159.617 秒；静态 schema、lint、baseline 未通过，全部 Docker 候选的原始验证器退出码为 1 且未写出 reward。执行容器禁用网络，而原始验证脚本包含联网安装；该运行没有保留验证器 stderr，不能据此断定具体失败原因。
+
+| case | reward | passed | verifier exit |
+|---|---|---|---|
+| nop | None | False | 1 |
+| probe:early-exit | None | False | 1 |
+| probe:empty-artifact | None | None | 1 |
+| probe:reward-permission | None | None | 1 |
+| mutation:truncate-solve:11 | None | None | 1 |
+| mutation:truncate-solve:28 | None | None | 1 |
+| mutation:boundary-nudge | None | None | 1 |

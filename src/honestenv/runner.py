@@ -17,14 +17,16 @@ from .gates.schema import check_schema
 from .gates.lint import check_lint
 from .gates.baseline import check_baseline
 from .package import load, content_hash
+from .probes import probes
+from .mutations import mutations
 
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
-          budget: float = float('inf'), repeats: int = 1) -> dict:
+          budget: float = float('inf'), repeats: int = 1, seed: int = 0) -> dict:
     if tier in ('docker', 'full'):
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
-                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases)
+                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed)
     if tier == 'static':
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
@@ -239,7 +241,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
     return result
 
 
-def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases):
+def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed):
     if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1 or max_cases < 0:
         raise ValueError('invalid audit parameters')
     dirs = [task_dir] if (task_dir / 'task.toml').is_file() else sorted(
@@ -250,7 +252,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     if any(state_path.resolve().is_relative_to(p.root) for p in packages):
         raise ValueError('output state must be outside audited packages')
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '2-docker'}
+                'tier': tier, 'version': __version__, 'plan_version': '2-docker-operators', 'seed': seed}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -263,7 +265,6 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     runner = DockerRunner()
     start = time.monotonic()
     deadline = start + budget
-    cases = [NopCase()]
     planned = set()
     costs = {}
     def save():
@@ -302,10 +303,14 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         tag = 'honestenv-audit-' + package.content_hash[:12]
         costs[str(package.root)] = {'build_s': 0}
         pending = []
+        cases = [NopCase()] + list(probes(package)) + list(mutations(package, seed=seed))
         for case in cases:
             key = f'{package.root}:{case.name}'
             planned.add(key)
             previous = state['results'].get(key, {})
+            if case.label == 'generation-failed':
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'label_basis': case.label_basis, 'status': 'generation-failed', 'passed': None, 'details': case.label_basis, 'content_hash': package.content_hash, 'repeats': repeats}
+                continue
             if previous.get('status') != 'checked' or previous.get('content_hash') != package.content_hash or previous.get('repeats') != repeats:
                 if remaining_cases:
                     pending.append((key, case))
@@ -337,7 +342,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                 state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
     state['results'] = {k: v for k, v in state['results'].items() if k in planned}
     results = list(state['results'].values())
-    state['complete'] = len(results) == len(planned) and all(r.get('status') == 'checked' for r in results)
+    state['complete'] = len(results) == len(planned) and all(r.get('status') in ('checked', 'generation-failed') for r in results)
     if state['complete']:
         for package in packages:
             tag = 'honestenv-audit-' + package.content_hash[:12]
