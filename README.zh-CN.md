@@ -10,7 +10,7 @@
 
 honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量门禁和任务包工具。
 
-[快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
+[快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli-参考) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
 
 ## 快速开始
 
@@ -92,17 +92,17 @@ flowchart TD
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：[已发布的数据集](https://huggingface.co/datasets/EZfan/honestenv-sql-vertical)，由 `build.py` 从两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `EZfan/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
 
 ## 检出示例
 
 <details>
 <summary>查看任务包示例</summary>
 
-wheel 不包含仓库中的任务包。检出 0.1.1 标签以使用该版本的示例：
+wheel 不包含仓库中的任务包。检出 0.2.0 标签以使用该版本的示例：
 
 ```sh
-git clone --branch v0.1.1 https://github.com/EZfan/honestenv.git
+git clone --branch v0.2.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -151,7 +151,7 @@ honestenv verify-pack dataset
 <summary>命令及清单详情</summary>
 
 - `honestenv init <org/task> [--force]` 在当前目录的 `tasks/<task>` 中写入任务骨架，并将 `org/task` 记录为任务名称。每个部分必须以字母或数字开头，且只能包含 ASCII 字母、数字、点、连字符和下划线。任何部分都不能包含 `..`。可以使用已有的空目录。非空目标目录需要使用 `--force`，该选项可能覆盖其中的文件。
-- `honestenv check <task-dir> [--static-only] [--out report.json]` 运行 schema 检查、工厂策略检查、`harbor lint --extend-select ALL` 和官方的 Docker 支持的 `harbor run` 检查。内置解答智能体（`-a oracle`）必须返回恰好为 1.0 的有效奖励，空智能体（`-a nop`）必须返回恰好为 0.0 的有效奖励。使用 `--static-only` 时，命令跳过运行时检查。该命令可以选择写入 JSON 报告。
+- `honestenv check <task-dir> [--static-only] [--out report.json]` 运行 schema 检查、工厂策略检查、`harbor lint --extend-select ALL` 和官方 `harbor run` Docker 检查。内置解答智能体（`-a oracle`）必须返回恰好为 1.0 的有效奖励，空智能体（`-a nop`）必须返回恰好为 0.0 的有效奖励。使用 `--static-only` 时，命令跳过运行时检查。该命令可以选择写入 JSON 报告。
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
@@ -179,7 +179,7 @@ jobs:
       honestenv-ref: <ref>
 ```
 
-工作流会检出调用方的仓库和指定的 honestenv ref。其 `test` 作业安装 honestenv，并对所有随附任务运行静态门禁。若还要运行调用方的测试，将可选输入 `test-command` 设为 shell 命令，例如 `python -m unittest discover -s tests -v`。其 `runtime` 作业运行官方的 Docker 支持的 Harbor 门禁。在拉取请求中，工作流比较自合并基点以来相对于基础 SHA 的更改：随附的 `tasks/<name>/` 下的更改会选择该任务；`src/`、`pyproject.toml`、`.github/workflows/` 或 `.github/actions/` 下的更改会选择所有任务。其他更改会跳过运行时门禁。推送到 main 时会运行所有任务。只有 `tasks/` 下包含 `task.toml` 的目录才是随附任务；金丝雀测试夹具不属于随附任务。
+工作流会检出调用方的仓库和指定的 honestenv ref。其 `test` 作业安装 honestenv，并对所有随附任务运行静态门禁。若还要运行调用方的测试，将可选输入 `test-command` 设为 shell 命令，例如 `python -m unittest discover -s tests -v`。其 `runtime` 作业运行官方 Harbor Docker 门禁。在拉取请求中，工作流以基础 SHA 确定合并基点，并检查此后发生的更改：随附的 `tasks/<name>/` 下的更改会选择该任务；`src/`、`pyproject.toml`、`.github/workflows/` 或 `.github/actions/` 下的更改会选择所有任务。其他更改会跳过运行时门禁。推送到 main 时会运行所有任务。只有 `tasks/` 下包含 `task.toml` 的目录才是随附任务；金丝雀测试夹具不属于随附任务。
 
 在拉取请求中，运行时作业会发布或更新一份 Markdown 检查报告，列出每个任务的 schema、lint、工厂和运行时结果。未更改任务的运行时结果标记为已跳过。该作业使用默认的 `GITHUB_TOKEN`；请向调用作业授予 `contents: read` 和 `pull-requests: write` 权限。来自 fork 的拉取请求可能收到只读令牌，因此检查报告评论可能无法发布。评论发布失败会产生警告，但不会改变任务检查结果。
 
@@ -209,7 +209,7 @@ jobs:
 
 ## 工厂策略
 
-工厂检查要求 Dockerfile 和 `environment.docker_image` 中的镜像使用摘要固定，要求显式分离的验证器、非 root 智能体用户以及受限的智能体网络策略。将 `environment.network_mode` 设为 `"no-network"`，或者使用非空的受限允许列表。智能体可以覆盖环境策略。Dockerfile 不得使用主机网络，测试材料不得从公共主机获取内容。奖励脚本会接受检查，以发现明显的无条件奖励、失败退出、非确定性以及缺少对打包产物的检查。这些静态检查是启发式的，可能产生误报，包括注释中包含 `date` 的情况。通过这些检查并不能证明验证器正确。运行时门禁检查 oracle 和空智能体，而非所有可能的解答。
+工厂检查要求 Dockerfile 和 `environment.docker_image` 中的镜像使用摘要固定，要求显式分离的验证器、非 root 智能体用户以及受限的智能体网络策略。将 `environment.network_mode` 设为 `"no-network"`，或者使用非空的受限允许列表。智能体可以覆盖环境策略。Dockerfile 不得使用主机网络，测试材料不得从公共主机获取内容。检查会识别奖励脚本中明显的无条件奖励、失败退出、非确定性以及缺少对打包产物的检查。这些静态检查是启发式的，可能产生误报，包括注释中包含 `date` 的情况。通过这些检查并不能证明验证器正确。运行时门禁检查 oracle 和空智能体，而非所有可能的解答。
 
 `tests/fixtures/bad_tasks/` 中故意设为无效的包用于验证工厂门禁会拒绝不合格任务。它们不属于随附的 `tasks/` 任务包。
 
@@ -234,7 +234,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 ## 状态
 
-0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。
+0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。该版本还增加了来自三个来源的 130 道工厂题、`honestenv trial`，以及 `freeze`、`verify-freeze` 和 `retract` 命令。
 
 ## 许可证
 

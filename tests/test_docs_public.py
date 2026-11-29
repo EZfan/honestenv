@@ -10,8 +10,10 @@ DOCUMENTS = (
     "docs/w23-scale-quality-card.md",
 )
 PATTERN = re.compile(
-    r"(?-i:\bW\d{2}\b)|(?<![-\w])worker(?![\w])|协调者|"
-    r"(?<![\w|])owner(?![\w|])|Codex|/Users/|/private/tmp|colima|摸底|任务书",
+    r"(?<![\w/])W-?\d{2}\b|(?<![-\w])workers?(?![\w])|"
+    r"(?<![\w])coordinators?(?![\w])|协调者|"
+    r"(?<![\w|])owners?(?![\w|])|Codex|/Users/|/private/tmp|colima|"
+    r"摸底|任务书|切片|派发|合入|验收|老板|orca|\bitem\s+\d+\b|~/",
     re.IGNORECASE,
 )
 
@@ -30,11 +32,15 @@ class PublicDocsTest(unittest.TestCase):
             "[#52](https://github.com/EZfan/honestenv/pull/52)",
             "See issue #27", "/app", "/app/result.json", "/workspace/output",
             "git worktree add --worktree example", "a task is checked",
-            "|owner|status|", "--workers 4", "workers", "task.toml",
+            "|owner|status|", "--workers 4", "[--workers N]", "`--workers`", "task.toml",
             "docs/w17-pack-quality-card.md", "experiments/w23/RESULTS.md",
             "v0.2.0", "2026-11-29", "harbor>=0.27.0,<1.0",
             "honestenv audit tasks --out state.json", "Docker", "OpenEnv",
             "factory", "workerless", "ownership", "PR #60", "Issue #15",
+            "/app/report.tsv", "PR #57", "task", "agent", "workspace",
+            "openenv/OpenEnv#1762", "experiments/w16/README.md",
+            "merge", "item", "acceptance", "a slice of bread", "dispatch",
+            "the boss", "orchestra", "home directory", "coordinatorless",
         )
         self.assertGreaterEqual(len(examples), 20)
         for example in examples:
@@ -43,6 +49,11 @@ class PublicDocsTest(unittest.TestCase):
 
     def test_internal_examples_match(self):
         for example in ("W23", "worker", "协调者", "owner", "Codex",
-                        "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书"):
+                        "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书",
+                        "The workers finished the audit.", "The coordinator approved it.",
+                        "The owners reviewed it.", "See W-23 for details.",
+                        "See w23 results.", "Results are in ~/Desktop/out.",
+                        "Item 43 was closed.", "切片", "派发", "合入", "验收",
+                        "老板", "orca"):
             with self.subTest(example=example):
                 self.assertIsNotNone(PATTERN.search(example))

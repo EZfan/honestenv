@@ -10,7 +10,7 @@
 
 honestenv provides quality gates and task packs for [Harbor](https://docs.harborframework.com/)-compatible agent tasks.
 
-[Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Quickstart
 
@@ -90,17 +90,17 @@ The four packs contain 135 tasks, in addition to the tasks under `tasks/`.
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): [a published dataset](https://huggingface.co/datasets/EZfan/honestenv-sql-vertical) built deterministically from the two SQL packs by `build.py`, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is prepared under `datasets/honestenv-sql-vertical/` (rebuild with `build.py`); the Hugging Face repository `EZfan/honestenv-sql-vertical` will carry the same files, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
 
 ## Checkout examples
 
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.1.1 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.2.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.1.1 https://github.com/EZfan/honestenv.git
+git clone --branch v0.2.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -256,7 +256,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 
 ## Status
 
-0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings.
+0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. It also adds 130 factory tasks from three sources, `honestenv trial`, and the `freeze`, `verify-freeze`, and `retract` commands.
 
 ## License
 
