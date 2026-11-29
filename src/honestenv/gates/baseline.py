@@ -72,6 +72,98 @@ def grep_warnings(script, artifacts):
     return warnings
 
 
+def nondeterministic_material(script):
+    """Inspect shell command positions; exemptions apply only to their own line.
+
+    This is a conservative static shell check, not a shell interpreter. Dynamic
+    command names and code passed to other interpreters are outside its scope.
+    """
+    findings, exemptions = [], []
+    for number, line in enumerate(script.splitlines(), 1):
+        # Locate real comments and active expansions without treating single
+        # quoted text or escaped dollar signs as shell expansion.
+        quote = None
+        active = []
+        comment = ''
+        i = 0
+        while i < len(line):
+            char = line[i]
+            if char == "\\" and quote != "'":
+                active.extend('  ')
+                i += 2
+                continue
+            if char in {"'", '"'} and (quote is None or quote == char):
+                quote = char if quote is None else None
+                active.append(' ')
+            elif char == '#' and quote is None and (i == 0 or line[i - 1].isspace()):
+                comment = line[i:]
+                break
+            else:
+                active.append(char if quote != "'" else ' ')
+            i += 1
+        code = line[:i]
+        expanded = ''.join(active)
+        evidence = []
+        if re.search(r"\$(?:RANDOM\b|\{RANDOM\b)", expanded):
+            evidence.append('$RANDOM expansion')
+        try:
+            lexer = shlex.shlex(code, posix=True, punctuation_chars='();|&<>')
+            lexer.whitespace_split = True
+            words = list(lexer)
+        except ValueError:
+            words = []
+        if any(re.search(r"/dev/(?:urandom|random)\b", word) for word in words):
+            evidence.append('random device')
+        # Substitutions execute even inside double quotes. Feed their command
+        # bodies back through the same command-position check.
+        for body in re.findall(r"\$\(([^()]*)\)|`([^`]*)`", expanded):
+            nested, _ = nondeterministic_material(next((part for part in body if part), ''))
+            if nested:
+                evidence.append('nondeterministic command substitution')
+        start = True
+        for index, word in enumerate(words):
+            if word in {';', ';;', '|', '||', '&', '&&', '(', ')'}:
+                start = True
+                continue
+            if start and (re.match(r'^[A-Za-z_][A-Za-z_0-9]*=', word)
+                          or word in {'if', 'then', 'elif', 'else', 'do', '!', 'env', 'command', 'exec'}):
+                continue
+            if not start:
+                continue
+            start = False
+            command = word.rsplit('/', 1)[-1]
+            if command == 'shuf':
+                evidence.append('shuf command')
+            if command == 'date':
+                args = []
+                for arg in words[index + 1:]:
+                    if arg and all(char in '();|&<>' for char in arg):
+                        break
+                    args.append(arg)
+                fixed = any(
+                    (arg in {'-d', '--date', '-r', '--reference'} and n + 1 < len(args)
+                     and bool(args[n + 1]))
+                    or (arg.startswith(('--date=', '--reference=')) and bool(arg.split('=', 1)[1]))
+                    or (arg.startswith(('-d', '-r')) and len(arg) > 2 and not arg.startswith('--'))
+                    for n, arg in enumerate(args)
+                )
+                if not fixed:
+                    evidence.append('date reads current time (no -d/--date/-r input)')
+        # Keep the pre-existing Python entropy checks for embedded verifier code.
+        if re.search(r'\b(?:import random|from random import|random\.|time\.time|datetime\.now)\b', expanded):
+            evidence.append('Python randomness/current time')
+        if not evidence:
+            continue
+        location = f'HE-003: tests/test.sh:{number}:'
+        allow = re.fullmatch(r'#\s*honestenv-allow:\s*HE-003\s+\((.+)\)\s*', comment)
+        if allow and allow.group(1).strip():
+            exemptions.append(f'{location} exempted ({allow.group(1).strip()}): {", ".join(evidence)}')
+        else:
+            findings.append(f'{location} reward: nondeterministic test material: {", ".join(evidence)}; '
+                            'use fixed inputs or a same-line # honestenv-allow: HE-003 (<reason>)')
+    return findings, exemptions
+
+
 def check_baseline(package: TaskPackage) -> GateReport:
     violations = []
     try:
@@ -189,7 +281,9 @@ def check_baseline(package: TaskPackage) -> GateReport:
                 violations.append("reward: reward 1 can be followed by a non-zero exit")
     if not references_artifact and not delegated:
         violations.append("reward: test does not reference a packaged artifact")
-    if re.search(r"\$\{?RANDOM\}?|/dev/(?:u?random)|\b(?:import random|from random import|random\.)|\b(?:date|time\.time|datetime\.now)\b", script):
-        violations.append("reward: nondeterministic test material")
-
-    return GateReport("factory", not violations, "; ".join(violations) if violations else "Factory policy checks passed")
+    nondeterministic, exemptions = nondeterministic_material(script)
+    violations.extend(nondeterministic)
+    details = "; ".join(violations) if violations else "Factory policy checks passed"
+    if exemptions:
+        details += "; " + "; ".join(exemptions)
+    return GateReport("factory", not violations, details)
