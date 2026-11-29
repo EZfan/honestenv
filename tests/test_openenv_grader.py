@@ -43,3 +43,16 @@ class GraderTests(unittest.TestCase):
                                      ([lambda _: (True, 'clean')], 'pass'), ([broken], 'error')):
                 with self.subTest(expected=expected):
                     self.assertEqual(BehaviorProbeGrader(probes).run(object()).status, expected)
+
+    def test_default_unavailable_docker_skips(self):
+        modules = {name: types.ModuleType(name) for name in
+                   ('openenv', 'openenv.validation', 'openenv.validation.report')}
+        modules['openenv.validation.report'].CheckResult = Result
+        with tempfile.TemporaryDirectory() as directory, patch.dict(sys.modules, modules):
+            from pathlib import Path
+            from honestenv.factory import materialize, generate
+            root = materialize(next(generate(7, 1)), Path(directory))
+            with patch('honestenv.runner.DockerRunner', side_effect=ValueError('Docker unavailable')):
+                result = BehaviorProbeGrader().run(types.SimpleNamespace(root=root))
+            self.assertEqual(result.status, 'skip')
+            self.assertIn('Docker unavailable', ' '.join(result.evidence))
