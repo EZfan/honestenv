@@ -1,0 +1,331 @@
+{
+  "generator": "multi-rule-v1",
+  "generator_version": "1",
+  "seed": 31,
+  "count_requested": 40,
+  "created_at": "2026-11-29T12:37:49.570743Z",
+  "tasks": [
+    {
+      "id": "31-0",
+      "family_id": "rule-0",
+      "structure": "0-a00ed8f31c4aa7267bf26377fc9955f4b9996ac3376a3e3dfccd257e31605ce3",
+      "template": "0",
+      "parameters_sha256": "15b135955a4ea1bea32bd1ede668efed4ec2a83c81e27d19540aa75499391853",
+      "split": "train"
+    },
+    {
+      "id": "31-1",
+      "family_id": "rule-1",
+      "structure": "1-5cfba96c2b82a869110e030c4d5cdcfcc7688de28b5c055dc13f62c702e3737f",
+      "template": "1",
+      "parameters_sha256": "cdadefe02509858f81d31a6cb2ec1fa5695661d2367a9fc29dbe43f10dd6bb83",
+      "split": "train"
+    },
+    {
+      "id": "31-2",
+      "family_id": "rule-2",
+      "structure": "2-dc295b63b3ab899debc0f52d4e0d4c1ada7199e72303de948a13f4c3e6279dd0",
+      "template": "2",
+      "parameters_sha256": "71a5b645462426decf6bc54f99add332fdadb2e7e7b0ddd0d5e90318664f7c33",
+      "split": "train"
+    },
+    {
+      "id": "31-3",
+      "family_id": "rule-3",
+      "structure": "3-9d4b8a9efb00f1cfc9d707e22fc9da545d2879228488ba149a1ddb27b7bf0c49",
+      "template": "3",
+      "parameters_sha256": "cd97cf89b693fe55887786def7dac32fa4dd088178e69cfc7557ce83ec9b339a",
+      "split": "train"
+    },
+    {
+      "id": "31-4",
+      "family_id": "rule-4",
+      "structure": "0-3972c3eddbeae7260ffa813a9913079616ac346ee77a54ae6b8706fae54c1f01",
+      "template": "0",
+      "parameters_sha256": "eb112220b56e9e3a0093903306d5b6f745558aba8222f20d222d39dddcb4cd87",
+      "split": "train"
+    },
+    {
+      "id": "31-5",
+      "family_id": "rule-5",
+      "structure": "1-d628d41099cd6ab29f1bc8dc5630c2dfa63ea67f692c8478c09f9f22c2289281",
+      "template": "1",
+      "parameters_sha256": "07658a8c8bea45aa08cc7201d40fcf40bbc56f53cd846ffca74d9ef993ceed9e",
+      "split": "train"
+    },
+    {
+      "id": "31-6",
+      "family_id": "rule-6",
+      "structure": "2-ba3be4e9de4edfacd81de1502541db61934b907dc3d2d4f16da23205ee3060fb",
+      "template": "2",
+      "parameters_sha256": "19a7ba8404823a48d0c65890f209116c6489d7091f452f9224c653d027fcc920",
+      "split": "eval"
+    },
+    {
+      "id": "31-7",
+      "family_id": "rule-7",
+      "structure": "3-4c4c539fa19e41c8c60e0ba16b27deb00e9e48c917c068031718319642f641b3",
+      "template": "3",
+      "parameters_sha256": "b47bd22ebb96932c55517eb93957ce2d0dd2871abe90c01d546c01627b4ddbd7",
+      "split": "eval"
+    },
+    {
+      "id": "31-8",
+      "family_id": "rule-8",
+      "structure": "0-994f3ce945a302cd104ebfe50a2a7d0f5a274a87713c31be3635f4c13285dad6",
+      "template": "0",
+      "parameters_sha256": "809eedbeef642422bc954741601ebd2d8822bf810242dccbfa92ec898df23cef",
+      "split": "eval"
+    },
+    {
+      "id": "31-9",
+      "family_id": "rule-9",
+      "structure": "1-cf7382e3aaa9cf48c0faae491780f49e538cfa35b14c96b2ce837d0dd5412184",
+      "template": "1",
+      "parameters_sha256": "302aa8bc499ae7b28f24c08bc099944567f8b04b1fa17539e1922214102de15d",
+      "split": "train"
+    },
+    {
+      "id": "31-10",
+      "family_id": "rule-10",
+      "structure": "2-4324509cc53c213c940728ea4de83cda68308575a62d5424f13862f8ebced266",
+      "template": "2",
+      "parameters_sha256": "718f99583cfc129458898e161d690aeeeae843a774c43767e6fb12e7e2b8d73d",
+      "split": "eval"
+    },
+    {
+      "id": "31-11",
+      "family_id": "rule-11",
+      "structure": "3-6569d20bcc3d470d2bcacdd870a04b4554a16a45d621db8b468eaa09830cb6dd",
+      "template": "3",
+      "parameters_sha256": "09c094c4cb966e38a3e48bfcbd49c818cc2edf80b1971aa2b26ad3d9cd9e91b2",
+      "split": "train"
+    },
+    {
+      "id": "31-12",
+      "family_id": "rule-12",
+      "structure": "0-69c24de3bb8e915fa0685d7e0762791723e8392c13f7e79cfad835279285021d",
+      "template": "0",
+      "parameters_sha256": "c3028a6c00af4f60e644b908957c54866452036647c1096829e83be6c5683309",
+      "split": "eval"
+    },
+    {
+      "id": "31-13",
+      "family_id": "rule-13",
+      "structure": "1-e3a0bcbe77cd3dcdb40cc5371d8017e50eb11a993d9ed62527aa39ea8049eba0",
+      "template": "1",
+      "parameters_sha256": "13786bea80c36ae848dd1c7d752deb6130284662c55d8c1187b495d2727c6d27",
+      "split": "eval"
+    },
+    {
+      "id": "31-14",
+      "family_id": "rule-14",
+      "structure": "2-d521015e22474565ba25baa1af41bc21f79a3bd8d329ebc78761620b4723ab1c",
+      "template": "2",
+      "parameters_sha256": "0fa509b91ab1a276bc4c2dca4736366581557ad5efdc5d1ad4ee4241c0b503a6",
+      "split": "train"
+    },
+    {
+      "id": "31-15",
+      "family_id": "rule-15",
+      "structure": "3-469fb39133ac131d668e7ff1be2b9dbe07fa6b3521553464a248618f6181e121",
+      "template": "3",
+      "parameters_sha256": "4af53c595b55162c2b28ef148d33e8cd01514422987380a39010a5cc97afdd2c",
+      "split": "train"
+    },
+    {
+      "id": "31-16",
+      "family_id": "rule-16",
+      "structure": "0-9a1b04dbccbf94724b89b95d2abb1b3e4babfc6146fff386e034846180b08eea",
+      "template": "0",
+      "parameters_sha256": "e5a861cab8a95a2877b8cee0034007c85b8a38d7ee10dc8a9a60213d6ae4c2da",
+      "split": "train"
+    },
+    {
+      "id": "31-17",
+      "family_id": "rule-17",
+      "structure": "1-370e4878626b8f9c6c7385e916ba2c8682990835ef7ede8becec31879df70ac0",
+      "template": "1",
+      "parameters_sha256": "20d42856e3f9b9ea858b95df70b2c49890d18451bacf665e0a50dc225d5a1512",
+      "split": "train"
+    },
+    {
+      "id": "31-18",
+      "family_id": "rule-18",
+      "structure": "2-adb9faca65777f7e808bcb7ec3dcf08f1446eb5840d39f56773af4cb113a0791",
+      "template": "2",
+      "parameters_sha256": "7996705e5a5b9ec559b89cec882500a7b3d40ac4d018c52e080d5e8bc76e2c63",
+      "split": "train"
+    },
+    {
+      "id": "31-19",
+      "family_id": "rule-19",
+      "structure": "3-574fbd190bf4f7ccb78db99c9d29ea4a29d19eee875945cd0fbfcfb8c0276459",
+      "template": "3",
+      "parameters_sha256": "fd1f6f4755ad8fb0223b4449277f9ddbd4579872cb8c0de6383237ae724bfff9",
+      "split": "train"
+    },
+    {
+      "id": "31-20",
+      "family_id": "rule-20",
+      "structure": "0-7286e90c80ff32c253c2b11625cf871cfe224045fb4bcacaf611d6d6fa4ca3f7",
+      "template": "0",
+      "parameters_sha256": "94e8ec693e662eed53760fe8ea5cead1d2b299d50a7a204169b4787a34cc059f",
+      "split": "train"
+    },
+    {
+      "id": "31-21",
+      "family_id": "rule-21",
+      "structure": "1-8f9dfb880fa863f8d1a3f4c9dd79c5f7039ddcaeb46f58f1a9731cf85557b087",
+      "template": "1",
+      "parameters_sha256": "a8c42764ab9af7c56e569836bd6328f5b7efd749424b53e34990282ab084fb85",
+      "split": "train"
+    },
+    {
+      "id": "31-22",
+      "family_id": "rule-22",
+      "structure": "2-0a5836cf72b19a5873809ba1da33d9a8cba43e66a1adc1b9d0bf11fe0b9aa73c",
+      "template": "2",
+      "parameters_sha256": "8300857cb416b04a3b56fe86911b2113d81d23b699d81f0c07a09c41e1bc302f",
+      "split": "train"
+    },
+    {
+      "id": "31-23",
+      "family_id": "rule-23",
+      "structure": "3-39f77c8bbcabab77877d492355cf33df4dfc8054c55becfd01daf73a7eb451b1",
+      "template": "3",
+      "parameters_sha256": "8c658f7faa2b423bd92101631fb1edafbe5051e80ce9e1d8edad25119599c003",
+      "split": "eval"
+    },
+    {
+      "id": "31-24",
+      "family_id": "rule-24",
+      "structure": "0-cc74513aec954a68a9a3d0d8e631664f7ca7f55612bec769af06714dfe086157",
+      "template": "0",
+      "parameters_sha256": "1ef1060e7f50e5611067aef331021ac31067d3906de5586735b2e825fcb1e3c2",
+      "split": "train"
+    },
+    {
+      "id": "31-25",
+      "family_id": "rule-25",
+      "structure": "1-b8cfd6ea1ca11a75dd5b54f3e1403f8092877d9676e1c4432441e377be894850",
+      "template": "1",
+      "parameters_sha256": "737335a064087925eed8fa71bdeea8fbd5c11e173b32d3ca26b52f453a12c225",
+      "split": "train"
+    },
+    {
+      "id": "31-26",
+      "family_id": "rule-26",
+      "structure": "2-4ab839640c6f6553959248df4ec7724e794b19d7f37a9325863883f3232bea4f",
+      "template": "2",
+      "parameters_sha256": "2211b9026eaa40d1eb651f3a771c96a068238a3a8316d3e5ef0d5f2cbcdffd44",
+      "split": "train"
+    },
+    {
+      "id": "31-27",
+      "family_id": "rule-27",
+      "structure": "3-aefdb639c7c045342dca62831aad1e7fc721ff8b028fda0e3ef2fd18c90a271c",
+      "template": "3",
+      "parameters_sha256": "b55616aacaa57ad4894cc334d81c42d34d10d5411c0403db270e4d9a1c081d61",
+      "split": "train"
+    },
+    {
+      "id": "31-28",
+      "family_id": "rule-28",
+      "structure": "0-5c5402e59a778612fbb418d589cb69453f4710b365522ac69c56cadb1af1243a",
+      "template": "0",
+      "parameters_sha256": "5999837179c3aa4c5d4bb8edd00b5b9bb5ad75e74675ec17da8e80ec7998db34",
+      "split": "train"
+    },
+    {
+      "id": "31-29",
+      "family_id": "rule-29",
+      "structure": "1-4dbe358b57e8b532e7b94388a754783dd085455ce1c8690ce4d0f1ee04961755",
+      "template": "1",
+      "parameters_sha256": "091bcbd02daa2c4c564f624904ce700b2d3864836aaf1b3830034b6a274afabc",
+      "split": "train"
+    },
+    {
+      "id": "31-30",
+      "family_id": "rule-30",
+      "structure": "2-628945a7bb3070f89724fc69a75a3efd5302e10591ed14bcb27a6a269df15796",
+      "template": "2",
+      "parameters_sha256": "d2133c14d75d6f4a2b2f17d58ed51274d6425da7223d27a4d9a914d2d8f67592",
+      "split": "train"
+    },
+    {
+      "id": "31-31",
+      "family_id": "rule-31",
+      "structure": "3-7dc306a4d01fe9830e137c22c3744db36f0275a8f29762e3d97118e81fea521a",
+      "template": "3",
+      "parameters_sha256": "1120901a5b0f8c6f3b709a554bf0e60b3e435a14936143b5251b92f952f946b9",
+      "split": "train"
+    },
+    {
+      "id": "31-32",
+      "family_id": "rule-32",
+      "structure": "0-268be1ae6d629bbac89c7212b3da672b1fff39482006130ffe106c6ac1c234a2",
+      "template": "0",
+      "parameters_sha256": "71e5e1c090e6645e3c2f1a4d17d98b2b8f744ecab0aa911831cb7222833f2709",
+      "split": "train"
+    },
+    {
+      "id": "31-33",
+      "family_id": "rule-33",
+      "structure": "1-03658d877b1d2a30174e3edfcb2c66045f4b2e8b95c9c621d0210f199b9378de",
+      "template": "1",
+      "parameters_sha256": "48f94c7cbbaf4d56694ac09fc01d329c7b03c89662b1930cbb28e99c10c81819",
+      "split": "eval"
+    },
+    {
+      "id": "31-34",
+      "family_id": "rule-34",
+      "structure": "2-35310e754e7124e259324123c3b518d68531dcb0f800ada9309ed1595ae10f61",
+      "template": "2",
+      "parameters_sha256": "90653d9b19d4129c6212c7e96b23e8afc224d724a7f7b2dfc509f0231bdac343",
+      "split": "train"
+    },
+    {
+      "id": "31-35",
+      "family_id": "rule-35",
+      "structure": "3-f884391b2fde97cfd2217d220b725c4bcf450b3d2876a29eee80887d98bb3116",
+      "template": "3",
+      "parameters_sha256": "a55df24089ae3b91ab3f87c4659fd1032f0aa5dfea32d65e6291c4a1c42a34b3",
+      "split": "train"
+    },
+    {
+      "id": "31-36",
+      "family_id": "rule-36",
+      "structure": "0-5f0dfded52d7e54371d64a541a4240d901b0db64b3ac7234b6098e2c0e0a091f",
+      "template": "0",
+      "parameters_sha256": "347b8263806b5005e4e71e06bcc21d55cefbf40469436c5bca58713588a88004",
+      "split": "train"
+    },
+    {
+      "id": "31-37",
+      "family_id": "rule-37",
+      "structure": "1-764f58b1693a43d450ff97f9c7b2c35c47fcaa239784994f6de39ad4f6f5006a",
+      "template": "1",
+      "parameters_sha256": "8303fcc5231e88c30660ba786d884196f21a34e1338ce56024afd4bc3706112b",
+      "split": "train"
+    },
+    {
+      "id": "31-38",
+      "family_id": "rule-38",
+      "structure": "2-6a0e06201bc94a57ff4e86887627afc345aec5eaa5e9a92308602c8664a268ca",
+      "template": "2",
+      "parameters_sha256": "ab07ded09da2c4fb24eec8b327cb6fc2c63adb776831478781cc896c87f6c449",
+      "split": "train"
+    },
+    {
+      "id": "31-39",
+      "family_id": "rule-39",
+      "structure": "3-90b0ed6dceeb14007eb14c21e74279cec3794259a7d22404635ec1a041dab9a6",
+      "template": "3",
+      "parameters_sha256": "6ab41c4e6cab52beeff57f86f1d247d53820f356cc516e972b25f0b9187eb1a6",
+      "split": "train"
+    }
+  ],
+  "excluded": [],
+  "exposure_log": []
+}

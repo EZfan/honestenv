@@ -19,6 +19,9 @@ def _hash(value):
 
 
 def generate(seed, count, source="parameterized-sql-v1"):
+    if source == 'multi-rule-v1':
+        yield from _generate_multi_rule(seed, count)
+        return
     if source != "parameterized-sql-v1":
         yield from _generate_extra(seed, count, source)
         return
@@ -81,6 +84,8 @@ def run(seed, count, checkpoint, *, eval_fraction=0.2):
 def materialize(spec, out_dir, source=None):
     """Render a deterministic task with an independent Python oracle."""
     source = source or spec.get("source", "parameterized-sql-v1")
+    if source == 'multi-rule-v1':
+        return _materialize_multi_rule(spec, out_dir)
     if source != "parameterized-sql-v1":
         return _materialize_extra(spec, out_dir, source)
     root = Path(out_dir)
@@ -150,7 +155,18 @@ def _docker_gates(root, *, keep_images=False):
     from .runner import DockerRunner, NopCase, _docker_case
     import time
     package = load(root)
-    runner = DockerRunner()
+    multi = 'tags = ["multi-rule-v1"]' in (package.root / 'task.toml').read_text()
+    class CaptureRunner(DockerRunner):
+        def __init__(self):
+            super().__init__()
+            self.test_output = []
+
+        def exec(self, cid, args, timeout):
+            result = super().exec(cid, args, timeout)
+            if args == ['bash', '/tests/test.sh']:
+                self.test_output.append(result.stdout + result.stderr)
+            return result
+    runner = CaptureRunner() if multi else DockerRunner()
     tag = 'honestenv-funnel-' + package.content_hash[:12]
     timeout = 120
     try:
@@ -169,11 +185,34 @@ def _docker_gates(root, *, keep_images=False):
             def tamper(copy):
                 solve = copy / 'solution/solve.sh'
                 original = solve.read_text()
-                commands = ''.join(f"head -n 1 {path} > /tmp/fixture-first && cat /tmp/fixture-first > {path}\n" for path in fixtures)
+                if multi:
+                    path = next(iter(fixtures))
+                    if path.endswith('.db'):
+                        code = "import sqlite3; c=sqlite3.connect('/app/company.db'); c.execute('UPDATE employees SET sales=sales+0.0001 WHERE id=(SELECT min(id) FROM employees)'); c.commit()"
+                    else:
+                        code = f"from pathlib import Path; p=Path({path!r}); s=p.read_text(); p.write_text(s.replace('2024-', '2023-', 1))"
+                    commands = 'python -c ' + __import__('shlex').quote(code) + '\n'
+                else:
+                    commands = ''.join(f"head -n 1 {path} > /tmp/fixture-first && cat /tmp/fixture-first > {path}\n" for path in fixtures)
                 solve.write_text('#!/bin/sh\nset -eu\n' + commands + original)
             cases.append(Case('tamper-fixture', 'baseline', 'must-reject', 'fixture integrity', tamper))
+        if multi:
+            naive_path = package.root.parent / '.naive' / (package.root.name + '.sh')
+            def naive(copy):
+                (copy / 'solution/solve.sh').write_bytes(naive_path.read_bytes())
+            cases.append(Case('naive-baseline', 'baseline', 'must-reject', 'naive solution', naive))
         for case in cases:
+            if multi:
+                runner.test_output.clear()
             result[case.name] = _docker_case(runner, package, case, tag, timeout, 2, time.monotonic() + 600, 'none')
+            if multi and case.name == 'tamper-fixture':
+                result[case.name]['marker_outputs'] = list(runner.test_output)
+                result[case.name]['marker_path'] = next(iter(fixtures))
+                marker = 'FIXTURE_MISMATCH ' + result[case.name]['marker_path']
+                if len(runner.test_output) != 2 or any(marker not in output for output in runner.test_output):
+                    result[case.name]['status'] = 'error'
+                    result[case.name]['passed'] = False
+                    result[case.name]['evidence'] += '; fixture mismatch marker missing'
         return result
     finally:
         if not keep_images:
@@ -230,6 +269,8 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                     checks = [('oracle', 1), ('nop', 0)]
                     if source != 'parameterized-sql-v1':
                         checks.append(('tamper-fixture', 0))
+                    if source == 'multi-rule-v1':
+                        checks.append(('naive-baseline', 0))
                     for name, expected in checks:
                         result = data[name]
                         if (result['status'] != 'checked' or result['reward'] != expected
@@ -237,8 +278,15 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                                 or any(rc != 0 for rc in result['test_rcs'])):
                             reason = ('docker_tamper_failed' if name == 'tamper-fixture' else f'docker_{name}_failed:{result["status"]}')
                             break
+                        if source == 'multi-rule-v1' and name == 'tamper-fixture':
+                            marker = 'FIXTURE_MISMATCH ' + result.get('marker_path', '')
+                            if not result.get('marker_path') or len(result.get('marker_outputs', [])) != 2 or any(marker not in output for output in result['marker_outputs']):
+                                reason = 'docker_tamper_marker_missing'
+                                break
                 elif stage == 'stability':
                     cases = ('oracle', 'nop') if source == 'parameterized-sql-v1' else ('oracle', 'nop', 'tamper-fixture')
+                    if source == 'multi-rule-v1':
+                        cases += ('naive-baseline',)
                     data = {name: item['stages']['docker']['data'][name]['rewards'] for name in cases}
                     if any(len(v) != 2 or len(set(v)) != 1 for v in data.values()):
                         reason = 'unstable_rewards'
@@ -373,6 +421,233 @@ def _generate_extra(seed, count, source):
         yield {'id': f'{seed}-{i}', 'source': source, 'family_id': f'{prefix}-{family}',
                'structure': f'{family % 2}-' + _hash([prefix + '-template', i % 50]),
                'parameters': params}
+
+
+def _generate_multi_rule(seed, count):
+    if count < 0:
+        raise ValueError('count must be nonnegative')
+    rng = random.Random(seed)
+    for i in range(count):
+        yield {'id': f'{seed}-{i}', 'source': 'multi-rule-v1', 'family_id': f'rule-{i}',
+               'structure': f'{i % 4}-' + _hash(['multi-rule-template', i % 50]),
+               'parameters': {'fixture_seed': rng.randrange(1, 2**31),
+                              'size': rng.randrange(2400, 2801), 'window': rng.randrange(5, 26),
+                              'minimum': rng.randrange(3, 13), 'k': rng.randrange(1, 4),
+                              'threshold': rng.randrange(15, 36), 'start_day': rng.randrange(1, 16)}}
+
+
+def _materialize_multi_rule(spec, out_dir):
+    import subprocess
+    import sys
+    if spec.get('source') != 'multi-rule-v1':
+        raise ValueError('source does not match specification')
+    p = spec['parameters']
+    seed, size, window, minimum, k, threshold, start = (int(p[key]) for key in
+        ('fixture_seed', 'size', 'window', 'minimum', 'k', 'threshold', 'start_day'))
+    template = int(spec['structure'].split('-', 1)[0])
+    if not (template in range(4) and 1 <= seed < 2**31 and 2400 <= size <= 2800 and
+            5 <= window <= 25 and 3 <= minimum <= 12 and 1 <= k <= 3 and
+            15 <= threshold <= 35 and 1 <= start <= 15):
+        raise ValueError('invalid multi-rule parameters')
+    root = Path(out_dir)
+    for name in ('environment', 'tests', 'solution'):
+        (root / name).mkdir(parents=True, exist_ok=True)
+    common = f"import csv, random, sqlite3\nfrom pathlib import Path\nfrom datetime import date, timedelta\nroot = Path('/app')\nrng = random.Random({seed})\n"
+    if template == 0:
+        fixture = common + f'''db = sqlite3.connect(root / 'company.db')
+db.execute('CREATE TABLE employees(id INTEGER, name TEXT, department TEXT, sales REAL, hire_date TEXT)')
+rows = []
+for i in range({size}):
+    d = i % 4
+    n = i // 4
+    sales = 1000 + n if n < {k} - 1 else (99.9949 if n == {k} - 1 else 99.9941 if n == {k} else 50 + rng.randrange(10000) / 10000)
+    day = '2024-01-01' if n == {k} else '2024-01-02'
+    if n == {k} + 1: sales, day = 9999, '2024-12-31'
+    rows.append((i + 1, 'employee' + str(i + 1), 'dept' + str(d), sales, day))
+db.executemany('INSERT INTO employees VALUES (?,?,?,?,?)', rows)
+db.commit()
+assert len(rows) == {size} and {size} // 4 >= {minimum}
+assert round(rows[4 * ({k} - 1)][3], 2) == round(rows[4 * {k}][3], 2)
+assert rows[4 * ({k} + 1)][3] > rows[0][3] and rows[4 * ({k} + 1)][4] == '2024-12-31'
+db.close()
+# SQLite versions may leave different unused bytes in the root interior page
+# and record their library version in the header. Canonicalize only those bytes.
+path = root / 'company.db'
+data = bytearray(path.read_bytes())
+data[96:100] = bytes(4)
+page_size = int.from_bytes(data[16:18], 'big') or 65536
+assert page_size == 4096 and data[page_size] == 5
+cells = int.from_bytes(data[page_size + 3:page_size + 5], 'big')
+content = int.from_bytes(data[page_size + 5:page_size + 7], 'big') or 65536
+data[page_size + 12 + 2 * cells:page_size + content] = bytes(content - 12 - 2 * cells)
+path.write_bytes(data)
+'''
+        desc = f"Read /app/company.db table employees(id, name, department, sales REAL, hire_date ISO date). Find the maximum hire_date in the entire table. Exclude employees whose hire_date is between that date minus {window} days and that maximum date, inclusive. Exclude each department with fewer than {minimum} remaining employees. Within each remaining department, round sales to two decimal places using decimal half-up (interpret the stored value by its shortest decimal representation), then rank by rounded sales descending, hire_date ascending, id ascending. Keep the first {k} employees per department, assigning ranks from 1. Write /app/top.csv in UTF-8 with header department,rank,employee_id,sales, department ascending then rank ascending, sales as exactly two decimal places, standard CSV quoting, and LF line endings. If no department qualifies, write only the header."
+        program = f'''import csv, sqlite3
+from datetime import date, timedelta
+from decimal import Decimal, ROUND_HALF_UP
+db = sqlite3.connect('/app/company.db')
+rows = db.execute('SELECT id, department, sales, hire_date FROM employees').fetchall()
+cutoff = date.fromisoformat(max(r[3] for r in rows)) - timedelta(days={window})
+groups = {{}}
+for ident, department, sales, day in rows:
+    if date.fromisoformat(day) < cutoff:
+        groups.setdefault(department, []).append((ident, Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP), day))
+with open('/app/top.csv', 'w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['department','rank','employee_id','sales'])
+    for department, group in sorted(groups.items()):
+        if len(group) >= {minimum}:
+            for rank, (ident, sales, day) in enumerate(sorted(group, key=lambda x: (-x[1], x[2], x[0]))[:{k}], 1):
+                w.writerow([department, rank, ident, format(sales, '.2f')])
+'''
+        naive = f'''import csv, sqlite3
+db=sqlite3.connect('/app/company.db')
+rows=db.execute("SELECT department, ROW_NUMBER() OVER (PARTITION BY department ORDER BY ROUND(sales,2) DESC, hire_date, id), id, ROUND(sales,2), COUNT(*) OVER (PARTITION BY department) FROM employees").fetchall()
+with open('/app/top.csv','w',newline='') as f:
+ w=csv.writer(f,lineterminator='\\n'); w.writerow(['department','rank','employee_id','sales']); w.writerows([d,r,i,format(s,'.2f')] for d,r,i,s,n in sorted(rows) if n >= {minimum} and r <= {k})
+'''
+        fixture_names, output = ['company.db'], '/app/top.csv'
+    elif template == 1:
+        fixture = common + f'''rows = []
+for i in range({size}):
+    key = 'key' + str(i // 2)
+    version = '9' if i % 2 == 0 else '10'
+    rows.append([i + 1, key, version, 'void' if i % 6 == 3 else 'ok', (i % 101) - 50, '2024-01-' + str({start} + (i // 2) % 14).zfill(2) + 'T12:00:00Z'])
+rows[1][3:] = ['ok', 0, '2024-02-01T12:00:00Z']
+with (root / 'events.csv').open('w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['event_id','key','version','status','amount_cents','ts']); w.writerows(rows)
+assert len(rows) == {size} and rows[0][2] == '9' and rows[1][2] == '10' and max('9','10') != str(max(9,10))
+assert rows[3][2:4] == ['10', 'void'] and rows[1][3:5] == ['ok', 0]
+'''
+        desc = "Read /app/events.csv with columns event_id,key,version,status,amount_cents,ts. Each key has distinct nonnegative integer versions represented as decimal strings; ts is ISO 8601 UTC ending in Z. For each key select the row with numerically largest version; discard it if status is void, otherwise it contributes its signed integer amount_cents on the UTC date of ts. Include dates with at least one contributing event even when the sum is zero. Write /app/daily.json as a UTF-8 JSON object mapping dates to integer cents, with dates sorted ascending, no whitespace or trailing newline; write {} when no dates contribute."
+        program = '''import csv, json
+latest = {}
+with open('/app/events.csv', newline='') as f:
+    for r in csv.DictReader(f):
+        if r['key'] not in latest or int(r['version']) > int(latest[r['key']]['version']): latest[r['key']] = r
+totals = {}
+for r in latest.values():
+    if r['status'] != 'void':
+        d = r['ts'][:10]; totals[d] = totals.get(d, 0) + int(r['amount_cents'])
+with open('/app/daily.json', 'w') as f: json.dump(totals, f, sort_keys=True, separators=(',', ':'))
+'''
+        naive = program.replace("int(r['version']) > int(latest[r['key']]['version'])", "r['version'] > latest[r['key']]['version']")
+        fixture_names, output = ['events.csv'], '/app/daily.json'
+    elif template == 2:
+        fixture = common + f'''rows = []
+for i in range({size}):
+    if i < {threshold} - 1: service = 'boundary-low'
+    elif i < 2 * {threshold} - 1: service = 'boundary-high'
+    else: service = 'service' + str((i - (2 * {threshold} - 1)) % 8)
+    ms = (i * 37) % 997 + 1
+    status = 'client_error' if i >= 2 * {threshold} - 1 and i % 11 == 0 else 'ok'
+    fields = ['service=' + service, 'ms=' + str(ms), 'status=' + status, 'ts=2024-01-01T00:00:00Z']
+    rng.shuffle(fields); rows.append(('  ' if i % 2 else ' ').join(fields))
+(root / 'latency.log').write_text('\\n'.join(rows) + '\\n')
+assert len(rows) == {size} and sum('service=boundary-low' in r for r in rows) == {threshold} - 1
+assert sum('service=boundary-high' in r for r in rows) == {threshold}
+'''
+        desc = f"Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields. ms is a positive integer and ts is UTC. Exclude status=client_error. For each service with at least {threshold} remaining records sort integer ms values ascending and take the value at 1-based position ceil(0.95*n) (nearest-rank P95). Omit services with fewer records. Write /app/p95.json as a UTF-8 JSON object from service to integer ms, keys sorted ascending, no whitespace or trailing newline; write {{}} if none qualify."
+        program = f'''import json
+from math import ceil
+groups = {{}}
+with open('/app/latency.log') as f:
+    for line in f:
+        r = dict(part.split('=', 1) for part in line.split())
+        if r['status'] != 'client_error': groups.setdefault(r['service'], []).append(int(r['ms']))
+result = {{s: sorted(v)[ceil(95*len(v)/100)-1] for s, v in groups.items() if len(v) >= {threshold}}}
+with open('/app/p95.json', 'w') as f: json.dump(result, f, sort_keys=True, separators=(',', ':'))
+'''
+        naive = program.replace("sorted(v)[ceil(95*len(v)/100)-1]", "sorted(v)[int((len(v)-1)*0.95)] * (1 - ((len(v)-1)*0.95 % 1)) + sorted(v)[ceil((len(v)-1)*0.95)] * ((len(v)-1)*0.95 % 1)")
+        fixture_names, output = ['latency.log'], '/app/p95.json'
+    else:
+        fixture = common + f'''customers = [['customer' + str(i), ['East','North','West'][i % 3]] for i in range(80)]
+with (root / 'customers.csv').open('w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['customer_key','region']); w.writerows(customers)
+rows = []
+for i in range({size}):
+    key = 'customer' + str(i % 90)
+    if i % 3 == 0: key = '  ' + key.upper() + ' '
+    rows.append([i + 1, key, (i % 201) - 100, '2024-01-' + str({start} + i % 14).zfill(2) + 'T00:00:00Z'])
+with (root / 'orders.csv').open('w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['order_id','customer_key','amount_cents','ts']); w.writerows(rows)
+assert len(rows) == {size} and rows[0][1] != customers[0][0] and rows[0][1].strip().casefold() == customers[0][0]
+'''
+        desc = "Read /app/orders.csv (order_id,customer_key,amount_cents,ts) and /app/customers.csv (customer_key,region). Normalize each customer_key by stripping leading and trailing whitespace then applying Unicode casefold. Customer keys are unique after normalization. Inner join orders to customers by normalized key; aggregate number of orders and signed integer total_cents per region, omitting regions with no matched orders. Orphans are orders whose normalized key is absent from customers. Write /app/report.json as UTF-8 JSON with exactly the ordered fields regions, orphans, orphan_keys; regions is an array of objects with ordered fields region, orders, total_cents, sorted by region; orphans is the count of orphan orders; orphan_keys is the sorted list of distinct normalized orphan keys. Use JSON without whitespace or trailing newline. Use empty arrays and zero when appropriate."
+        program = '''import csv, json
+with open('/app/customers.csv', newline='') as f: customers = {r['customer_key'].strip().casefold(): r['region'] for r in csv.DictReader(f)}
+regions, orphan_keys, orphans = {}, set(), 0
+with open('/app/orders.csv', newline='') as f:
+    for r in csv.DictReader(f):
+        key = r['customer_key'].strip().casefold()
+        if key not in customers: orphans += 1; orphan_keys.add(key); continue
+        region = customers[key]; item = regions.setdefault(region, {'region': region, 'orders': 0, 'total_cents': 0})
+        item['orders'] += 1; item['total_cents'] += int(r['amount_cents'])
+result = {'regions': [regions[r] for r in sorted(regions)], 'orphans': orphans, 'orphan_keys': sorted(orphan_keys)}
+with open('/app/report.json', 'w') as f: json.dump(result, f, ensure_ascii=True, separators=(',', ':'))
+'''
+        naive = program.replace(".strip().casefold()", "")
+        fixture_names, output = ['orders.csv', 'customers.csv'], '/app/report.json'
+    if template in (1, 2, 3):
+        desc += " JSON strings use Python json.dumps escaping with ensure_ascii=True and separators=(',', ':')."
+    with tempfile.TemporaryDirectory(prefix='honestenv-multi-fixture-') as tmp:
+        target = Path(tmp)
+        script = target / 'generate.py'
+        script.write_text(fixture.replace("root = Path('/app')", f'root = Path({str(target)!r})'))
+        subprocess.run([sys.executable, str(script)], check=True, capture_output=True, text=True)
+        digests = {'/app/' + name: hashlib.sha256((target / name).read_bytes()).hexdigest() for name in fixture_names}
+        solution_path = target / 'reference.py'
+        solution_path.write_text(program.replace('/app/', str(target) + '/'))
+        subprocess.run([sys.executable, str(solution_path)], check=True, capture_output=True, text=True)
+        expected = (target / Path(output).name).read_bytes()
+    import base64
+    integrity = f'''import hashlib, sys
+from pathlib import Path
+FIXTURES = {digests!r}
+for path, digest in FIXTURES.items():
+    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
+        print('FIXTURE_MISMATCH ' + path, file=sys.stderr)
+        raise SystemExit(1)
+'''
+    files = {
+        'task.toml': f'''schema_version = "1.4"
+artifacts = ["{output}"]
+
+[metadata]
+category = "data-processing"
+tags = ["multi-rule-v1"]
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 60.0
+
+[agent]
+timeout_sec = 120.0
+user = "agent"
+
+[environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 512
+storage_mb = 1024
+''',
+        'instruction.md': '# Data processing\n\n' + desc + '\n',
+        'environment/Dockerfile': 'FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b\nRUN useradd --create-home agent && mkdir -p /app && chown agent:agent /app\nWORKDIR /app\nCOPY generate.py /tmp/generate.py\nRUN python /tmp/generate.py && chown -R agent:agent /app\n',
+        'environment/generate.py': fixture,
+        'solution/solve.sh': "#!/bin/sh\nset -eu\npython - <<'PYCODE'\n" + program + 'PYCODE\n',
+        'tests/test.sh': f'#!/bin/sh\nset -eu\nmkdir -p /logs/verifier\necho 0 > /logs/verifier/reward.txt\nif python /tests/verify.py {output}; then\n    echo 1 > /logs/verifier/reward.txt\nfi\n',
+        'tests/verify.py': integrity + f"import base64\nassert Path(sys.argv[1]).read_bytes() == base64.b64decode({base64.b64encode(expected)!r})\n",
+    }
+    for name, content in files.items():
+        target = root / name
+        target.write_text(content, encoding='utf-8')
+        if name.endswith('.sh'):
+            target.chmod(0o755)
+    naive_path = root.parent / '.naive' / (root.name + '.sh')
+    naive_path.parent.mkdir(parents=True, exist_ok=True)
+    naive_path.write_text("#!/bin/sh\nset -eu\npython - <<'PYCODE'\n" + naive + 'PYCODE\n')
+    naive_path.chmod(0o755)
+    return root
 
 
 def _materialize_extra(spec, out_dir, source):
