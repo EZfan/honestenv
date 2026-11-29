@@ -1,0 +1,51 @@
+{
+  "config": {
+    "model": "/Users/wangcai2/Desktop/research/action manga research/models/Qwen3.8-27B-8bit",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "prompt_version": "react-v1",
+    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/schema-drift"
+  },
+  "trials": [
+    {
+      "reward": 1.0,
+      "finish": "done",
+      "turns": 6,
+      "tokens": {
+        "prompt": 6432,
+        "completion": 522
+      },
+      "wall_s": 101.84823866599618,
+      "status": "complete"
+    },
+    {
+      "reward": 1.0,
+      "finish": "done",
+      "turns": 4,
+      "tokens": {
+        "prompt": 3309,
+        "completion": 492
+      },
+      "wall_s": 88.96232645900454,
+      "status": "complete"
+    },
+    {
+      "reward": 1.0,
+      "finish": "done",
+      "turns": 4,
+      "tokens": {
+        "prompt": 3309,
+        "completion": 492
+      },
+      "wall_s": 96.14712774999498,
+      "status": "complete"
+    }
+  ],
+  "pass_count": 3
+}

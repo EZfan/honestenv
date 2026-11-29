@@ -1,0 +1,51 @@
+{
+  "config": {
+    "model": "/Users/wangcai2/Desktop/research/action manga research/models/Qwen3.8-27B-8bit",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "prompt_version": "react-v1",
+    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/dirty-recovery"
+  },
+  "trials": [
+    {
+      "reward": 1.0,
+      "finish": "max-turns",
+      "turns": 30,
+      "tokens": {
+        "prompt": 144291,
+        "completion": 3750
+      },
+      "wall_s": 855.8880924170007,
+      "status": "complete"
+    },
+    {
+      "reward": 1.0,
+      "finish": "max-turns",
+      "turns": 30,
+      "tokens": {
+        "prompt": 139467,
+        "completion": 3659
+      },
+      "wall_s": 495.12975229200674,
+      "status": "complete"
+    },
+    {
+      "reward": 1.0,
+      "finish": "done",
+      "turns": 6,
+      "tokens": {
+        "prompt": 7140,
+        "completion": 719
+      },
+      "wall_s": 65.59112166699924,
+      "status": "complete"
+    }
+  ],
+  "pass_count": 3
+}
