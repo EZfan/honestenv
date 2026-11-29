@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix='honestenv-w29y-', dir='/private/tmp') a
         split = stages.get('split', {}).get('data', {}).get('split', '-')
         seconds = sum(x['seconds'] for x in stages.values())
         rows.append(f"| {item['spec']['id']} | {status('materialize')} | {status('static')} | {reward('oracle')} | {reward('nop')} | {repeat or '-'} | {split} | {item['reason'] or '-'} | {seconds:.2f} |")
-    table = '\n'.join(['| spec | materialize | static | oracle | nop | repeats | split | 排除原因 | 秒 |', '|---|---|---|---|---|---|---|---|---|', *rows])
+    table = '\n'.join(['| spec | materialize | static | oracle | nop | repeats | split | excluded reason | 秒 |', '|---|---|---|---|---|---|---|---|---|', *rows])
     wall = time.monotonic() - started
     report = f'# W29Y funnel run\n\nseed=7, count=12; wall={wall:.2f}s. Docker host: colima-honestenv.\n\n{table}\n\nStage counts: `{state["stages"]}`\n'
     Path('experiments/w29y/RESULTS.md').write_text(report)

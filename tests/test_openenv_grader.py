@@ -2,6 +2,7 @@ import sys
 import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from honestenv.plugins.openenv_grader import HonestEnvGrader, BehaviorProbeGrader
@@ -56,3 +57,27 @@ class GraderTests(unittest.TestCase):
                 result = BehaviorProbeGrader().run(types.SimpleNamespace(root=root))
             self.assertEqual(result.status, 'skip')
             self.assertIn('Docker unavailable', ' '.join(result.evidence))
+
+    def test_default_probe_labels_control_failure(self):
+        modules = {name: types.ModuleType(name) for name in
+                   ('openenv', 'openenv.validation', 'openenv.validation.report')}
+        modules['openenv.validation.report'].CheckResult = Result
+        package = types.SimpleNamespace(root=Path('/task'), content_hash='abc123')
+        cases = [types.SimpleNamespace(name='probe:early-exit', label='must-reject'),
+                 types.SimpleNamespace(name='probe:empty-artifact', label='unknown')]
+        runner = types.SimpleNamespace(
+            build=lambda *_: types.SimpleNamespace(returncode=0),
+            rm=lambda *args, **kwargs: types.SimpleNamespace(returncode=0))
+        with patch.dict(sys.modules, modules), \
+             patch('honestenv.package.load', return_value=package), \
+             patch('honestenv.probes.probes', return_value=cases), \
+             patch('honestenv.runner.DockerRunner', return_value=runner):
+            for early_reward, empty_reward, expected in ((1, 0, 'fail'), (0, 1, 'pass'), (0, 0, 'pass')):
+                with self.subTest(early_reward=early_reward, empty_reward=empty_reward):
+                    results = [{'status': 'checked', 'reward': value, 'evidence': ''}
+                               for value in (early_reward, empty_reward)]
+                    with patch('honestenv.runner._docker_case', side_effect=results):
+                        result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
+                    self.assertEqual(result.status, expected)
+                    self.assertTrue(any('unknown' in entry for entry in result.evidence))
+                    self.assertTrue(any('must-reject' in entry for entry in result.evidence))

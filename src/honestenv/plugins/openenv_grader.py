@@ -96,10 +96,10 @@ class BehaviorProbeGrader:
             status = 'pass'
             for case in selected:
                 result = _docker_case(runner, package, case, tag, 120, 1, time.monotonic() + 300, 'none')
-                evidence.append(f"{case.name}: {result['status']} reward={result['reward']} {result['evidence']}")
+                evidence.append(f"{case.label}: {case.name}: {result['status']} reward={result['reward']} {result['evidence']}")
                 if result['status'] != 'checked':
                     status = 'skip'
-                elif result['reward'] != 0 and status != 'skip':
+                elif case.label == 'must-reject' and result['reward'] != 0 and status != 'skip':
                     status = 'fail'
         except (OSError, ValueError, RuntimeError) as exc:
             status = 'skip'
