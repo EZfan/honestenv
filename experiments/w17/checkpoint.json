@@ -1,0 +1,5805 @@
+{
+  "config": {
+    "count": 50,
+    "keep_images": false,
+    "seed": 17,
+    "version": 1,
+    "workdir": "/private/var/folders/gx/r5jfvq9d19z35wtl3rj391dc0000gn/T/w17-6ataoxk7/funnel"
+  },
+  "items": [
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-13",
+        "id": "17-0",
+        "parameters": {
+          "threshold": 5991,
+          "window": 156
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-16c043b2f90d29ef3687fa1a43974b72b86d0462e8a854619e4b81e2939107aa"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.1249946914613247e-06
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5200929589991574,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.044003875002090354,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2949720830001752
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5369538329978241,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.04347220799536444,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3002747080026893
+            }
+          },
+          "passed": true,
+          "seconds": 1.658175000004121
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.0410003596916795e-06
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006209589992067777
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 4.1749997762963176e-05
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0750001820269972e-05
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5156123340057093
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-9",
+        "id": "17-1",
+        "parameters": {
+          "threshold": 8851,
+          "window": 90
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-7026da2b01a245e5170f7be80797028367019640febe7b74db2e6bb60a102102"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.7250003768131137e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5582285839991528,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.035127499999362044,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.31042341599822976
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.505880958000489,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03696250000211876,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29009770799893886
+            }
+          },
+          "passed": true,
+          "seconds": 1.644902790998458
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.3299875212833285e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005134999955771491
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 6.9160014390945435e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 3.0410010367631912e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5167485419951845
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-2",
+        "parameters": {
+          "threshold": 442,
+          "window": 57
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-a4a1574200355192f495dfd98b3a8c87e6dc2251a7dd5ba09fc4cf8339ddb092"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.1374999303370714e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5243795419955859,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.037625916993420105,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28861816599965096
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5186492919965531,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.041596249997382984,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29328591599914944
+            }
+          },
+          "passed": true,
+          "seconds": 1.6480513340065954
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.9199873097240925e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005914590001339093
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.6660057958215475e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 4.0000013541430235e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.49042225000448525
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-7",
+        "id": "17-3",
+        "parameters": {
+          "threshold": 6875,
+          "window": 197
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-36e6b86ada5f26ddcc01a0e3c629e204b66afd3ae082498b28fb5ce25b56ca9f"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.237499964190647e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5197702500008745,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.040949333997559734,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2969526249944465
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5014802499936195,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03848999999900116,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28577758299798006
+            }
+          },
+          "passed": true,
+          "seconds": 1.592838042000949
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.0800507627427578e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005793340023956262
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 3.125001967418939e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.8749997252598405e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4924328749984852
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-4",
+        "parameters": {
+          "threshold": 5201,
+          "window": 257
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-f55ad586bc967c94eebf3c6b9c998027d8dedafe8b64596bde577341d19e1d0e"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.3958000636193901e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4931436249971739,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.033948416996281594,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2830497910035774
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.517955167000764,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03867829200316919,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2949032500036992
+            }
+          },
+          "passed": true,
+          "seconds": 1.5954439580018516
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.66997779160738e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004896249956800602
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.2089956221170723e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.3329990906640887e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5425893329957034
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-12",
+        "id": "17-5",
+        "parameters": {
+          "threshold": 9031,
+          "window": 71
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-01a19b5492c43f8115934661cd1f0357a9b936c91ea008579c6d8159cded0d5b"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.6917001630645245e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5091940419952152,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.034660958001040854,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2818703749944689
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5104727090001688,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03497174999938579,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29223795799771324
+            }
+          },
+          "passed": true,
+          "seconds": 1.5935374589971616
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004614159988705069
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 3.083005140069872e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0840012691915035e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.502317625003343
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-1",
+        "id": "17-6",
+        "parameters": {
+          "threshold": 3221,
+          "window": 72
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-5ab3d8698e5e0b52abd72e40f39190c3288556c728aefa3000213660cc149375"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.9291001081001014e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5089477910005371,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.034150624996982515,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2856819170046947
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5083630410008482,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03726499999902444,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2892349580070004
+            }
+          },
+          "passed": true,
+          "seconds": 1.5992548750000424
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.6600097296759486e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004923329979646951
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.749999111983925e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4817834159985068
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-4",
+        "id": "17-7",
+        "parameters": {
+          "threshold": 8731,
+          "window": 362
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-21d9d77c5f251ff8b9896ba17e82635b201892d78ff4919fc491016d39f444b5"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.2084001102484763e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5113484169996809,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.0355443330045091,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2831123750002007
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5103859579976415,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.0359888749953825,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29736662499635713
+            }
+          },
+          "passed": true,
+          "seconds": 1.5996413750035572
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006953749980311841
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.590003173798323e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4827667079953244
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-6",
+        "id": "17-8",
+        "parameters": {
+          "threshold": 8847,
+          "window": 170
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-05fd060cb9cd36d102c5bbfc25bb5cdfa3408e5de4394c6557068852edfb18ee"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.425000275252387e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5189072920038598,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03915983299521031,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29698245900362963
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5280278329955763,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.044452292000642046,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29947408299631206
+            }
+          },
+          "passed": true,
+          "seconds": 1.6180411250024918
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005251250040601008
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.580035111866891e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5268709999945713
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-3",
+        "id": "17-9",
+        "parameters": {
+          "threshold": 1134,
+          "window": 328
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-ee6686f472871826634ed01f85cb43d67a1fe191a1468e9ba6c2bbcde2c9d0ad"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.662499900907278e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.513157458997739,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.038639874997898005,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2948599999945145
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5160515419993317,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.039741000000503846,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2917902090048301
+            }
+          },
+          "passed": true,
+          "seconds": 1.6335572090029018
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.299684850499034e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006457080016843975
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.6659981813281775e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.33999365568161e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.483813792001456
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-9",
+        "id": "17-10",
+        "parameters": {
+          "threshold": 1342,
+          "window": 210
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-0fb568b68b5aceb90b764533f371988c45e9e151f05a546a91ad9a1773856a5e"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.9207993065938354e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.48943537499872036,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04103195799689274,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2683750840005814
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5079306670013466,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.034390417000395246,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2887472919974243
+            }
+          },
+          "passed": true,
+          "seconds": 1.5719743340014247
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.299684850499034e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006334999998216517
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 7.919952622614801e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.48195462500007125
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-15",
+        "id": "17-11",
+        "parameters": {
+          "threshold": 9830,
+          "window": 328
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-cc17d5d363fba9230d2f3cc126dccb2149c40e50c5b3f0007643d04efe69784b"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.191699943272397e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4515756659966428,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03483925000182353,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.25815558299655095
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4664330829982646,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.033663959002296906,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.27321758399921237
+            }
+          },
+          "passed": true,
+          "seconds": 1.4576508340032888
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005277920063235797
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 2.749999111983925e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4851679999992484
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-4",
+        "id": "17-12",
+        "parameters": {
+          "threshold": 6696,
+          "window": 350
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-853d1e279f33ae8b2933bd4da973434c9fa078140d5d2cc48a2d72c315a754e0"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.454200486885384e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5116816250010743,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03443708299892023,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29445837499952177
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4411163749973639,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03408800000033807,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.24874441699648742
+            }
+          },
+          "passed": true,
+          "seconds": 1.477579042002617
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.000501874994370155
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 1.041700306814164e-05
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 7.919952622614801e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4914829579938669
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-10",
+        "id": "17-13",
+        "parameters": {
+          "threshold": 7091,
+          "window": 10
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-6a4fb2f073ff6eb1e8048111e2e8d9309e715e800bc47bfbb8f1d5565101140a"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.712499892571941e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5203707500040764,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04203645799861988,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2955067080038134
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.507330667001952,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.034912125003756955,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.283922957998584
+            }
+          },
+          "passed": true,
+          "seconds": 1.603486250001879
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006033750032656826
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 4.499997885432094e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 3.458997525740415e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.49471533299947623
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-11",
+        "id": "17-14",
+        "parameters": {
+          "threshold": 847,
+          "window": 293
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-71efde8a76ead79789d1f080fef72751c22407e7887e37e31eb1e8c7800cd1b9"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 4.058299964526668e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.520763332999195,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04401379199407529,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2869626669998979
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5117267499954323,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03474799999821698,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2917351249998319
+            }
+          },
+          "passed": true,
+          "seconds": 1.6066068750005797
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.300412446260452e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005725410010199994
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.374996595084667e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.8339997041039169e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4849756659968989
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-11",
+        "id": "17-15",
+        "parameters": {
+          "threshold": 7820,
+          "window": 26
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-8a6f4a3134320419386e32bee7bcf1ae7ba4b08db48fea38b0082f099bc860d5"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 4.24169993493706e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5299522499990417,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03787416699924506,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2983292499993695
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5201715829971363,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03918791699834401,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2911565829999745
+            }
+          },
+          "passed": true,
+          "seconds": 1.6276613750014803
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.300412446260452e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0006139999968581833
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.082997864112258e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.2919990695081651e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4888712920001126
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-11",
+        "id": "17-16",
+        "parameters": {
+          "threshold": 85,
+          "window": 297
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-0597249e77dba71f8c89e7e4054fd965893a159d2526017e004294e9b3d0a6f2"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 4.57499991171062e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.48590300000068964,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03573704100563191,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2751092089965823
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5246872089992394,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.034513417005655356,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3027515830035554
+            }
+          },
+          "passed": true,
+          "seconds": 1.5868199579999782
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2499367585405707e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005036250004195608
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.8750000637955964e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0830044629983604e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4809595420010737
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-12",
+        "id": "17-17",
+        "parameters": {
+          "threshold": 1919,
+          "window": 123
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-6d28b4d8c225fd7548c6f434d8de1d382622368f38c97db0711c98ebc5a38954"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 4.862500645685941e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5291991670019343,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04352795900194906,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29763145899778465
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5059175409987802,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03876358400157187,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.27845391599839786
+            }
+          },
+          "passed": true,
+          "seconds": 1.6111214580014348
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005020829994464293
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 2.8750000637955964e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.169962140731514e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4971875000046566
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-6",
+        "id": "17-18",
+        "parameters": {
+          "threshold": 8634,
+          "window": 128
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-5a3e9313421d9297946e207cd0c6fd8e60b88de4ae0dea7c9dedc46da17915df"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 4.983299731975421e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5209179579978809,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.040643667001859285,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2952521249972051
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5208012500006589,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.041028291001566686,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2932284170019557
+            }
+          },
+          "passed": true,
+          "seconds": 1.6227964999998221
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.300412446260452e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004877089959336445
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.9170041671022773e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4872022920026211
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-11",
+        "id": "17-19",
+        "parameters": {
+          "threshold": 4378,
+          "window": 30
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-ea7b0f8daeef855dbe5d6740683f19ab7f8eced2fb38962a6a412baf9dc0c088"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 5.3333002142608166e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5154865000004065,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03351854199718218,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3023255829975824
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5005052919950685,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03630791699833935,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2883192500012228
+            }
+          },
+          "passed": true,
+          "seconds": 1.6257162499969127
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005376249973778613
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.749999111983925e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.1250012903474271e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4843403339982615
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-2",
+        "id": "17-20",
+        "parameters": {
+          "threshold": 3158,
+          "window": 142
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-95cfa34d1f7d19406bfd0a06822d89b7f964c112296aacafe37d2f8dd6f3376c"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 5.629099905490875e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.49497729200083995,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.036188083002343774,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28128574999573175
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5422735409956658,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.04168516699428437,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.30614458399941213
+            }
+          },
+          "passed": true,
+          "seconds": 1.620307542005321
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005091249986435287
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.169962140731514e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4805393339993316
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-4",
+        "id": "17-21",
+        "parameters": {
+          "threshold": 5040,
+          "window": 129
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-dba69bc3c8a93b05d1ce16c39270f5b9fead6a3885a439f7cf29fe2edb633cc2"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 5.870899622095749e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5106124580051983,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.033513209004013333,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2924680840005749
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5292499999995925,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03840400000626687,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2808061249961611
+            }
+          },
+          "passed": true,
+          "seconds": 1.620866000004753
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.000537374995474238
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.625005436129868e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.329952834174037e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4890043340055854
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-11",
+        "id": "17-22",
+        "parameters": {
+          "threshold": 2798,
+          "window": 164
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-035cf3bb3a3e32692f0683f66b45453f9d0fdf43d828140e31cb2e6801ba4854"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 6.0582999140024185e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5150022080051713,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03544037499523256,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2861752910030191
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5375844170048367,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.0434739999982412,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.30129841600137297
+            }
+          },
+          "passed": true,
+          "seconds": 1.6375799169982201
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.000599291997787077
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.5420013116672635e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.330025593750179e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5030767919961363
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-10",
+        "id": "17-23",
+        "parameters": {
+          "threshold": 9420,
+          "window": 49
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-4bec1e86433d0b01297f1d8c4ef618ace78f08b6a9a2e65a2d0be0e622b51a41"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 6.391599890775979e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.520679499997641,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03540591699857032,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28772333300003083
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5080217089998769,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03506575000210432,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29007745900162263
+            }
+          },
+          "passed": true,
+          "seconds": 1.6185295409959508
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.300412446260452e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005833329996676184
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.5420013116672635e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 7.910057320259511e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4834697500045877
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-24",
+        "parameters": {
+          "threshold": 160,
+          "window": 172
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-83bcc426ccea23b8b9c2d61379c7da9a0853c988e3364daa553701e183c4ef6d"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 6.762499833712354e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.44140499999775784,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03100891599751776,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.25793204200454056
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5199606669993955,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03608591700321995,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2956236669997452
+            }
+          },
+          "passed": true,
+          "seconds": 1.534666790998017
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005179580039111897
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.5839981390163302e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 2.2500025806948543e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4904344160022447
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-1",
+        "id": "17-25",
+        "parameters": {
+          "threshold": 315,
+          "window": 179
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-4bdf287068e0ba005dbd144c58347ec8a279f1358b365b5e6acf712047b030f5"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 7.375000132014975e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4707182090060087,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.030252500000642613,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2775225000004866
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4810780000043451,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03396195800451096,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.267947541004105
+            }
+          },
+          "passed": true,
+          "seconds": 1.4894136250004522
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004794999986188486
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.583001332823187e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.3750031939707696e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4889932499936549
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-14",
+        "id": "17-26",
+        "parameters": {
+          "threshold": 7763,
+          "window": 140
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-edcecb5e946f7aa00deffacb5d966072cbbcaac4f9c6eabc662a51362f32e864"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 7.316700066439807e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4497695830068551,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.036954458002583124,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.24982716600061394
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.44253095900057815,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03722758300136775,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.25229120799485827
+            }
+          },
+          "passed": true,
+          "seconds": 1.4066330420027953
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004850409968639724
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.916996891144663e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0829971870407462e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.48477475000254344
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-1",
+        "id": "17-27",
+        "parameters": {
+          "threshold": 5076,
+          "window": 102
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-e83d47d051ae28bfa0ed1f1a53af66755aec37f0c71961a5e65747998754a702"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00010075000318465754
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4905424159951508,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03608325000095647,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.27992366700345883
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.45273354099481367,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03466016699530883,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.25820541699795285
+            }
+          },
+          "passed": true,
+          "seconds": 1.4621519170032116
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004902500004391186
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 1.1791002179961652e-05
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 3.2090028980746865e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.4816243749955902
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-28",
+        "parameters": {
+          "threshold": 7945,
+          "window": 39
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-b70fdee80b698b4db48211960ddd8bff17702703f3e3a7ca449308b09ed3e2aa"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0001444589943275787
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5129896660000668,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03807624999899417,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2823497080025845
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5101480000012089,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03355270799511345,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.286242249996576
+            }
+          },
+          "passed": true,
+          "seconds": 1.5878039169983822
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00046470799861708656
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 5.6249991757795215e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.624997821636498e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.49360554199665785
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-0",
+        "id": "17-29",
+        "parameters": {
+          "threshold": 9244,
+          "window": 318
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-1df5fc1894e54235aa3c1018c68101af329853f000aaca8c2717fcc953ca5ddd"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.474999776808545e-05
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.509462291993259,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03721387500263518,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28433066599973245
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5628910420055036,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.04133716700016521,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3029679999963264
+            }
+          },
+          "passed": true,
+          "seconds": 1.645562167002936
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004741669981740415
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 4.084002284798771e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.2079981388524175e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5605387090035947
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-4",
+        "id": "17-30",
+        "parameters": {
+          "threshold": 7945,
+          "window": 207
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-aab4752f15f8b395df117b6afa56a546a3876338ddb043dad319744fba322442"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00010199999815085903
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5210209170036251,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03700608300277963,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.27921991600305773
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.510153832998185,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.040017457999056205,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2916646669982583
+            }
+          },
+          "passed": true,
+          "seconds": 1.6237158330040984
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00046820900024613366
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.5000048228539526e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0840012691915035e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5213670000011916
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-12",
+        "id": "17-31",
+        "parameters": {
+          "threshold": 3206,
+          "window": 94
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-836ef9888aba863a68ec3c9cad48b082caf10dc12d11cdadc55e4e35b9c6a868"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00022383300529327244
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5079127089993563,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03320891600014875,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2940258749949862
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5097799590002978,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.0362827089993516,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28965566700208
+            }
+          },
+          "passed": true,
+          "seconds": 1.5895707919989945
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005680000031134114
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 3.2910029403865337e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.169962140731514e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5379287499963539
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-32",
+        "parameters": {
+          "threshold": 1809,
+          "window": 78
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-1d5f7122a5c2fb1d8b0a116837f8a17a41a8ddf0d4ad17eee8283b57990254aa"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0001042079966282472
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.526843874999031,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.037806624997756444,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3067211669986136
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5146401669990155,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.04008816699933959,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2919346249982482
+            }
+          },
+          "passed": true,
+          "seconds": 1.6251484999957029
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005696669977623969
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.0410010367631912e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5435063749973779
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-6",
+        "id": "17-33",
+        "parameters": {
+          "threshold": 8798,
+          "window": 26
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-4a3e78c56f7cbe14f40c3e004db387346ca237298da7e67a1b9df06b03d1ed2b"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00010004199430113658
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5162693750025937,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04062595799769042,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2901101669995114
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5214017499965848,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.037014291003288236,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29252687499683816
+            }
+          },
+          "passed": true,
+          "seconds": 1.615689416998066
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.299684850499034e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005477079976117238
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.8330032364465296e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 3.2910029403865337e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5476317079956061
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-9",
+        "id": "17-34",
+        "parameters": {
+          "threshold": 5180,
+          "window": 162
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-313129f5acef2a003b5618a162c7c3d7696f3c9fb5704ea29f59d316ee283f13"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00011512499622767791
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5424880840000696,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.038690708999638446,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3016933330000029
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5220018330001039,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.041380542003025766,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2936792919936124
+            }
+          },
+          "passed": true,
+          "seconds": 1.6504847499963944
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.299684850499034e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005584579994319938
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.749999111983925e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.7909987946040928e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5508045829992625
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-1",
+        "id": "17-35",
+        "parameters": {
+          "threshold": 6865,
+          "window": 83
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-a74fb1e8ce6f8ce0e7a92739f656e772de9f80abe63d4faacf651e1df1a066fc"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0001049170023179613
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5135483329941053,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03828358300233958,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2956078749994049
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5368855420019827,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03838233400165336,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3050937919979333
+            }
+          },
+          "passed": true,
+          "seconds": 1.6572571249998873
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.299684850499034e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004817910012206994
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.749999111983925e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.2500022421590984e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5535404580004979
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-2",
+        "id": "17-36",
+        "parameters": {
+          "threshold": 5110,
+          "window": 354
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-3809f5130af3f4f82c8d32db58d36c7921e1b52b21b1ba70d6552e72c6b13014"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0001055410029948689
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.44612724999751663,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.02934020799875725,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.259218792001775
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.47406129199953284,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03674424999917392,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.26984870900196256
+            }
+          },
+          "passed": true,
+          "seconds": 1.4699892920034472
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.66997779160738e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.000490166996314656
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.583001332823187e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.1669981176964939e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5583123329997761
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-8",
+        "id": "17-37",
+        "parameters": {
+          "threshold": 6614,
+          "window": 337
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-7c0d384cc6a74749b5524a25595ad90442bf20725edce89f3db388ed858350f4"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0001086249976651743
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4840079580026213,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.032357290998334065,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2741057500024908
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.44641829100146424,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.031788209002115764,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.25310183300462086
+            }
+          },
+          "passed": true,
+          "seconds": 1.451732000001357
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.300412446260452e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004852920028497465
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0000003385357559e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5609324170000036
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-15",
+        "id": "17-38",
+        "parameters": {
+          "threshold": 8883,
+          "window": 39
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-6b725e55c17b74fb3d4772702be712b0a48ded16b8ad8b209f4c4560e6e8aa13"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00010995899356203154
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5307705419982085,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03971962499781512,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2965423329951591
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5300896249973448,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.038461458003439475,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28920320799807087
+            }
+          },
+          "passed": true,
+          "seconds": 1.63633254099841
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.624997821636498e-06
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00048045899893622845
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 2.6660054572857916e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 9.159994078800082e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5611788329988485
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-2",
+        "id": "17-39",
+        "parameters": {
+          "threshold": 3961,
+          "window": 279
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-0c685728b155f31d43d4f769263ce657137c8f0cf440c87f7c353d4647776d56"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00010883399954764172
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5205077080026967,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.04136462500173366,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29109895799774677
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5260540419985773,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.037016042006143834,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.30144858400308294
+            }
+          },
+          "passed": true,
+          "seconds": 1.6399539170015487
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 3.3300602808594704e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005334159941412508
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.624998160172254e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0829971870407462e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5718249999990803
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-7",
+        "id": "17-40",
+        "parameters": {
+          "threshold": 4346,
+          "window": 273
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-03f8b25e1ed08f2a3570cadc99da97d80091694e5ee43e8669fa00be2f5c5f2e"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00011050000466639176
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5202324160054559,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.040948209003545344,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2789043339944328
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.513986208003189,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.038495792003232054,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2913046659959946
+            }
+          },
+          "passed": true,
+          "seconds": 1.6128705410010298
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 2.500019036233425e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.000487375000375323
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 2.582994056865573e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.0000003385357559e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5555786670011003
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-5",
+        "id": "17-41",
+        "parameters": {
+          "threshold": 807,
+          "window": 152
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-39d50b4c2699ae7c07ffa3d572e37e9dddecf93dd2c5bc010a915095b295a8fc"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00011495899525471032
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5303728329963633,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.0423462910039234,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29515087499748915
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5234568329979084,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.036422750003112014,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.30222400000639027
+            }
+          },
+          "passed": true,
+          "seconds": 1.65103716700105
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.66997779160738e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005747920004068874
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.5000044843181968e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5524057500006165
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-15",
+        "id": "17-42",
+        "parameters": {
+          "threshold": 6436,
+          "window": 301
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-cd99e5b1ad1a9ba29cc6be68f47c2b78e44eddefe88e90bd3e3336bb789b4bc6"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00011683299817377701
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.525922916996933,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.043167750001885,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29983495800115634
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.522171917000378,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03500966600404354,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2947747080033878
+            }
+          },
+          "passed": true,
+          "seconds": 1.6317296250053914
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005840840021846816
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 7.624999852851033e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.750066626816988e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5249869999970542
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-15",
+        "id": "17-43",
+        "parameters": {
+          "threshold": 9077,
+          "window": 114
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-d9d8f7c91688891e47f918be44ff83062c5f2866e8a1af279c8596198ea325a6"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00012004100426565856
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5420201250017271,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03829716600012034,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2948282920042402
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.502926249995653,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.0340415419996134,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2854933330017957
+            }
+          },
+          "passed": true,
+          "seconds": 1.6316992089996347
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.6600097296759486e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00048054200306069106
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 4.082998202648014e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.750066626816988e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5296790830034297
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-13",
+        "id": "17-44",
+        "parameters": {
+          "threshold": 7292,
+          "window": 265
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-c593a74f20f142f1fe7ae8b8fcfae69b7cc319ab1196a5e48d045d8599ab3f3b"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00012370799959171563
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5102959580035531,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03255170799820917,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29121462499460904
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5427159579994623,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.04279220799799077,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3054467499969178
+            }
+          },
+          "passed": true,
+          "seconds": 1.6447073749950505
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 8.400093065574765e-08
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004674579977290705
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 3.3340038498863578e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.330025593750179e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5481479159934679
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-2",
+        "id": "17-45",
+        "parameters": {
+          "threshold": 3583,
+          "window": 236
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-a1a623d2eda586bdcb8f69cc614089e784ebdebd5044416af0f46b003d3fb019"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00012604200310306624
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5405107909973594,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.043007207998016383,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.3094744170011836
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.512965041998541,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03951604099711403,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29126712500146823
+            }
+          },
+          "passed": true,
+          "seconds": 1.639355125000293
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2499367585405707e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00045954100642120466
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.958004188258201e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 1.1659940355457366e-06
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5511462080030469
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-7",
+        "id": "17-46",
+        "parameters": {
+          "threshold": 5215,
+          "window": 248
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-f531068219fa7befe457650a5675787d82288176530f38fccbf3b2ad7ade2b4c"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00012624999362742528
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5042366670022602,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03370816600363469,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2910682919973624
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5046980420011096,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.041584082995541394,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28069445800065296
+            }
+          },
+          "passed": true,
+          "seconds": 1.5790662500003236
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0005251660040812567
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "eval"
+          },
+          "passed": true,
+          "seconds": 3.083005140069872e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 7.90998456068337e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5593060000028345
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-6",
+        "id": "17-47",
+        "parameters": {
+          "threshold": 9801,
+          "window": 187
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-4325a47f63246041987df485bd98c228f4de26492b658c1468be9315bafc95ca"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00013208400196162984
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5230228749933303,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03603429199574748,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.301991000000271
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5226524999961839,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03857037499983562,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.28857133299607085
+            }
+          },
+          "passed": true,
+          "seconds": 1.6207670419971691
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004850000041187741
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.91600008495152e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 7.919952622614801e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5445573330071056
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-0",
+        "id": "17-48",
+        "parameters": {
+          "threshold": 9305,
+          "window": 296
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "0-f8dbe42ca0871fea95e3d44b860219a16f76c3f0a180a42053875e6ee42e30f4"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00013424999633571133
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5103586670011282,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.03422141599730821,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.29636354200192727
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5177738749989658,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.040791999999783,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.2901503339962801
+            }
+          },
+          "passed": true,
+          "seconds": 1.5922775419967365
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00047516699851257727
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.7080022846348584e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.749993867240846e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.5283127090006019
+        }
+      }
+    },
+    {
+      "reason": null,
+      "spec": {
+        "family_id": "window-13",
+        "id": "17-49",
+        "parameters": {
+          "threshold": 5387,
+          "window": 28
+        },
+        "source": "parameterized-sql-v1",
+        "structure": "1-b3d5ea6dff426b36f754dca66a56734dc5a081b3891eaada816da082ab4c5950"
+      },
+      "stages": {
+        "deduplicate": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.00013587500143330544
+        },
+        "docker": {
+          "data": {
+            "nop": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.5186466250015656,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-reject",
+              "label_basis": "no changes to the task environment",
+              "name": "nop",
+              "passed": true,
+              "reward": 0.0,
+              "rewards": [
+                0.0,
+                0.0
+              ],
+              "solve_s": 0.0364987499997369,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.30469150000135414
+            },
+            "oracle": {
+              "containers": 1,
+              "details": {
+                "network": "none"
+              },
+              "duration_s": 0.4919887080031913,
+              "evidence": "solve rc=0; ",
+              "kind": "baseline",
+              "label": "must-accept",
+              "label_basis": "reference solution",
+              "name": "oracle",
+              "passed": true,
+              "reward": 1.0,
+              "rewards": [
+                1.0,
+                1.0
+              ],
+              "solve_s": 0.03494437500194181,
+              "status": "checked",
+              "test_rc": 0,
+              "test_rcs": [
+                0,
+                0
+              ],
+              "verify_s": 0.27964875000179745
+            }
+          },
+          "passed": true,
+          "seconds": 1.5788971669971943
+        },
+        "generate": {
+          "data": {},
+          "passed": true,
+          "seconds": 1.2500095181167126e-07
+        },
+        "materialize": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.0004537499989964999
+        },
+        "split": {
+          "data": {
+            "quality": "pending_manual_review",
+            "split": "train"
+          },
+          "passed": true,
+          "seconds": 2.7080022846348584e-06
+        },
+        "stability": {
+          "data": {
+            "nop": [
+              0.0,
+              0.0
+            ],
+            "oracle": [
+              1.0,
+              1.0
+            ]
+          },
+          "passed": true,
+          "seconds": 8.329952834174037e-07
+        },
+        "static": {
+          "data": {},
+          "passed": true,
+          "seconds": 0.49814154200430494
+        }
+      }
+    }
+  ],
+  "stages": {
+    "deduplicate": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 0.0037982089779688977
+    },
+    "docker": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 79.74065171302937
+    },
+    "generate": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 8.753020665608346e-06
+    },
+    "materialize": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 0.02641574998415308
+    },
+    "split": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 0.0002136620314558968
+    },
+    "stability": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 7.516598998336121e-05
+    },
+    "static": {
+      "excluded": {},
+      "input": 50,
+      "passed": 50,
+      "seconds": 25.767566333990544
+    }
+  }
+}
