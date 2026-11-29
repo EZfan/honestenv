@@ -1,0 +1,331 @@
+{
+  "generator": "csv-transform-v1",
+  "generator_version": "1",
+  "seed": 29,
+  "count_requested": 40,
+  "created_at": "2026-11-29T10:11:40.543172Z",
+  "tasks": [
+    {
+      "id": "29-0",
+      "family_id": "csv-8",
+      "structure": "0-fa1deb1d9a29ff884820d1148160ada3df2d192e6c87249847af16a4dd9b4bdc",
+      "template": "0",
+      "parameters_sha256": "81a4579435a942dac139a17f5edda12df45ccff1078e0d24764865bedca73ba4",
+      "split": "train"
+    },
+    {
+      "id": "29-1",
+      "family_id": "csv-1",
+      "structure": "1-70858d3e5a906df9fe082d41b244ea15f1edd67eccb32e97348a9e89abdb1825",
+      "template": "1",
+      "parameters_sha256": "d8bfacc64e4a756388e1e981aa56705004ce56188a2889e566311e4eb0f31443",
+      "split": "train"
+    },
+    {
+      "id": "29-2",
+      "family_id": "csv-0",
+      "structure": "0-7d3a688cdaf434cb038f4b2f862f8f5dd4267d06688a7f16b53b538dd7de77ec",
+      "template": "0",
+      "parameters_sha256": "45547c796a5562774c6d6d8a0a626fcac3e925356c0f2a3ff3d771f9b2c80936",
+      "split": "train"
+    },
+    {
+      "id": "29-3",
+      "family_id": "csv-1",
+      "structure": "1-82cdf5d4d4b1b0a401d2af75019f247e7f317f1b0372cb0a7665993ee8bb446d",
+      "template": "1",
+      "parameters_sha256": "e675f3f33128479c4feffcf48c6f3cbbf17c6ed8d352932c3fdcdbaa69dba73e",
+      "split": "train"
+    },
+    {
+      "id": "29-4",
+      "family_id": "csv-6",
+      "structure": "0-41732f568cdc90b50653b22742d7343d4b3964f845ec290540611236c38402c4",
+      "template": "0",
+      "parameters_sha256": "19b0992d91cca2a3d3a70610c5eb0ec100302c2f23ad1b5493b61ad9b19c651e",
+      "split": "train"
+    },
+    {
+      "id": "29-5",
+      "family_id": "csv-6",
+      "structure": "0-38af61f6b66049d91e57c2fad0afe1d2e5c79b1a2221ed1a7bfbf585b1dd6d38",
+      "template": "0",
+      "parameters_sha256": "0410487515c00e8bbe038727909589c8456d165aa45d8b80d6056f19840da7e0",
+      "split": "train"
+    },
+    {
+      "id": "29-6",
+      "family_id": "csv-8",
+      "structure": "0-20745e9113bf6e782d8bec1cd3379ef581e0c782d314ec480c2fca6f746ec598",
+      "template": "0",
+      "parameters_sha256": "b3ad12384e11bbec98124d294ea6b64734b5bb4817b0be4bc63a2988f031af46",
+      "split": "train"
+    },
+    {
+      "id": "29-7",
+      "family_id": "csv-8",
+      "structure": "0-e513bc3e962eababbfdaf29872a1a70cb831e67611b47c4ff1a9af5f1bf6898b",
+      "template": "0",
+      "parameters_sha256": "2be3d9208ccc9cd69b8dd11876b07a890f934d91ef711bd0dbe1f74f223ad908",
+      "split": "train"
+    },
+    {
+      "id": "29-8",
+      "family_id": "csv-8",
+      "structure": "0-987895d43ddc96678f6fe7bbecf1a618b15ac1da8303bb538f5faf5cdb06991b",
+      "template": "0",
+      "parameters_sha256": "d44aea807daa09281e884d5c5afab471afd25806660d2e6bd3ffb6416c8246b3",
+      "split": "train"
+    },
+    {
+      "id": "29-9",
+      "family_id": "csv-11",
+      "structure": "1-0545d6bb14dd992b5c4f9f5a02792771eb5bfbe31235d9e4ada1ff1f4e74e2f2",
+      "template": "1",
+      "parameters_sha256": "d0bca3711384d59c3551367259894bbcae36b44da2ae685437464ff062d881f1",
+      "split": "eval"
+    },
+    {
+      "id": "29-10",
+      "family_id": "csv-11",
+      "structure": "1-d8dd918959e168a6ebdc31708072e1a29b271af35845698d3d97b01012a0d22b",
+      "template": "1",
+      "parameters_sha256": "43d87720872ca082953213bf9d0dcd2955f1178eb77ef8abaa5a8dee971d5674",
+      "split": "eval"
+    },
+    {
+      "id": "29-11",
+      "family_id": "csv-2",
+      "structure": "0-268cdf52faefa67cbb3133f8ee239f9c3576c3afa42b0a0c0b8a5f258e848ba3",
+      "template": "0",
+      "parameters_sha256": "8f0c04d715ce82071438857985f62efe6e9d0d5ab352325051c7499aa78574ba",
+      "split": "eval"
+    },
+    {
+      "id": "29-12",
+      "family_id": "csv-2",
+      "structure": "0-8517af907cec2382061fa322e00a16ed78e47f6bddeed2026b74ed14804d11ed",
+      "template": "0",
+      "parameters_sha256": "a7b1a2130943c6c746822b187d952ede92694e317a1cda1e714d884799773634",
+      "split": "eval"
+    },
+    {
+      "id": "29-13",
+      "family_id": "csv-9",
+      "structure": "1-20af871fac76d49278edc5ef05c47f7f6756c8ba9ff90748db19142edd58ff6f",
+      "template": "1",
+      "parameters_sha256": "f57bc37f5621f7a9262e45d2dadf80930c48c5e1e846ee35b9309a973e11154f",
+      "split": "train"
+    },
+    {
+      "id": "29-14",
+      "family_id": "csv-10",
+      "structure": "0-c8af62f4338ab86a3e79331d90ee42834c508ee06460ac26910590731af2cca5",
+      "template": "0",
+      "parameters_sha256": "2a5c371aba132fb981ec4f61c444b0f579aa02228c18b60c1ddd7863d1c6a052",
+      "split": "train"
+    },
+    {
+      "id": "29-15",
+      "family_id": "csv-8",
+      "structure": "0-0bf2bb1af0a22ccc923298067ad21ccabece50f71663979abed110a79efccf12",
+      "template": "0",
+      "parameters_sha256": "a9cfb11063b9a5a9109e193357e9e788d579106c3c133633188c8873d396b727",
+      "split": "train"
+    },
+    {
+      "id": "29-16",
+      "family_id": "csv-0",
+      "structure": "0-b1800b5ef13ab7c7561e582cce519b8f3a7aad2973e5b50e808c6da72c31208e",
+      "template": "0",
+      "parameters_sha256": "e746a1569a238663d1cba01e308abb7f812bd8133238871322c8fb8c487932e0",
+      "split": "train"
+    },
+    {
+      "id": "29-17",
+      "family_id": "csv-0",
+      "structure": "0-f8c078301db3a36138cf2e32bad906cc5c64547f2bce96eedb7171fc837a83e0",
+      "template": "0",
+      "parameters_sha256": "9afb6b4a8b4545a994bf382887954789e02b86f772bef275992d029682a44204",
+      "split": "train"
+    },
+    {
+      "id": "29-18",
+      "family_id": "csv-8",
+      "structure": "0-d7523154aae28c74e871ce433301c8d3b7058f19604fc0a07b41a9d9d47834a4",
+      "template": "0",
+      "parameters_sha256": "3a49a3a8c42319b6eb7d839e031e9e53460beb3151afc39ee63dc8064497e6c3",
+      "split": "train"
+    },
+    {
+      "id": "29-19",
+      "family_id": "csv-5",
+      "structure": "1-79901bfa0aa948b2349a2ed0997e0c76526d73e5c4c6ad17d7fd5efe0b8e104f",
+      "template": "1",
+      "parameters_sha256": "5a1f1a15f55badb387d6410ddd663034f231ecabf2f6d1753d22d4b49e530657",
+      "split": "train"
+    },
+    {
+      "id": "29-20",
+      "family_id": "csv-7",
+      "structure": "1-0eace3a9775cf0ad48a7448e23eabf8cae5017a657bb1cd6c8a6ed303056aef9",
+      "template": "1",
+      "parameters_sha256": "9916589796d8e53cd7071a6196eee7324b73499b43ad0dc9542bdd8c5f91c91c",
+      "split": "train"
+    },
+    {
+      "id": "29-21",
+      "family_id": "csv-0",
+      "structure": "0-bd3fd8edf60b3459af20a847d9b204bef63abd17c3d136f9713a139c8b247b2f",
+      "template": "0",
+      "parameters_sha256": "1b4992f94c042ccf51dae4d4f47ae69d1339872fbd3c4e49a068692065fbb1e7",
+      "split": "train"
+    },
+    {
+      "id": "29-22",
+      "family_id": "csv-3",
+      "structure": "1-da73fc4d0781a11b94e3fbd6441182d93c88a2184489ad3b83f999ad5c43b36b",
+      "template": "1",
+      "parameters_sha256": "28f13c58b134e5f20a667915f6552944f7b6bf7ee364ab125d2c4bdc32d9402f",
+      "split": "train"
+    },
+    {
+      "id": "29-23",
+      "family_id": "csv-12",
+      "structure": "0-d13a950ee3d74bcb03a77f438fcf44120aad2be5dc402188b72e863786d77593",
+      "template": "0",
+      "parameters_sha256": "42d63602dee3f9d385cb6f224c123ba3b13e6438103b5ddaf761027c3cc51e18",
+      "split": "train"
+    },
+    {
+      "id": "29-24",
+      "family_id": "csv-4",
+      "structure": "0-e998ea03196fa3508c393b517b4d957a65ee884082bd6f607edd4aad67ca44cf",
+      "template": "0",
+      "parameters_sha256": "5d9daab22e9f58906f641c820a83bebc74119a487cdb238ba9bc397a9cd055fa",
+      "split": "train"
+    },
+    {
+      "id": "29-25",
+      "family_id": "csv-5",
+      "structure": "1-e2f88c1c3b9532fc04148f4b56407108e00bd1d5ebc8401009e7024db67c3a39",
+      "template": "1",
+      "parameters_sha256": "00ddc0d413324c734e679633088db81ba456b27bff9d8f2b620fc40d1c012ecf",
+      "split": "train"
+    },
+    {
+      "id": "29-26",
+      "family_id": "csv-6",
+      "structure": "0-2b104fd88424d8ed075798a124b0dc829ff23dd2a418897305232bfc5d53931a",
+      "template": "0",
+      "parameters_sha256": "54a5f38b354125e2cce93d1263c2c506c5d8822ce6b703134866117275535971",
+      "split": "train"
+    },
+    {
+      "id": "29-27",
+      "family_id": "csv-7",
+      "structure": "1-4fc62b07277296151778f25ea97183ab1cd2758ecc9314f43d567f179ef8ff75",
+      "template": "1",
+      "parameters_sha256": "8f97f6f8c04cbe4a44c7af0eb788b7f7bba8d821c4839001a75f70b00870757c",
+      "split": "train"
+    },
+    {
+      "id": "29-28",
+      "family_id": "csv-2",
+      "structure": "0-8e9fa7ff9f8c267b30ea11ff17d04918672f79f1471f203df0cf470f4830459b",
+      "template": "0",
+      "parameters_sha256": "e9a98c3fc844924fc8dd588934814ae483ae8774493fded5ee467503b3a59a62",
+      "split": "eval"
+    },
+    {
+      "id": "29-29",
+      "family_id": "csv-10",
+      "structure": "0-479fb77651eabc75bfdecc037b7d2af395fda9c01668ac732b7d3841e33e4ab0",
+      "template": "0",
+      "parameters_sha256": "f7a3183247717b547873ead6c8f7a8330f89d6cb0b1f3513a2ab7a477eb8401e",
+      "split": "train"
+    },
+    {
+      "id": "29-30",
+      "family_id": "csv-7",
+      "structure": "1-75f65e2ec2156383c8b583052515fd401cde63fa64282043290c05c0dd824f59",
+      "template": "1",
+      "parameters_sha256": "fea08242be875a96c1440c45aa54e1040f1a98c31d8001a91239c144e3c9d53e",
+      "split": "train"
+    },
+    {
+      "id": "29-31",
+      "family_id": "csv-2",
+      "structure": "0-644916151089992c32c764231ad0a0a2e2db942e5959907cd1c339e30eded2d4",
+      "template": "0",
+      "parameters_sha256": "a3923287e3d6c47fbb44d0cb1e37e7ed74f253ee9090628e9070bf937ad241db",
+      "split": "eval"
+    },
+    {
+      "id": "29-32",
+      "family_id": "csv-2",
+      "structure": "0-8e58c4e687fc722b86399060f2c4fe7f4753526b6fd239a0e8e18e6c9dde522d",
+      "template": "0",
+      "parameters_sha256": "193afa9c043be10eb740aac4ec1b14fed8effbfd071aa0a4eee8663ac22ee914",
+      "split": "eval"
+    },
+    {
+      "id": "29-33",
+      "family_id": "csv-11",
+      "structure": "1-502e6f35c7aeffc4144a07623de9a184ac721fb295593a0339ae0ec2c04c9a43",
+      "template": "1",
+      "parameters_sha256": "9b4270a9daa342030888e0b0d421491e581e4c40a855ca0f8b5ffa834ccc1ecd",
+      "split": "eval"
+    },
+    {
+      "id": "29-34",
+      "family_id": "csv-3",
+      "structure": "1-a4947de743fd2635286ff92c5db28996e881a3013da1ff0a90819920eb23a760",
+      "template": "1",
+      "parameters_sha256": "a1cb96d914dc1cab5f6f5093fa7f20ace606ab56f071ba06c0656a103f95e6fd",
+      "split": "train"
+    },
+    {
+      "id": "29-35",
+      "family_id": "csv-11",
+      "structure": "1-1d22a673b203a24df0f5f3e95d18a77a14a822c20b4bf53015cc34b4625cd087",
+      "template": "1",
+      "parameters_sha256": "b9a4b12b2673bfda6d23835740b67366c86aeedc41cdb90800078c755d1703dd",
+      "split": "eval"
+    },
+    {
+      "id": "29-36",
+      "family_id": "csv-0",
+      "structure": "0-6bbb48d7f9bce07eb72eb08b21d288f4406f698c1fbd0d00fe51f0da8752a964",
+      "template": "0",
+      "parameters_sha256": "18d79cab253888804ec091741d59f6071d9ad3c19ff78875fb8067ee272bd814",
+      "split": "train"
+    },
+    {
+      "id": "29-37",
+      "family_id": "csv-6",
+      "structure": "0-81327cef6de82ee83ab0d3fcc2f0e95ff818f69525f580b86e7df47481f046a4",
+      "template": "0",
+      "parameters_sha256": "a37fc1259127115b4c9f9428282cb74ece816769c57c7117626361a2ed51063b",
+      "split": "train"
+    },
+    {
+      "id": "29-38",
+      "family_id": "csv-5",
+      "structure": "1-5847a869f2c3bba9777a92c3b26fa6c6fa4c91120b2a6067eb64f83654c5b01c",
+      "template": "1",
+      "parameters_sha256": "d4ebe795e0529f0f2af9eaa374ecc9a4a1f9bb67b715e000cadd4415cbbe66f8",
+      "split": "train"
+    },
+    {
+      "id": "29-39",
+      "family_id": "csv-11",
+      "structure": "1-9dc6972351fb4e3c95d4e49a11bdec8b1ae3301fb53773286ae085397a06f79b",
+      "template": "1",
+      "parameters_sha256": "18cb2a7dc9246cde116a30a48f0fc57777baf8de6a64cd200ed9577ac7f37b96",
+      "split": "eval"
+    }
+  ],
+  "excluded": [],
+  "exposure_log": []
+}
