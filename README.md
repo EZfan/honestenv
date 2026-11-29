@@ -49,32 +49,16 @@ OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment
 ```mermaid
 flowchart TD
     A([Task])
+    B["Static & Policy Gates<br/>Schema / Factory / Lint"]
+    C["Docker Runtime Gates<br/>Oracle = 1, Nop = 0"]
+    D["Pack / Verify-pack"]
+    E([CI Regression])
 
-    subgraph static["Static & Policy Gates"]
-        direction TD
-        B["Schema / Factory / Lint"]
-    end
+    F["Behavioral Counterexamples & Probes"]
+    G["Evidence Pack & Replay"]
+    F -. planned .-> G
 
-    subgraph runtime["Docker Runtime Gates"]
-        direction TD
-        C{"Oracle = 1<br/>Nop = 0"}
-    end
-
-    subgraph delivery["Packaging & CI"]
-        direction TD
-        D["Pack / Verify-pack"]
-        E([CI Regression])
-        D --> E
-    end
-
-    subgraph future["Planned Extensions"]
-        direction TD
-        F["Behavioral Counterexamples & Probes"]
-        G["Evidence Pack & Replay"]
-        F -. planned .-> G
-    end
-
-    A --> B --> C --> D
+    A --> B --> C --> D --> E
     C -. planned .-> F
     G -. planned .-> E
 
