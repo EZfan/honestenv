@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence.
 - Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison (#26).
 - Add bounded, resumable static audits and Docker/full execution tiers with budgets, repeats, and network control (#43, #45).
 - Add deterministic probes and semantic mutation operators for audit candidates (#46).

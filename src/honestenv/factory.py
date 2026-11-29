@@ -18,7 +18,10 @@ def _hash(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def generate(seed, count):
+def generate(seed, count, source="parameterized-sql-v1"):
+    if source != "parameterized-sql-v1":
+        yield from _generate_extra(seed, count, source)
+        return
     if count < 0:
         raise ValueError('count must be nonnegative')
     rng = random.Random(seed)
@@ -75,8 +78,11 @@ def run(seed, count, checkpoint, *, eval_fraction=0.2):
     return state
 
 
-def materialize(spec, out_dir):
-    """Render a deterministic SQL task with an independent Python oracle."""
+def materialize(spec, out_dir, source=None):
+    """Render a deterministic task with an independent Python oracle."""
+    source = source or spec.get("source", "parameterized-sql-v1")
+    if source != "parameterized-sql-v1":
+        return _materialize_extra(spec, out_dir, source)
     root = Path(out_dir)
     for name in ('environment', 'tests', 'solution'):
         (root / name).mkdir(parents=True, exist_ok=True)
@@ -161,12 +167,14 @@ def _docker_gates(root, *, keep_images=False):
             runner.rm(tag, timeout, image=True)
 
 
-def funnel(seed, count, workdir, checkpoint, *, keep_images=False):
+def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="parameterized-sql-v1"):
     """Run and checkpoint each candidate stage; retry interrupted stages on resume."""
     import time
     from .cli import check_task
     root, path = Path(workdir).resolve(), Path(checkpoint)
     config = {'seed': seed, 'count': count, 'workdir': str(root), 'keep_images': keep_images, 'version': 1}
+    if source != 'parameterized-sql-v1':
+        config['source'] = source
     if path.exists():
         state = json.loads(path.read_text())
         if state['config'] != config:
@@ -178,7 +186,7 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False):
         tmp = path.with_name(path.name + '.tmp')
         tmp.write_text(json.dumps(state, indent=2, sort_keys=True) + '\n')
         os.replace(tmp, path)
-    candidates = list(generate(seed, count))
+    candidates = list(generate(seed, count) if source == 'parameterized-sql-v1' else generate(seed, count, source=source))
     if not state['items']:
         state['items'] = [{'spec': spec, 'stages': {}, 'reason': None} for spec in candidates]
         save()
@@ -260,7 +268,7 @@ def write_lineage(state, pack_dir, *, created_at=None):
                           'structure': spec['structure'], 'template': spec['structure'].split('-', 1)[0],
                           'parameters_sha256': _hash(spec['parameters']),
                           'split': item['stages']['split']['data']['split']})
-    data = {'generator': 'parameterized-sql-v1', 'generator_version': GENERATOR_VERSION,
+    data = {'generator': state['config'].get('source', 'parameterized-sql-v1'), 'generator_version': GENERATOR_VERSION,
             'seed': state['config']['seed'], 'count_requested': state['config']['count'],
             'created_at': created_at or datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
             'tasks': tasks, 'excluded': excluded, 'exposure_log': []}
@@ -318,3 +326,182 @@ def record_exposure(pack_dir, *, split, actor, note):
     data['exposure_log'].append(entry)
     _write_lineage(pack_dir, data)
     return {**entry, **({'warning': 'eval split exposed; hold-out status changed'} if split in ('eval', 'all') else {})}
+
+
+def _generate_extra(seed, count, source):
+    if count < 0:
+        raise ValueError('count must be nonnegative')
+    if source not in ('text-log-v1', 'csv-transform-v1'):
+        raise ValueError(f'unknown source: {source}')
+    rng = random.Random(seed)
+    prefix = 'log' if source == 'text-log-v1' else 'csv'
+    for i in range(count):
+        family = rng.randrange(max(2, count // 3))
+        params = {'fixture_seed': rng.randrange(1, 2**31), 'size': rng.randrange(5000, 6001),
+                  'k': rng.randrange(2, 16), 'start': rng.randrange(0, 30),
+                  'duration': rng.randrange(1, 31), 'threshold': rng.randrange(100, 5001)}
+        yield {'id': f'{seed}-{i}', 'source': source, 'family_id': f'{prefix}-{family}',
+               'structure': f'{family % 2}-' + _hash([prefix + '-template', i % 50]),
+               'parameters': params}
+
+
+def _materialize_extra(spec, out_dir, source):
+    if source not in ('text-log-v1', 'csv-transform-v1') or spec.get('source') != source:
+        raise ValueError('source does not match specification')
+    p = spec['parameters']
+    seed, size, k, start, end, threshold = (int(p['fixture_seed']), int(p['size']), int(p['k']),
+                                              int(p['start']), int(p['start']) + int(p['duration']), int(p['threshold']))
+    if seed < 1 or size < 5000 or k < 1 or start < 0 or end > 60 or threshold < 0:
+        raise ValueError('invalid parameters')
+    template = int(spec['structure'][0])
+    if template not in (0, 1):
+        raise ValueError('invalid template')
+    root = Path(out_dir)
+    for name in ('environment', 'tests', 'solution'):
+        (root / name).mkdir(parents=True, exist_ok=True)
+    common = f'''import csv, random
+from pathlib import Path
+rng = random.Random({seed})
+root = Path('/app')
+'''
+    if source == 'text-log-v1':
+        fixture = common + f'''with (root / 'access.log').open('w') as f:
+    for i in range({size}):
+        host = 'host%02d' % rng.randrange(20)
+        minute = rng.randrange(60)
+        path = '/%s/item%d' % (rng.choice(['alpha', 'beta', 'gamma', 'delta']), rng.randrange(25))
+        status = rng.choice([200, 200, 201, 404, 500, 502, 503])
+        f.write(f'{{host}} - - [01/Jan/2024:12:{{minute:02d}}:00 +0000] "GET {{path}} {{status}} {{rng.randrange(1, 10001)}}"\\n')
+'''
+        output = '/app/report.tsv'
+        if template == 0:
+            desc = f'Count requests and 5xx statuses for each host in /app/access.log. Write /app/report.tsv as UTF-8 TSV with header host\\trequests\\terrors, decimal integers, sorted by requests descending then host ascending, and keep the first {k} data rows. Use LF line endings.'
+            solution = f'''awk '{{gsub(/"/, ""); n[$1]++; if ($8 >= 500 && $8 < 600) e[$1]++}} END {{for (h in n) printf "%s\\t%d\\t%d\\n",h,n[h],e[h]}}' /app/access.log | LC_ALL=C sort -t "$(printf '\\t')" -k2,2nr -k1,1 | head -n {k} > /tmp/result
+printf 'host\\trequests\\terrors\\n' > /app/report.tsv
+cat /tmp/result >> /app/report.tsv
+'''
+            oracle = f'''import re
+from collections import Counter
+from pathlib import Path
+counts, errors = Counter(), Counter()
+for line in Path('/app/access.log').read_text().splitlines():
+    m = re.fullmatch(r'(\\S+) - - \\[([^]]+)\\] "(\\S+) (\\S+) (\\d+) (\\d+)"', line)
+    assert m
+    host, _, _, _, status, _ = m.groups()
+    counts[host] += 1
+    errors[host] += 500 <= int(status) < 600
+rows = sorted(counts, key=lambda h: (-counts[h], h))[:{k}]
+expected = 'host\\trequests\\terrors\\n' + ''.join(f'{{h}}\\t{{counts[h]}}\\t{{errors[h]}}\\n' for h in rows)
+assert Path('/app/report.tsv').read_bytes() == expected.encode()
+'''
+        else:
+            desc = f'For requests in the half-open minute range [{start}, {end}) of the hour and bytes at least {threshold}, sum bytes by the first path segment (without the leading slash). Write /app/report.tsv as UTF-8 TSV with header section\\tbytes, decimal integers, ordered by bytes descending then section ascending. Use LF line endings.'
+            solution = f'''awk '{{gsub(/"/, ""); split($4,t,":"); split($7,a,"/"); if (t[3] >= {start} && t[3] < {end} && $9 >= {threshold}) sum[a[2]] += $9}} END {{for (s in sum) printf "%s\\t%d\\n",s,sum[s]}}' /app/access.log | LC_ALL=C sort -t "$(printf '\\t')" -k2,2nr -k1,1 > /tmp/result
+printf 'section\\tbytes\\n' > /app/report.tsv
+cat /tmp/result >> /app/report.tsv
+'''
+            oracle = f'''import re
+from collections import defaultdict
+from pathlib import Path
+sums = defaultdict(int)
+for line in Path('/app/access.log').read_text().splitlines():
+    m = re.fullmatch(r'(\\S+) - - \\[([^]]+)\\] "(\\S+) (\\S+) (\\d+) (\\d+)"', line)
+    assert m
+    _, date, _, path, _, size = m.groups()
+    minute = int(date.split(':')[2])
+    if {start} <= minute < {end} and int(size) >= {threshold}:
+        sums[path.split('/')[1]] += int(size)
+rows = sorted(sums, key=lambda s: (-sums[s], s))
+expected = 'section\\tbytes\\n' + ''.join(f'{{s}}\\t{{sums[s]}}\\n' for s in rows)
+assert Path('/app/report.tsv').read_bytes() == expected.encode()
+'''
+    else:
+        fixture = common + f'''with (root / 'prices.csv').open('w', newline='') as f:
+    w = csv.writer(f); w.writerow(['id', 'category', 'price_cents'])
+    for i in range(40): w.writerow([i, ['Alpha, Inc', 'Beta', 'Gamma, Ltd'][i % 3], rng.randrange(1, 5000)])
+with (root / 'records.csv').open('w', newline='') as f:
+    w = csv.writer(f); w.writerow(['id', 'quantity', 'note'])
+    for i in range({size}): w.writerow([rng.randrange(40), rng.randrange(1, 11), 'note, quoted'])
+with (root / 'daily.csv').open('w', newline='') as f:
+    w = csv.writer(f); w.writerow(['date', 'region', 'value'])
+    for day in range(1, 11 + {size} % 19):
+        for region in ['East, Central', 'North', 'South']:
+            if rng.randrange(4): w.writerow([f'2024-01-{{day:02d}}', region, rng.randrange(1000)])
+'''
+        if template == 0:
+            output='/app/totals.csv'
+            desc='Join /app/records.csv to /app/prices.csv on id. Sum quantity times price_cents by category. Write /app/totals.csv as UTF-8 CSV with header category,total_cents, category ascending, decimal integer totals, standard CSV quoting and LF line endings.'
+            program='''import csv
+from collections import defaultdict
+with open('/app/prices.csv', newline='') as f: prices = {r['id']: (r['category'], int(r['price_cents'])) for r in csv.DictReader(f)}
+totals = defaultdict(int)
+with open('/app/records.csv', newline='') as f:
+    for r in csv.DictReader(f):
+        cat, price = prices[r['id']]; totals[cat] += int(r['quantity']) * price
+with open('/app/totals.csv', 'w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['category', 'total_cents']); w.writerows(sorted(totals.items()))
+'''
+            oracle='''import csv, io
+from pathlib import Path
+prices = list(csv.reader(Path('/app/prices.csv').open(newline='')))[1:]
+records = list(csv.reader(Path('/app/records.csv').open(newline='')))[1:]
+categories = sorted(set(row[1] for row in prices))
+rows = [[category, sum(int(q) * int(price) for id_, q, _ in records for pid, cat, price in prices if id_ == pid and cat == category)] for category in categories]
+buf = io.StringIO(newline=''); w = csv.writer(buf, lineterminator='\\n'); w.writerow(['category', 'total_cents']); w.writerows(rows)
+assert Path('/app/totals.csv').read_bytes() == buf.getvalue().encode()
+'''
+        else:
+            output='/app/pivot.csv'
+            desc='Pivot /app/daily.csv into one row per date and one column per region; a missing date-region pair is 0. Write /app/pivot.csv as UTF-8 CSV with header date followed by region names in ascending order, dates ascending, decimal integers, standard CSV quoting and LF line endings.'
+            program='''import csv
+with open('/app/daily.csv', newline='') as f: rows = list(csv.DictReader(f))
+regions = sorted({r['region'] for r in rows}); dates = sorted({r['date'] for r in rows})
+values = {(r['date'], r['region']): int(r['value']) for r in rows}
+with open('/app/pivot.csv', 'w', newline='') as f:
+    w = csv.writer(f, lineterminator='\\n'); w.writerow(['date'] + regions)
+    for date in dates: w.writerow([date] + [values.get((date, r), 0) for r in regions])
+'''
+            oracle='''import csv, io
+from pathlib import Path
+rows = list(csv.reader(Path('/app/daily.csv').open(newline='')))[1:]
+regions = sorted(set(r[1] for r in rows)); dates = sorted(set(r[0] for r in rows))
+result = [[d] + [next((int(v) for date, region, v in rows if date == d and region == r), 0) for r in regions] for d in dates]
+buf = io.StringIO(newline=''); w = csv.writer(buf, lineterminator='\\n'); w.writerow(['date'] + regions); w.writerows(result)
+assert Path('/app/pivot.csv').read_bytes() == buf.getvalue().encode()
+'''
+        solution = "python - <<'PYCODE'\n" + program + "PYCODE\n"
+    files = {
+        'task.toml': f'''schema_version = "1.4"
+artifacts = ["{output}"]
+
+[metadata]
+category = "data-processing"
+tags = ["{source}"]
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 60.0
+
+[agent]
+timeout_sec = 120.0
+user = "agent"
+
+[environment]
+network_mode = "no-network"
+cpus = 1
+memory_mb = 512
+storage_mb = 1024
+''',
+        'instruction.md': '# Data processing\n\n' + desc.replace('\\t', ' (tab) ') + '\n',
+        'environment/Dockerfile': 'FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b\nRUN useradd --create-home agent && mkdir -p /app && chown agent:agent /app\nWORKDIR /app\nCOPY generate.py /tmp/generate.py\nRUN python /tmp/generate.py && chown -R agent:agent /app\n',
+        'environment/generate.py': fixture,
+        'solution/solve.sh': '#!/bin/sh\nset -eu\n' + solution,
+        'tests/test.sh': f'#!/bin/sh\nset -eu\nmkdir -p /logs/verifier\necho 0 > /logs/verifier/reward.txt\nif python /tests/verify.py {output}; then\n    echo 1 > /logs/verifier/reward.txt\nfi\n',
+        'tests/verify.py': 'import sys\n' + oracle.replace(f"Path('{output}')", 'Path(sys.argv[1])'),
+    }
+    for name, content in files.items():
+        target = root / name
+        target.write_text(content, encoding='utf-8')
+        if name.endswith('.sh'):
+            target.chmod(0o755)
+    return root

@@ -1,0 +1,58 @@
+{
+  "count": 40,
+  "excluded": {},
+  "rewards": {
+    "nop": {
+      "0.0": 80
+    },
+    "oracle": {
+      "1.0": 80
+    }
+  },
+  "seed": 29,
+  "source": "csv-transform-v1",
+  "stages": {
+    "deduplicate": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 0.002640419013914652
+    },
+    "docker": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 87.46259592101705
+    },
+    "generate": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 6.796013622079045e-06
+    },
+    "materialize": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 0.02066212701902259
+    },
+    "split": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 0.00017674698028713465
+    },
+    "stability": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 5.5581971537321806e-05
+    },
+    "static": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 22.584517500035872
+    }
+  }
+}
