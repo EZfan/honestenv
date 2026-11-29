@@ -10,7 +10,9 @@
     "command_timeout": 60,
     "output_chars": 4000,
     "prompt_version": "react-v1",
-    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/dirty-recovery"
+    "task": "packs/vertical_sql_pilot/dirty-recovery",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
   },
   "trials": [
     {
@@ -18,10 +20,10 @@
       "finish": "max-turns",
       "turns": 30,
       "tokens": {
-        "prompt": 144291,
-        "completion": 3750
+        "prompt": 139467,
+        "completion": 3659
       },
-      "wall_s": 855.8880924170007,
+      "wall_s": 849.8228979170017,
       "status": "complete"
     },
     {
@@ -32,7 +34,7 @@
         "prompt": 139467,
         "completion": 3659
       },
-      "wall_s": 495.12975229200674,
+      "wall_s": 670.4136916669959,
       "status": "complete"
     },
     {
@@ -43,7 +45,7 @@
         "prompt": 7140,
         "completion": 719
       },
-      "wall_s": 65.59112166699924,
+      "wall_s": 64.74104008400172,
       "status": "complete"
     }
   ],

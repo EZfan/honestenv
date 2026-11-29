@@ -4,9 +4,9 @@ Passes: 3/3
 
 | Trial | Reward | Finish | Turns | Prompt tokens | Completion tokens | Wall seconds |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1.0 | done | 3 | 1971 | 274 | 61.4 |
-| 2 | 1.0 | done | 3 | 1971 | 274 | 53.9 |
-| 3 | 1.0 | done | 3 | 1971 | 274 | 50.2 |
+| 1 | 1.0 | done | 3 | 1971 | 274 | 45.2 |
+| 2 | 1.0 | done | 3 | 1971 | 274 | 63.1 |
+| 3 | 1.0 | done | 3 | 1971 | 274 | 51.4 |
 
 ## Configuration
 
@@ -22,6 +22,8 @@ Passes: 3/3
   "command_timeout": 60,
   "output_chars": 4000,
   "prompt_version": "react-v1",
-  "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/joined-ledger"
+  "task": "packs/vertical_sql_pilot/joined-ledger",
+  "agent_user": "agent",
+  "docker_host": "docker.sock"
 }
 ```

@@ -10,7 +10,9 @@
     "command_timeout": 60,
     "output_chars": 4000,
     "prompt_version": "react-v1",
-    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/joined-ledger"
+    "task": "packs/vertical_sql_pilot/joined-ledger",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
   },
   "trials": [
     {
@@ -21,7 +23,7 @@
         "prompt": 1971,
         "completion": 274
       },
-      "wall_s": 61.35155929100438,
+      "wall_s": 45.15985483400436,
       "status": "complete"
     },
     {
@@ -32,7 +34,7 @@
         "prompt": 1971,
         "completion": 274
       },
-      "wall_s": 53.93917962499836,
+      "wall_s": 63.10785254199436,
       "status": "complete"
     },
     {
@@ -43,7 +45,7 @@
         "prompt": 1971,
         "completion": 274
       },
-      "wall_s": 50.22376749999967,
+      "wall_s": 51.35744920899742,
       "status": "complete"
     }
   ],

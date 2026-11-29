@@ -4,9 +4,9 @@ Passes: 3/3
 
 | Trial | Reward | Finish | Turns | Prompt tokens | Completion tokens | Wall seconds |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1.0 | max-turns | 30 | 109459 | 1951 | 536.0 |
-| 2 | 1.0 | done | 15 | 26896 | 1300 | 287.7 |
-| 3 | 1.0 | done | 15 | 27146 | 1230 | 188.7 |
+| 1 | 1.0 | max-turns | 30 | 109459 | 1951 | 535.0 |
+| 2 | 1.0 | done | 15 | 27190 | 1366 | 306.5 |
+| 3 | 1.0 | max-turns | 30 | 109459 | 1951 | 456.3 |
 
 ## Configuration
 
@@ -22,6 +22,8 @@ Passes: 3/3
   "command_timeout": 60,
   "output_chars": 4000,
   "prompt_version": "react-v1",
-  "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/precision-window"
+  "task": "packs/vertical_sql_pilot/precision-window",
+  "agent_user": "agent",
+  "docker_host": "docker.sock"
 }
 ```

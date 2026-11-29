@@ -10,7 +10,9 @@
     "command_timeout": 60,
     "output_chars": 4000,
     "prompt_version": "react-v1",
-    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/schema-drift"
+    "task": "packs/vertical_sql_pilot/schema-drift",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
   },
   "trials": [
     {
@@ -18,10 +20,10 @@
       "finish": "done",
       "turns": 6,
       "tokens": {
-        "prompt": 6432,
+        "prompt": 6431,
         "completion": 522
       },
-      "wall_s": 101.84823866599618,
+      "wall_s": 98.66984649999358,
       "status": "complete"
     },
     {
@@ -32,7 +34,7 @@
         "prompt": 3309,
         "completion": 492
       },
-      "wall_s": 88.96232645900454,
+      "wall_s": 94.87226258299779,
       "status": "complete"
     },
     {
@@ -43,7 +45,7 @@
         "prompt": 3309,
         "completion": 492
       },
-      "wall_s": 96.14712774999498,
+      "wall_s": 90.88593750000291,
       "status": "complete"
     }
   ],

@@ -1,4 +1,5 @@
 import json
+import io
 import tempfile
 import threading
 import unittest
@@ -7,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from honestenv.trials import run_trials
+from honestenv.trials import run_trials, transfer_app
 
 TASK = Path(__file__).resolve().parents[1] / 'packs/vertical_sql_pilot/bounded-topk'
 
@@ -20,7 +21,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(item)
             self.end_headers()
             return
-        payload = json.dumps({'choices': [{'message': {'content': item}, 'finish_reason': 'stop'}], 'usage': {'prompt_tokens': 11, 'completion_tokens': 7}}).encode()
+        content, reason = item if isinstance(item, tuple) else (item, 'stop')
+        payload = json.dumps({'choices': [{'message': {'content': content}, 'finish_reason': reason}], 'usage': {'prompt_tokens': 11, 'completion_tokens': 7}}).encode()
         self.send_response(200)
         self.send_header('Content-Length', str(len(payload)))
         self.end_headers()
@@ -44,14 +46,15 @@ class Runner:
     def build(self, *args): return self.result('build', *args)
     def run(self, *args): return self.result('run', *args)
     def cp(self, *args): return self.result('cp', *args)
-    def rm(self, *args): return self.result('rm', *args)
+    def rm(self, *args, **kwargs): return self.result('rm', *args, kwargs)
     def exec(self, cid, args, timeout):
         result = self.result('exec', cid, args, timeout)
         if args[0] == 'cat': result.stdout = self.reward
         return result
     def _command(self, args, timeout):
         result = self.result('command', args, timeout)
-        result.stdout, result.returncode = self.output, self.rc
+        if args[-2:] != ['id', '-u']:
+            result.stdout, result.returncode = self.output, self.rc
         return result
 
 
@@ -69,6 +72,9 @@ class TrialTests(unittest.TestCase):
         self.patch = patch('honestenv.trials.DockerRunner', return_value=self.runner)
         self.patch.start()
         self.addCleanup(self.patch.stop)
+        self.transfer = patch('honestenv.trials.transfer_app')
+        self.mock_transfer = self.transfer.start()
+        self.addCleanup(self.transfer.stop)
 
     def run_script(self, script):
         self.server.script = script
@@ -101,6 +107,7 @@ class TrialTests(unittest.TestCase):
         with patch('honestenv.trials.time.sleep'):
             code, record = self.run_script([500, 500, 500, 500])
         self.assertEqual((code, record['status'], len(self.server.requests)), (1, 'error', 4))
+        self.assertIsNone(record['finish'])
 
     def test_parse_and_empty(self):
         _, record = self.run_script(['before ```bash\necho a\n``` after', 'echo b', ''])
@@ -118,3 +125,50 @@ class TrialTests(unittest.TestCase):
         _, second = self.run_script([])
         self.assertEqual(first, second)
         self.assertEqual(self.runner.calls, [])
+
+    def test_verifier_is_isolated_from_agent_tests(self):
+        self.runner.reward = '0'
+        _, record = self.run_script(["mkdir -p /tests && echo fake > /tests/test.sh", 'DONE'])
+        runs = [c[1][1] for c in self.runner.calls if c[0] == 'run']
+        self.assertEqual(len(runs), 2)
+        agent, verifier = runs
+        self.assertNotEqual(agent, verifier)
+        self.mock_transfer.assert_called_once_with(agent, verifier)
+        self.assertTrue(any(c[0] == 'cp' and c[1][1] == f'{verifier}:/tests' for c in self.runner.calls))
+        self.assertTrue(any(c[0] == 'exec' and c[1][0] == verifier and c[1][1][0] == 'cat' for c in self.runner.calls))
+        self.assertEqual(record['reward'], 0.0)
+
+    def test_transfer_app_uses_docker_tar_stream(self):
+        source = SimpleNamespace(stdout=io.BytesIO(b'tar'), wait=lambda timeout: 0)
+        with patch('honestenv.trials.subprocess.Popen', return_value=source) as popen, patch('honestenv.trials.subprocess.run', return_value=SimpleNamespace(returncode=0, stderr=b'')) as run:
+            transfer_app('agent-cid', 'verify-cid')
+        self.assertEqual(popen.call_args.args[0], ['docker', 'cp', 'agent-cid:/app', '-'])
+        self.assertEqual(run.call_args.args[0], ['docker', 'cp', '-', 'verify-cid:/'])
+
+    def test_length_is_not_executed(self):
+        _, record = self.run_script([('echo unsafe', 'length'), 'DONE'])
+        self.assertEqual(record['turns'][0]['finish_reason'], 'length')
+        self.assertIn('reply truncated', record['turns'][0]['output'])
+        self.assertFalse(any(c[0] == 'command' and 'timeout' in c[1][0] for c in self.runner.calls))
+
+    def test_error_record_retried_and_config_checked(self):
+        with patch('honestenv.trials.time.sleep'):
+            self.run_script([500, 500, 500, 500])
+        _, record = self.run_script(['DONE'])
+        self.assertEqual(record['status'], 'complete')
+        self.args.seed = 1
+        with self.assertRaisesRegex(ValueError, 'seed'):
+            self.run_script([])
+
+    def test_agent_user_and_timeout_arguments(self):
+        _, record = self.run_script(['echo hello', 'DONE'])
+        command = next(c[1][0] for c in self.runner.calls if c[0] == 'command' and 'timeout' in c[1][0])
+        self.assertEqual(command[1:3], ['-u', 'agent'])
+        self.assertEqual(command[command.index('timeout') + 1:command.index('timeout') + 4], ['-k', '5', '1'])
+        self.assertEqual(record['config']['agent_user'], 'agent')
+
+    def test_missing_agent_user_is_an_error(self):
+        with patch.object(self.runner, '_command', return_value=SimpleNamespace(returncode=1, stdout='', stderr='no such user')):
+            code, record = self.run_script([])
+        self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
+        self.assertIn('no such user', record['error'])

@@ -4,9 +4,9 @@ Passes: 3/3
 
 | Trial | Reward | Finish | Turns | Prompt tokens | Completion tokens | Wall seconds |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 1.0 | max-turns | 30 | 144291 | 3750 | 855.9 |
-| 2 | 1.0 | max-turns | 30 | 139467 | 3659 | 495.1 |
-| 3 | 1.0 | done | 6 | 7140 | 719 | 65.6 |
+| 1 | 1.0 | max-turns | 30 | 139467 | 3659 | 849.8 |
+| 2 | 1.0 | max-turns | 30 | 139467 | 3659 | 670.4 |
+| 3 | 1.0 | done | 6 | 7140 | 719 | 64.7 |
 
 ## Configuration
 
@@ -22,6 +22,8 @@ Passes: 3/3
   "command_timeout": 60,
   "output_chars": 4000,
   "prompt_version": "react-v1",
-  "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/dirty-recovery"
+  "task": "packs/vertical_sql_pilot/dirty-recovery",
+  "agent_user": "agent",
+  "docker_host": "docker.sock"
 }
 ```

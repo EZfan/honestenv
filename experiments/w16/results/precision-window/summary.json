@@ -10,7 +10,9 @@
     "command_timeout": 60,
     "output_chars": 4000,
     "prompt_version": "react-v1",
-    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/precision-window"
+    "task": "packs/vertical_sql_pilot/precision-window",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
   },
   "trials": [
     {
@@ -21,7 +23,7 @@
         "prompt": 109459,
         "completion": 1951
       },
-      "wall_s": 535.9752149159976,
+      "wall_s": 535.0027951669981,
       "status": "complete"
     },
     {
@@ -29,21 +31,21 @@
       "finish": "done",
       "turns": 15,
       "tokens": {
-        "prompt": 26896,
-        "completion": 1300
+        "prompt": 27190,
+        "completion": 1366
       },
-      "wall_s": 287.6649793329998,
+      "wall_s": 306.48535020800045,
       "status": "complete"
     },
     {
       "reward": 1.0,
-      "finish": "done",
-      "turns": 15,
+      "finish": "max-turns",
+      "turns": 30,
       "tokens": {
-        "prompt": 27146,
-        "completion": 1230
+        "prompt": 109459,
+        "completion": 1951
       },
-      "wall_s": 188.66649258300458,
+      "wall_s": 456.26659633300005,
       "status": "complete"
     }
   ],

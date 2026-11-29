@@ -10,7 +10,9 @@
     "command_timeout": 60,
     "output_chars": 4000,
     "prompt_version": "react-v1",
-    "task": "/Users/wangcai2/orca/workspaces/honestenv/feat-w16-trials/packs/vertical_sql_pilot/bounded-topk"
+    "task": "packs/vertical_sql_pilot/bounded-topk",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
   },
   "trials": [
     {
@@ -21,7 +23,7 @@
         "prompt": 2214,
         "completion": 129
       },
-      "wall_s": 25.95405833300174,
+      "wall_s": 39.707653791003395,
       "status": "complete"
     },
     {
@@ -32,7 +34,7 @@
         "prompt": 2214,
         "completion": 129
       },
-      "wall_s": 23.490126374999818,
+      "wall_s": 28.190021125003113,
       "status": "complete"
     },
     {
@@ -43,7 +45,7 @@
         "prompt": 2214,
         "completion": 129
       },
-      "wall_s": 31.926339583005756,
+      "wall_s": 38.140954875001626,
       "status": "complete"
     }
   ],
