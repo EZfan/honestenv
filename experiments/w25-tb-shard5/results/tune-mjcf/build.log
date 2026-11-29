@@ -1,0 +1,57 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  8.704kB
+Step 1/5 : FROM python:3.13-slim-bookworm
+ ---> f0fa218d5b06
+Step 2/5 : WORKDIR /app
+ ---> Using cache
+ ---> ffee6af309a3
+Step 3/5 : RUN pip install --no-cache-dir mujoco==3.3.5
+ ---> Running in e5c938040cf4
+Collecting mujoco==3.3.5
+  Downloading mujoco-3.3.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (41 kB)
+Collecting absl-py (from mujoco==3.3.5)
+  Downloading absl_py-2.5.1-py3-none-any.whl.metadata (3.3 kB)
+Collecting etils[epath] (from mujoco==3.3.5)
+  Downloading etils-1.15.0-py3-none-any.whl.metadata (6.5 kB)
+Collecting glfw (from mujoco==3.3.5)
+  Downloading glfw-2.11.0-py2.py3-none-manylinux_2_28_aarch64.whl.metadata (5.5 kB)
+Collecting numpy (from mujoco==3.3.5)
+  Downloading numpy-2.5.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl.metadata (6.6 kB)
+Collecting pyopengl (from mujoco==3.3.5)
+  Downloading pyopengl-3.1.10-py3-none-any.whl.metadata (3.3 kB)
+Collecting fsspec (from etils[epath]->mujoco==3.3.5)
+  Downloading fsspec-2026.9.0-py3-none-any.whl.metadata (10 kB)
+Collecting typing_extensions (from etils[epath]->mujoco==3.3.5)
+  Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+Collecting zipp (from etils[epath]->mujoco==3.3.5)
+  Downloading zipp-4.1.2-py3-none-any.whl.metadata (3.6 kB)
+Downloading mujoco-3.3.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (6.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 6.3/6.3 MB 7.6 MB/s  0:00:01
+Downloading absl_py-2.5.1-py3-none-any.whl (137 kB)
+Downloading etils-1.15.0-py3-none-any.whl (177 kB)
+Downloading fsspec-2026.9.0-py3-none-any.whl (221 kB)
+Downloading glfw-2.11.0-py2.py3-none-manylinux_2_28_aarch64.whl (236 kB)
+Downloading numpy-2.5.5-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl (15.3 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.3/15.3 MB 14.4 MB/s  0:00:01
+Downloading pyopengl-3.1.10-py3-none-any.whl (3.2 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.2/3.2 MB 5.2 MB/s  0:00:00
+Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Downloading zipp-4.1.2-py3-none-any.whl (10 kB)
+Installing collected packages: pyopengl, glfw, zipp, typing_extensions, numpy, fsspec, etils, absl-py, mujoco
+
+Successfully installed absl-py-2.5.1 etils-1.15.0 fsspec-2026.9.0 glfw-2.11.0 mujoco-3.3.5 numpy-2.5.5 pyopengl-3.1.10 typing_extensions-4.16.0 zipp-4.1.2
+[91mWARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+[0m[91m
+[notice] A new release of pip is available: 26.2.2 -> 26.3
+[notice] To update, run: pip install --upgrade pip
+[0m ---> Removed intermediate container e5c938040cf4
+ ---> 3a7dfe66b10d
+Step 4/5 : COPY src/eval.py /app/eval.py
+ ---> 31726baa32bc
+Step 5/5 : COPY src/model_ref.xml /app/model_ref.xml
+ ---> 75dfd3f79606
+Successfully built 75dfd3f79606
+Successfully tagged w25s5-tune-mjcf:latest

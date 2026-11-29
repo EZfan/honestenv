@@ -1,0 +1,5 @@
+    limit_req_zone $binary_remote_addr zone=req_limit_per_ip:10m rate=100r/s;
+# limit_req_zone example rate=10r/s
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+2026/11/29 02:18:27 [notice] 384#384: signal process started

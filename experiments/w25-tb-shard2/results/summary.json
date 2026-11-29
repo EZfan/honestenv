@@ -1,0 +1,117 @@
+{
+  "distribution-search": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 0,
+      "reward": "1"
+    }
+  },
+  "dna-assembly": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 0,
+      "reward": "1"
+    }
+  },
+  "dna-insert": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 124,
+    "oracle": {
+      "rc": 0,
+      "reward": "0"
+    }
+  },
+  "extract-elf": {
+    "build_rc": 124
+  },
+  "extract-moves-from-video": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 124,
+      "reward": null
+    },
+    "skip": "oracle verifier timeout"
+  },
+  "feal-differential-cryptanalysis": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 124,
+      "reward": null
+    },
+    "skip": "oracle verifier timeout"
+  },
+  "feal-linear-cryptanalysis": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 0,
+      "reward": "1"
+    }
+  },
+  "financial-document-processor": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 124,
+      "reward": null
+    },
+    "skip": "nop verifier timeout"
+  },
+  "fix-code-vulnerability": {
+    "build_rc": 124
+  },
+  "fix-git": {
+    "build_rc": 128
+  },
+  "fix-ocaml-gc": {
+    "build_rc": 124
+  },
+  "git-leak-recovery": {
+    "build_rc": 124
+  },
+  "gpt2-codegolf": {
+    "build_rc": 124
+  },
+  "headless-terminal": {
+    "build_rc": 0,
+    "nop": {
+      "rc": 0,
+      "reward": "0"
+    },
+    "solve_rc": 0,
+    "oracle": {
+      "rc": 0,
+      "reward": "1"
+    }
+  },
+  "hf-model-inference": {
+    "build_rc": 124
+  }
+}

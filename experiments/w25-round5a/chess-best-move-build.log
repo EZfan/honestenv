@@ -1,0 +1,42 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  6.656kB
+Step 1/12 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/12 : WORKDIR /app
+ ---> Using cache
+ ---> 656c26faa17b
+Step 3/12 : RUN apt update -y
+ ---> Using cache
+ ---> bf4ab1587fe2
+Step 4/12 : RUN apt clean && apt update -y
+ ---> Using cache
+ ---> 07c168373ca5
+Step 5/12 : RUN apt install -y curl
+ ---> Using cache
+ ---> a7cc12b2a7c4
+Step 6/12 : RUN apt install -y python3-pip
+ ---> Using cache
+ ---> 7ad527056705
+Step 7/12 : RUN pip3 install pillow==11.2.1 --break-system-packages
+ ---> Using cache
+ ---> 8769dc7dc831
+Step 8/12 : RUN mkdir -p /fonts
+ ---> Using cache
+ ---> 7f01474cdca2
+Step 9/12 : RUN curl https://notofonts.github.io/symbols/fonts/NotoSansSymbols2/full/ttf/NotoSansSymbols2-Regular.ttf > /fonts/noto.ttf
+ ---> Using cache
+ ---> 2c9eba1a6fe3
+Step 10/12 : COPY make.py /app
+ ---> Using cache
+ ---> 5f29246d15b8
+Step 11/12 : RUN python3 make.py
+ ---> Using cache
+ ---> e4d068733048
+Step 12/12 : RUN rm make.py
+ ---> Using cache
+ ---> e38b39124efb
+Successfully built e38b39124efb
+Successfully tagged w25r5a-chess-best-move:latest

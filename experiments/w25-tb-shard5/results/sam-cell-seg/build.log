@@ -1,0 +1,121 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  198.7kB
+Step 1/5 : FROM python:3.11
+3.11: Pulling from library/python
+7cc60005d4b9: Pulling fs layer
+656b6c994c81: Pulling fs layer
+f0906044c4c0: Pulling fs layer
+f53dd67dbfe2: Pulling fs layer
+Digest: sha256:1829edfddfa93b381f575e89221003055b9a0b6cf03dfe786edd798bb6817e83
+Status: Downloaded newer image for python:3.11
+ ---> 1829edfddfa9
+Step 2/5 : WORKDIR /app
+ ---> Running in 908c5df63bae
+ ---> Removed intermediate container 908c5df63bae
+ ---> 705b3276be18
+Step 3/5 : RUN apt-get update &&       apt-get install -y git  tmux asciinema &&       rm -rf /var/lib/apt/lists/*
+ ---> Running in 90a503c32e7d
+Hit:1 http://deb.debian.org/debian trixie InRelease
+Get:2 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]
+Get:3 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]
+Get:4 http://deb.debian.org/debian trixie/main arm64 Packages [9615 kB]
+Get:5 http://deb.debian.org/debian trixie-updates/main arm64 Packages [1108 B]
+Get:6 http://deb.debian.org/debian-security trixie-security/main arm64 Packages [312 kB]
+Fetched 10.0 MB in 28s (360 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+git is already the newest version (1:2.47.3-0+deb13u1).
+The following additional packages will be installed:
+  libjemalloc2 python3-autocommand python3-inflect python3-jaraco.context
+  python3-jaraco.functools python3-more-itertools python3-pkg-resources
+  python3-typeguard python3-typing-extensions
+Suggested packages:
+  python3-setuptools
+The following NEW packages will be installed:
+  asciinema libjemalloc2 python3-autocommand python3-inflect
+  python3-jaraco.context python3-jaraco.functools python3-more-itertools
+  python3-pkg-resources python3-typeguard python3-typing-extensions tmux
+0 upgraded, 11 newly installed, 0 to remove and 4 not upgraded.
+Need to get 1232 kB of archives.
+After this operation, 4110 kB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian trixie/main arm64 python3-autocommand all 2.2.2-3 [13.6 kB]
+Get:2 http://deb.debian.org/debian trixie/main arm64 python3-more-itertools all 10.7.0-1 [67.4 kB]
+Get:3 http://deb.debian.org/debian trixie/main arm64 python3-typing-extensions all 4.13.2-1 [90.5 kB]
+Get:4 http://deb.debian.org/debian trixie/main arm64 python3-typeguard all 4.4.2-1 [37.3 kB]
+Get:5 http://deb.debian.org/debian trixie/main arm64 python3-inflect all 7.3.1-2 [32.4 kB]
+Get:6 http://deb.debian.org/debian trixie/main arm64 python3-jaraco.context all 6.0.1-1+deb13u1 [8492 B]
+Get:7 http://deb.debian.org/debian trixie/main arm64 python3-jaraco.functools all 4.1.0-1 [12.0 kB]
+Get:8 http://deb.debian.org/debian trixie/main arm64 python3-pkg-resources all 78.1.1-0.1 [224 kB]
+Get:9 http://deb.debian.org/debian trixie/main arm64 asciinema all 2.4.0-1 [74.4 kB]
+Get:10 http://deb.debian.org/debian trixie/main arm64 libjemalloc2 arm64 5.3.0-3 [216 kB]
+Get:11 http://deb.debian.org/debian trixie/main arm64 tmux arm64 3.5a-3 [455 kB]
+[91mdebconf: unable to initialize frontend: Dialog
+debconf: (TERM is not set, so the dialog frontend is not usable.)
+debconf: falling back to frontend: Readline
+[0m[91mdebconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+[0m[91mdebconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+[0mFetched 1232 kB in 6s (222 kB/s)
+Selecting previously unselected package python3-autocommand.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 26850 files and directories currently installed.)
+Preparing to unpack .../00-python3-autocommand_2.2.2-3_all.deb ...
+Unpacking python3-autocommand (2.2.2-3) ...
+Selecting previously unselected package python3-more-itertools.
+Preparing to unpack .../01-python3-more-itertools_10.7.0-1_all.deb ...
+Unpacking python3-more-itertools (10.7.0-1) ...
+Selecting previously unselected package python3-typing-extensions.
+Preparing to unpack .../02-python3-typing-extensions_4.13.2-1_all.deb ...
+Unpacking python3-typing-extensions (4.13.2-1) ...
+Selecting previously unselected package python3-typeguard.
+Preparing to unpack .../03-python3-typeguard_4.4.2-1_all.deb ...
+Unpacking python3-typeguard (4.4.2-1) ...
+Selecting previously unselected package python3-inflect.
+Preparing to unpack .../04-python3-inflect_7.3.1-2_all.deb ...
+Unpacking python3-inflect (7.3.1-2) ...
+Selecting previously unselected package python3-jaraco.context.
+Preparing to unpack .../05-python3-jaraco.context_6.0.1-1+deb13u1_all.deb ...
+Unpacking python3-jaraco.context (6.0.1-1+deb13u1) ...
+Selecting previously unselected package python3-jaraco.functools.
+Preparing to unpack .../06-python3-jaraco.functools_4.1.0-1_all.deb ...
+Unpacking python3-jaraco.functools (4.1.0-1) ...
+Selecting previously unselected package python3-pkg-resources.
+Preparing to unpack .../07-python3-pkg-resources_78.1.1-0.1_all.deb ...
+Unpacking python3-pkg-resources (78.1.1-0.1) ...
+Selecting previously unselected package asciinema.
+Preparing to unpack .../08-asciinema_2.4.0-1_all.deb ...
+Unpacking asciinema (2.4.0-1) ...
+Selecting previously unselected package libjemalloc2:arm64.
+Preparing to unpack .../09-libjemalloc2_5.3.0-3_arm64.deb ...
+Unpacking libjemalloc2:arm64 (5.3.0-3) ...
+Selecting previously unselected package tmux.
+Preparing to unpack .../10-tmux_3.5a-3_arm64.deb ...
+Unpacking tmux (3.5a-3) ...
+Setting up python3-more-itertools (10.7.0-1) ...
+Setting up python3-jaraco.functools (4.1.0-1) ...
+Setting up python3-jaraco.context (6.0.1-1+deb13u1) ...
+Setting up libjemalloc2:arm64 (5.3.0-3) ...
+Setting up python3-autocommand (2.2.2-3) ...
+Setting up python3-typing-extensions (4.13.2-1) ...
+Setting up tmux (3.5a-3) ...
+Setting up python3-typeguard (4.4.2-1) ...
+Setting up python3-inflect (7.3.1-2) ...
+Setting up python3-pkg-resources (78.1.1-0.1) ...
+Setting up asciinema (2.4.0-1) ...
+Processing triggers for debianutils (5.23.2) ...
+Processing triggers for libc-bin (2.41-12+deb13u5) ...
+ ---> Removed intermediate container 90a503c32e7d
+ ---> eebe3eeea2fe
+Step 4/5 : COPY resources/demo_metadata.csv /app/
+ ---> d6d2c475b0c7
+Step 5/5 : COPY resources/demo_rgb.png /app/
+ ---> 7cd38a883224
+Successfully built 7cd38a883224
+Successfully tagged w25s5-sam-cell-seg:latest

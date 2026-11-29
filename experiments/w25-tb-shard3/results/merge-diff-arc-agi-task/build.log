@@ -1,0 +1,15 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Sending build context to Docker daemon  13.82kB
+Step 1/3 : FROM ubuntu:24.04
+ ---> 562111b88caa
+Step 2/3 : WORKDIR /app
+ ---> Running in 93c4f00a7490
+ ---> Removed intermediate container 93c4f00a7490
+ ---> e6c6c91e24bf
+Step 3/3 : COPY task-deps/. .
+ ---> 9738815b1361
+Successfully built 9738815b1361
+Successfully tagged w25s3-merge-diff-arc-agi-task:latest

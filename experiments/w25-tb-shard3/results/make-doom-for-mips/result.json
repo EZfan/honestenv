@@ -1,0 +1,13 @@
+{
+  "task": "make-doom-for-mips",
+  "build_rc": 0,
+  "nop": {
+    "verifier_rc": 0,
+    "reward": "0"
+  },
+  "oracle": {
+    "solve_rc": 0,
+    "verifier_rc": 0,
+    "reward": "0"
+  }
+}

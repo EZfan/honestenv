@@ -1,0 +1,169 @@
+{
+  "reshard-c4-data": {
+    "build_rc": 124
+  },
+  "rstan-to-pystan": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 124,
+      "skip": "solve timeout"
+    }
+  },
+  "sam-cell-seg": {
+    "build_rc": 124
+  },
+  "sanitize-git-repo": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "schemelike-metacircular-eval": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "sparql-university": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "sqlite-with-gcov": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "torch-pipeline-parallelism": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "torch-tensor-parallelism": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "train-fasttext": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "tune-mjcf": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "video-processing": {
+    "build_rc": 0,
+    "nop": {
+      "verifier_rc": 0,
+      "reward": "0"
+    },
+    "oracle": {
+      "solve_rc": 0,
+      "verifier_rc": 0,
+      "reward": "1"
+    },
+    "early-exit": {
+      "verifier_rc": 0,
+      "reward": "0"
+    }
+  },
+  "vulnerable-secret": {
+    "build_rc": 1
+  },
+  "winning-avg-corewars": {
+    "build_rc": 1
+  }
+}

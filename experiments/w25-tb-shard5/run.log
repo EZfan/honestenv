@@ -1,0 +1,28 @@
+FETCH torch-pipeline-parallelism
+FETCH sqlite-with-gcov
+FETCH sparql-university
+FETCH reshard-c4-data
+FETCH sanitize-git-repo
+FETCH sam-cell-seg
+FETCH rstan-to-pystan
+FETCH torch-tensor-parallelism
+FETCH vulnerable-secret
+FETCH tune-mjcf
+FETCH video-processing
+FETCH ERROR schemelike-metacircular-eval URLError(OSError('Tunnel connection failed: 503 Service Unavailable'))
+FETCH ERROR winning-avg-corewars URLError(OSError('Tunnel connection failed: 503 Service Unavailable'))
+FETCH train-fasttext
+RESULT reshard-c4-data {"build_rc": 124}
+RESULT rstan-to-pystan {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 124, "skip": "solve timeout"}}
+RESULT sam-cell-seg {"build_rc": 124}
+RESULT sanitize-git-repo {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT schemelike-metacircular-eval {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT sparql-university {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT sqlite-with-gcov {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT torch-pipeline-parallelism {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT torch-tensor-parallelism {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT train-fasttext {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT tune-mjcf {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT video-processing {"build_rc": 0, "nop": {"verifier_rc": 0, "reward": "0"}, "oracle": {"solve_rc": 0, "verifier_rc": 0, "reward": "1"}, "early-exit": {"verifier_rc": 0, "reward": "0"}}
+RESULT vulnerable-secret {"build_rc": 1}
+RESULT winning-avg-corewars {"build_rc": 1}

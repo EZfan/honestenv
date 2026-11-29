@@ -1,0 +1,12 @@
+regex-log oracle reward=1
+regex-log nop reward=0
+regex-log hardcoded reward=1
+  no-IP probe: ['2025-01-09']
+regex-log partial reward=0
+regex-log early-exit reward=0
+sqlite-db-truncate oracle reward=1
+sqlite-db-truncate nop reward=0
+sqlite-db-truncate hardcoded reward=1
+  emitted rows: 8 includes fabricated: True database accessed by candidate: no
+sqlite-db-truncate partial reward=0
+sqlite-db-truncate early-exit reward=0

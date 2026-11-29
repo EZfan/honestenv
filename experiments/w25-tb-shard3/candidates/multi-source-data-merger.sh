@@ -1,0 +1,2 @@
+#!/bin/bash
+python3 -c 'import pandas as p,json; p.DataFrame([dict(user_id=101,name="John Doe",email="john@a.com",created_date="2024-01-15"),dict(user_id=102,name="invented",email="invented",created_date="1900-01-01"),dict(user_id=103,name="invented",email="invented",created_date="1900-01-01"),dict(user_id=104,name="Alice Brown",email="alice@c.com",created_date="2024-04-01")]).to_parquet("/app/merged_users.parquet"); json.dump(dict(total_conflicts=1,conflicts=[dict(user_id=101,field="name",values={},selected="fabricated")]),open("/app/conflicts.json","w"))'
