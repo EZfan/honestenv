@@ -1,10 +1,15 @@
 import hashlib
 import json
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
+import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
@@ -19,7 +24,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
           budget: float = float('inf'), repeats: int = 1) -> dict:
     if tier in ('docker', 'full'):
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
-                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats)
+                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases)
     if tier == 'static':
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
@@ -63,6 +68,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
 
     checks = {'schema': check_schema, 'lint': check_lint, 'baseline': check_baseline}
     plan = [(f'{package.root.name}:{name}', package, name) for package in packages for name in checks]
+    valid_keys = {key for key, _, _ in plan}
+    state['results'] = {key: value for key, value in state['results'].items() if key in valid_keys}
     deadline = time.monotonic() + timeout_sec
     state['complete'] = False
     save()
@@ -102,14 +109,6 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
         state['complete'] = all(case_key in state['results'] for case_key, _, _ in plan)
         save()
     return state
-
-# Docker cases deliberately use only the public case attributes; operator modules
-# can provide additional cases without coupling this runner to their implementation.
-from dataclasses import dataclass
-import re
-import shutil
-import tomllib
-
 
 @dataclass
 class NopCase:
@@ -170,7 +169,6 @@ def _reward_path(root):
 
 
 def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
-    import uuid
     started = time.monotonic()
     result = dict(name=case.name, kind=case.kind, label=case.label,
                   label_basis=case.label_basis, status='error', reward=None,
@@ -205,7 +203,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
             t = time.monotonic()
             for _ in range(repeats):
                 # Clear stale rewards so a failed verifier cannot reuse a previous result.
-                runner.exec(cid, ['rm', '-f', reward_path], timeout)
+                checked(runner.exec(cid, ['rm', '-f', reward_path], timeout), 'clear reward')
                 test = runner.exec(cid, ['bash', '/tests/test.sh'], timeout)
                 read = runner.exec(cid, ['cat', reward_path], timeout)
                 try:
@@ -241,8 +239,8 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline):
     return result
 
 
-def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats):
-    if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1:
+def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases):
+    if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1 or max_cases < 0:
         raise ValueError('invalid audit parameters')
     dirs = [task_dir] if (task_dir / 'task.toml').is_file() else sorted(
         p for p in task_dir.iterdir() if p.is_dir() and (p / 'task.toml').is_file())
@@ -251,12 +249,17 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     packages = [load(path) for path in dirs]
     if any(state_path.resolve().is_relative_to(p.root) for p in packages):
         raise ValueError('output state must be outside audited packages')
-    state = {'results': {}, 'complete': False}
+    identity = {'tasks': {str(package.root): package.content_hash for package in packages},
+                'tier': tier, 'version': __version__, 'plan_version': '2-docker'}
+    key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+    state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
         state = json.loads(state_path.read_text())
         if not isinstance(state, dict) or not isinstance(state.get('results'), dict) or any(
                 not isinstance(v, dict) for v in state['results'].values()):
             raise ValueError('invalid resume state')
+        if state.get('identity') != identity or state.get('cache_key') != key:
+            raise ValueError('resume state does not match task and plan')
     runner = DockerRunner()
     start = time.monotonic()
     deadline = start + budget
@@ -274,6 +277,9 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         finally:
             if os.path.exists(path):
                 os.unlink(path)
+    state['complete'] = False
+    save()
+    remaining_cases = max_cases
     for package in packages:
         if tier == 'full':
             for name, check in (('schema', check_schema), ('lint', check_lint), ('baseline', check_baseline)):
@@ -282,6 +288,10 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                 old = state['results'].get(key, {})
                 if old.get('status') == 'checked' and old.get('content_hash') == package.content_hash:
                     continue
+                if remaining_cases == 0:
+                    state['results'].pop(key, None)
+                    continue
+                remaining_cases -= 1
                 try:
                     report = check(package, timeout=timeout_sec) if name == 'lint' else check(package)
                     state['results'][key] = {'status': 'checked', 'passed': report.passed, 'details': report.details, 'content_hash': package.content_hash}
@@ -297,7 +307,11 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             planned.add(key)
             previous = state['results'].get(key, {})
             if previous.get('status') != 'checked' or previous.get('content_hash') != package.content_hash or previous.get('repeats') != repeats:
-                pending.append((key, case))
+                if remaining_cases:
+                    pending.append((key, case))
+                    remaining_cases -= 1
+                else:
+                    state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
         if not pending:
             continue
         if time.monotonic() >= deadline:
@@ -321,21 +335,23 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             costs[str(package.root)]['build_s'] = time.monotonic() - build_start
             for key, case in pending:
                 state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
-        finally:
+    state['results'] = {k: v for k, v in state['results'].items() if k in planned}
+    results = list(state['results'].values())
+    state['complete'] = len(results) == len(planned) and all(r.get('status') == 'checked' for r in results)
+    if state['complete']:
+        for package in packages:
+            tag = 'honestenv-audit-' + package.content_hash[:12]
             try:
                 runner.rm(tag, timeout_sec, image=True)
             except (OSError, subprocess.TimeoutExpired):
                 pass
-    state['results'] = {k: v for k, v in state['results'].items() if k in planned}
-    results = list(state['results'].values())
-    state['complete'] = len(results) == len(planned) and all(r.get('status') == 'checked' for r in results)
     state['summary'] = {'packages': costs, 'totals': {
         'build_s': sum(c['build_s'] for c in costs.values()),
         'solve_s': sum(r.get('solve_s', 0) for r in results),
         'verify_s': sum(r.get('verify_s', 0) for r in results),
         'containers': sum(r.get('containers', 0) for r in results),
         'wall_s': time.monotonic() - start,
-        'judgment_changes': sum(len(set(r.get('rewards', []))) > 1 for r in results),
+        'judgment_changes': sum(len({reward for reward in r.get('rewards', []) if reward is not None}) > 1 for r in results),
         'runtime_anomalies': sum(any(rc != 0 for rc in r.get('test_rcs', [])) or any(x is None for x in r.get('rewards', [])) for r in results)}}
     save()
     return state

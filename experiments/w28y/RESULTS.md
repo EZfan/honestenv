@@ -4,19 +4,19 @@ Docker host: `unix:///Users/wangcai2/.colima/honestenv/docker.sock`.
 
 | Task | Rewards (two runs) | Test exit codes | Case wall (s) |
 |---|---|---|---:|
-| bind-config | [0.0, 0.0] | [0, 0] | 0.662 |
-| cut-field | [0.0, 0.0] | [0, 0] | 0.706 |
-| date-shift | [0.0, 0.0] | [0, 0] | 0.639 |
-| invoice-cents | [0.0, 0.0] | [0, 0] | 0.669 |
-| job-order | [0.0, 0.0] | [0, 0] | 0.628 |
-| quoted-csv | [0.0, 0.0] | [0, 0] | 0.714 |
-| record-sort | [0.0, 0.0] | [0, 0] | 0.597 |
-| reservation-window | [0.0, 0.0] | [0, 0] | 0.759 |
-| text-normalize | [0.0, 0.0] | [0, 0] | 0.706 |
-| version-compare | [0.0, 0.0] | [0, 0] | 0.679 |
+| bind-config | [0.0, 0.0] | [0, 0] | 0.628 |
+| cut-field | [0.0, 0.0] | [0, 0] | 0.713 |
+| date-shift | [0.0, 0.0] | [0, 0] | 0.618 |
+| invoice-cents | [0.0, 0.0] | [0, 0] | 0.802 |
+| job-order | [0.0, 0.0] | [0, 0] | 0.705 |
+| quoted-csv | [0.0, 0.0] | [0, 0] | 0.760 |
+| record-sort | [0.0, 0.0] | [0, 0] | 0.769 |
+| reservation-window | [0.0, 0.0] | [0, 0] | 0.810 |
+| text-normalize | [0.0, 0.0] | [0, 0] | 0.608 |
+| version-compare | [0.0, 0.0] | [0, 0] | 0.589 |
 
-`audit tasks --tier docker --repeats 2`: exit 0; total wall 19.336 s; build 11.695 s; solve 0.400 s; verify 3.950 s; 10 containers; judgment changes 0; runtime anomalies 0.
+`audit tasks --tier docker --repeats 2`: exit 0; total wall 15.113 s; build 7.743 s; solve 0.430 s; verify 4.089 s; 10 containers; judgment changes 0; runtime anomalies 0.
 
-`audit tasks/version-compare --tier docker --budget 1 --repeats 2`: exit 1; nop status `budget-skipped`, complete false; build 1.094 s, total wall 1.180 s, zero containers.
+Repeating the same command with `--resume`: exit 0; build 0.000 s; wall 0.165 s. All checked cases were skipped, so this demonstrates state reuse rather than image reuse; case cost totals in the state remain historical.
 
-No audit containers or tagged images remained after the runs.
+Separate image reuse check: `audit tasks/version-compare --tier docker --repeats 2 --budget 0.1` returned exit 1 and `budget-skipped` after build 1.096 s; `docker image inspect honestenv-audit-93c298586a1a` confirmed the image remained. Running the same audit with `--resume` returned exit 0, with image lookup/build phase 0.022 s and wall 0.726 s; the runner reused the inspected image and removed it on completion.
