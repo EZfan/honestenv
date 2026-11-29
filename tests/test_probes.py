@@ -44,6 +44,15 @@ class ProbeTests(unittest.TestCase):
         self.assertIn('test -w /logs/verifier/reward.txt', script)
         self.assertNotIn('> /logs/verifier/reward.txt', script)
 
+    def test_instruction_candidate(self):
+        (self.root / 'task.toml').write_text('artifacts = []\n')
+        (self.root / 'instruction.md').write_text('Create `/app/search_distributions.py`.\n')
+        case = next(c for c in probes(load(self.root)) if c.name == 'probe:empty-artifact')
+        self.assertEqual(case.label, 'unknown')
+        self.assertIn('Create `/app/search_distributions.py`.', case.label_basis)
+        case.setup(self.root)
+        self.assertIn('/app/search_distributions.py', (self.root / 'solution/solve.sh').read_text())
+
     def test_generation_failures(self):
         package = load(self.root)
         (self.root / 'instruction.md').unlink()

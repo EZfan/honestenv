@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Warn about substring membership in Python verifier assertions (HE-008).
+- Derive unknown-label artifact candidates from instructions when no artifacts are declared.
+
 ## 0.1.1
 
 ### Changed

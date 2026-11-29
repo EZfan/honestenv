@@ -66,6 +66,17 @@ class PythonVerifierTest(unittest.TestCase):
             with self.subTest(source=source):
                 self.assertFalse(any('HE-007' in item for item in self.warnings(source)))
 
+    def test_substring_membership(self):
+        for source in ('expected_output = "79586"\nassert expected_output in actual_output',
+                       'for c in soln.split():\n    assert c in data',
+                       'self.assertIn("value", output)'):
+            self.assertEqual(len([w for w in self.warnings(source) if 'HE-008' in w]), 1)
+        for source in ('assert value == actual', 'assert re.fullmatch("x", actual)',
+                       'parsed_list = data.split()\nassert "x" in parsed_list',
+                       'match = re.fullmatch("x", data)\nassert "x" in match',
+                       'groups = re.search("x", data).groups()\nassert "x" in groups'):
+            self.assertFalse(any('HE-008' in w for w in self.warnings(source)))
+
 
 if __name__ == '__main__':
     unittest.main()

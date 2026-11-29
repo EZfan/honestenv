@@ -118,6 +118,40 @@ def python_verifier_warnings(root):
                 if (pattern is not None and text is not None and _config_text(text, assignments)
                         and not _strips_comments(text, assignments) and not _anchored_multiline(pattern, flags)):
                     warnings.append(f'HE-007: {relative}:{call.lineno}: regex may match commented configuration; strip # comments or anchor at line start with re.MULTILINE')
+            elements = {n.target.id for n in nodes if isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.target, ast.Name) and isinstance(n.iter, ast.Call) and _name(n.iter.func) == 'split'}
+            def string_value(node, seen=None):
+                seen = set() if seen is None else seen
+                if isinstance(node, ast.Constant):
+                    return isinstance(node.value, str)
+                if isinstance(node, ast.Name):
+                    if node.id in elements:
+                        return True
+                    if node.id in assignments and node.id not in seen and assignments[node.id] is not None:
+                        return string_value(assignments[node.id], seen | {node.id})
+                return False
+            def container(node, seen=None):
+                seen = set() if seen is None else seen
+                if isinstance(node, (ast.List, ast.Set, ast.Dict, ast.ListComp, ast.SetComp, ast.DictComp)):
+                    return True
+                if isinstance(node, ast.Call) and _name(node.func) in {'list', 'set', 'dict', 'split', 'splitlines', 'fullmatch', 'match', 'search', 'group', 'groups', 'loads'}:
+                    return True
+                if isinstance(node, ast.Name) and node.id in assignments and node.id not in seen and assignments[node.id] is not None:
+                    return container(assignments[node.id], seen | {node.id})
+                return False
+            assertions = [n.test for n in nodes if isinstance(n, ast.Assert)]
+            assertions += [n for n in nodes if isinstance(n, ast.Call) and _name(n.func) == 'assertIn']
+            for check in assertions:
+                if any(w.startswith(('HE-004:', 'HE-007:')) and f'{relative}:{part.lineno}:' in w for part in ast.walk(check) if hasattr(part, 'lineno') for w in warnings):
+                    continue
+                pairs = []
+                for part in ast.walk(check):
+                    if isinstance(part, ast.Compare):
+                        operands = [part.left] + part.comparators
+                        pairs.extend((operands[i], operands[i + 1]) for i, op in enumerate(part.ops) if isinstance(op, ast.In))
+                if isinstance(check, ast.Call) and _name(check.func) == 'assertIn' and len(check.args) >= 2:
+                    pairs.append((check.args[0], check.args[1]))
+                if any(string_value(left) and not container(right) for left, right in pairs):
+                    warnings.append(f'HE-008: {relative}:{check.lineno}: substring membership may accept a longer wrong value; compare complete values (strip() ==) or parse and compare per element')
             # Only report checks that actually assert stdout or file existence, not mere reads.
             calls = [node for node in nodes if isinstance(node, ast.Call)]
             call_names = {_name(call.func) for call in calls}
