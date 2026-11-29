@@ -40,9 +40,11 @@ honestenv check tasks/my-task --static-only
 | Harbor `lint` | 检查任务配置、隔离、镜像固定及常见运行风险；honestenv 复用它。 |
 | OpenEnv `openenv validate` | 校验环境结构与运行能力；Harbor 绑定支持语义检查，但执行范围取决于运行环境。 |
 | honestenv 0.1.1 | 补充工厂策略、Docker oracle/nop 门禁、检查过的快照打包与清单核验。 |
-| honestenv 规划 | 行为反例、捷径探针、证据包重放和修复后回归门禁；尚非 0.1.1 功能。 |
+| honestenv main（未发布） | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
 
 OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 固定的 Harbor 0.27.0 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
+
+OpenEnv 0.15.0 的 CLI 不加载第三方 `openenv.validation.graders` entry points：其源码中的 `GraderRegistry.load_entry_points` 没有调用者。honestenv 的 graders 在测试中直接调用。
 
 ## 工作流
 
@@ -54,13 +56,17 @@ flowchart TD
     D["Pack / Verify-pack"]
     E([CI Regression])
 
-    F["Behavioral Counterexamples & Probes"]
-    G["Evidence Pack & Replay"]
-    F -. planned .-> G
+    F["审计探针与变异<br/>audit --tier docker|full"]
+    G["Evidence-run 与 replay<br/>选定 Harbor 案例"]
+    H["对抗探索与模型试跑校准"]
+    I["修复后回归门禁自动化"]
 
     A --> B --> C --> D --> E
-    C -. planned .-> F
-    G -. planned .-> E
+    A --> F
+    A --> G
+    F -. planned .-> H
+    G -. planned .-> I
+    I -. planned .-> E
 
     classDef entry fill:#e8eef6,stroke:#526b85,color:#172b3e
     classDef gate fill:#e8f2ed,stroke:#567b69,color:#18382b
@@ -69,10 +75,12 @@ flowchart TD
     class A entry
     class B,C gate
     class D,E output
-    class F,G planned
+    class F gate
+    class G output
+    class H,I planned
 ```
 
-实线表示现有检查和 CI 的使用路径；虚线表示规划能力。当前 `verify-pack` 核验清单和内容哈希，不重放运行证据。
+实线表示现有路径，虚线表示规划能力。`evidence-run` 按[证据重放文档](docs/evidence-replay.md)中的条件保留选定的 Harbor 案例，`replay` 重跑保留的快照；`verify-pack` 单独核验清单和哈希。
 
 ## 检出示例
 
@@ -114,6 +122,9 @@ honestenv verify-pack dataset
 | `test-gates` | 检查 `tasks/` 中的任务。 |
 | `pack` | 检查私有快照并打包。 |
 | `verify-pack` | 核验清单和内容哈希，无需 Docker。 |
+| `audit` | 运行有界的静态和 Docker 审计。 |
+| `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
+| `replay` | 重放已保留的证据包。 |
 
 ## CLI
 
@@ -125,6 +136,9 @@ honestenv verify-pack dataset
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
+- `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本和 plan version；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。
+- `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` 运行选定 Harbor 案例，失败、reward 无效或结论不符时保留证据；该 flag 强制保留。目标目录不得已存在。
+- `honestenv replay <pack>` 核验快照哈希并通过 Harbor 重跑保留的案例；需自行将 reward 与原报告比较。只重放可信证据包。
 
 清单是一个 JSON 对象，其中的 `tasks` 对象以任务目录名为键。每个条目包含 `content_sha256`、`schema_version`、`checked_at`（以 `Z` 结尾的 UTC ISO-8601 时间）和 `honestenv_version`。内容哈希是对任务文件按 POSIX 相对路径排序后计算的 SHA-256。每个文件的 UTF-8 路径和文件字节分别以其长度作为前缀，长度使用 8 字节大端整数表示。摘要使用小写十六进制。比较检查报告中的 `package.content_hash` 和清单条目，可以确认两者描述的是相同的文件内容。哈希不包含权限、空目录、镜像、运行时或网络配置。打包时会检查快照的权限和内容是否在检查期间发生变化。
 
@@ -186,16 +200,19 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
+- 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
+- 从测试提取字面量采用保守规则，可能无法生成候选。
+- 需要联网安装依赖的验证器须显式指定 `--allow-network`。
 - **HE-003：**静态启发式可能误报，例如注释中的 `date`；通过检查也不能证明验证器正确。
 - **v0.1.x：**完善可复现 CLI、规则 ID 与明确的结果状态。
-- **v0.5（规划）：**版本化质量 profile、案例与证据 schema、独立兼容测试。
+- **v0.5（规划）：**版本化质量 profile 和独立兼容测试。
 - **v1.0（规划）：**探索扩展接口、迁移政策和跨实现互操作；多方采用仍需实际证据。
 
 </details>
 
 ## 状态
 
-版本 0.1.1 包含静态门禁、Docker 支持的运行时门禁、任务初始化、打包和包验证、增量 CI 检查以及十个随附任务。
+0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；此后的 main 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。
 
 ## 许可证
 

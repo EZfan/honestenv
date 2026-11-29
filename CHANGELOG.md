@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison (#26).
+- Add bounded, resumable static audits and Docker/full execution tiers with budgets, repeats, and network control (#43, #45).
+- Add deterministic probes and semantic mutation operators for audit candidates (#46).
+- Add a five-task SQL vertical pilot with reference, alternative, and counterexample solutions (#44, #47).
+- Add Python verifier and configuration-comment heuristics (#35, #40).
+- Document Terminal-Bench full-scan evidence and findings, and local dataset preparation (#34, #39, #41, #48, #49).
+
+### Changed
+
+- Improve Compose diagnostics and verifier delegation checks, and warn on unanchored grep (#30).
+- Update the bilingual README navigation and workflow diagrams (#31, #36, #37).
+
+### Fixed
+
+- Restrict date and shuf nondeterminism checks to command positions and support local exemptions (#42).
+
 ## 0.1.1
 
 ### Changed
