@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Warn about substring membership in Python verifier assertions (HE-008).
+- Derive unknown-label artifact candidates from instructions when no artifacts are declared.
 - Add versioned case records, evidence capture and replay, behavior acceptance cases, and verifier comparison (#26).
 - Add bounded, resumable static audits and Docker/full execution tiers with budgets, repeats, and network control (#43, #45).
 - Add deterministic probes and semantic mutation operators for audit candidates (#46).

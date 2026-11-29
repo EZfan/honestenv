@@ -35,6 +35,19 @@ class MutationTests(unittest.TestCase):
         self.assertEqual(labels['mutation:restore-artifact:/app/out'], 'must-reject')
         self.assertEqual(labels['mutation:boundary-nudge'], 'unknown')
 
+    def test_instruction_candidates(self):
+        (self.root / 'task.toml').write_text('artifacts = []\n')
+        (self.root / 'instruction.md').write_text('Create `/app/search_distributions.py`.\n')
+        first = mutations(load(self.root), 7)
+        second = mutations(load(self.root), 7)
+        self.assertEqual(first, second)
+        for prefix in ('remove', 'restore'):
+            case = next(c for c in first if c.name == f'mutation:{prefix}-artifact:/app/search_distributions.py')
+            self.assertEqual(case.label, 'unknown')
+            self.assertIn('Create `/app/search_distributions.py`.', case.label_basis)
+            if prefix == 'restore':
+                self.assertIn('no pre-existing file; restore is a no-op baseline', case.label_basis)
+
     def test_missing_original_is_generation_failure(self):
         (self.root / 'task.toml').write_text('artifacts = ["/app/missing"]\n')
         cases = mutations(load(self.root))

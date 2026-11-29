@@ -203,6 +203,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             checked(runner.cp(copy / 'tests', f'{cid}:/tests', timeout), 'copy tests')
             checked(runner.exec(cid, ['chmod', '+x', '/tests/test.sh'], timeout), 'chmod')
             reward_path = _reward_path(copy)
+            checked(runner.exec(cid, ['mkdir', '-p', str(Path(reward_path).parent)], timeout), 'create reward directory')
             t = time.monotonic()
             for _ in range(repeats):
                 # Clear stale rewards so a failed verifier cannot reuse a previous result.
