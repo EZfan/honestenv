@@ -52,6 +52,60 @@ timeout_sec = 30.0
                     self.assertIn('tests/test.sh:', result.details)
                     self.assertIn('-Fx', result.details)
 
+    def test_he003_commands(self):
+        original = self.script
+        unsafe = [
+            'date', 'date +%s', 'TZ=UTC date +%s', 'LC_ALL=C date',
+            'echo $RANDOM', 'echo "${RANDOM}"', 'cat /dev/urandom',
+            'cat /dev/random', 'shuf input', 'echo "$(date +%s)"',
+            'echo `date`', 'true; date', 'date -u', 'date --date=',
+            'date # honestenv-allow: HE-003 ()',
+            'date # honestenv-allow: HE-003 (   )',
+            'echo "# honestenv-allow: HE-003 (fake)"; date',
+            '# honestenv-allow: HE-003 (previous line)\ndate',
+        ]
+        safe = [
+            '# date parsing is deterministic here', 'echo "date check passed"',
+            "echo 'date'", 'echo update', 'echo shuf',
+            'date -d "2026-01-01" +%s', 'date --date="2026-01-01" +%s',
+            'TZ=UTC date --date "2026-01-01"', 'date -r /app/program.py',
+            'date --reference=/app/program.py', "echo '$RANDOM $(date)'",
+            r'echo \$RANDOM', 'echo "$(printf date)"', 'echo "$()"',
+        ]
+        for command in unsafe + safe:
+            with self.subTest(command=command):
+                self.script = original + command + '\n'
+                result = self.check()
+                self.assertEqual(result.passed, command in safe, result.details)
+                if command in unsafe:
+                    self.assertIn('HE-003: tests/test.sh:', result.details)
+                    self.assertIn('use fixed inputs', result.details)
+
+    def test_he003_local_exemption(self):
+        self.script += 'date # honestenv-allow: HE-003 (diagnostic timestamp only)\n'
+        result = self.check()
+        self.assertTrue(result.passed, result.details)
+        self.assertIn('HE-003: tests/test.sh:7: exempted', result.details)
+        self.assertIn('diagnostic timestamp only', result.details)
+        self.script += 'TZ=UTC date\n'
+        result = self.check()
+        self.assertFalse(result.passed)
+        self.assertIn('tests/test.sh:8: reward:', result.details)
+        self.assertIn('exempted', result.details)
+
+    def test_bundled_tasks_have_no_he003_findings(self):
+        from honestenv.gates.baseline import nondeterministic_material
+
+        tasks = Path(__file__).resolve().parents[1] / 'tasks'
+        packages = sorted(tasks.glob('*/tests/test.sh'))
+        self.assertEqual(len(packages), 10)
+        for script in packages:
+            with self.subTest(task=script.parent.parent.name):
+                findings, _ = nondeterministic_material(script.read_text())
+                self.assertEqual(findings, [])
+                report = check_baseline(TaskPackage(script.parent.parent, ''))
+                self.assertNotIn('HE-003:', report.details)
+
     def test_python_delegation(self):
         self.script = 'python3 /tests/grade.py\n'
         grade = self.root / 'tests/grade.py'
