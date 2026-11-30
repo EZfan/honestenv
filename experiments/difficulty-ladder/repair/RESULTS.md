@@ -5,17 +5,17 @@
 | A | a1 | Account charge report | 151 / 6 / 12 | 13 | 3/3 | False | 9 | done: 3 | 55.899 | None |
 | A | a2 | Lot inventory report | 151 / 6 / 12 | 13 | 3/3 | False | 10 | done: 3 | 82.279 | None |
 | A | a3 | Room allocation report | 154 / 6 / 12 | 13 | 3/3 | False | 9 | done: 3 | 53.229 | None |
-| B | b1 | Freight settlement report | 271 / 10 / 20 | 13 | untested | - | - | - | - | - |
+| B | b1 | Freight settlement report | 271 / 10 / 20 | 13 | 0/3 | True | 22 | done: 2, max-turns: 1 | 186.028 | trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3,14; done at turn 22; trial 2: truncated reply 9; truncated output 2,5; source read 2,3; done at turn 17; trial 3: truncated reply 10,16; truncated output 2,5; source read 2,3; command timeout 13,15; nonzero command exit 13,15; max-turns at turn 30 |
 | B | b2 | Equipment maintenance report | 254 / 10 / 19 | 13 | untested | - | - | - | - | - |
 | B | b3 | Text collection index | 245 / 10 / 16 | 13 | untested | - | - | - | - | - |
 
 ## Conclusion
 
 Rung A: 151–154 lines, 6 deviations; 9/9 solved trials, 0/3 measured probes admitted.
-Rung B: not measured.
+Rung B: 271–271 lines, 10 deviations; 0/3 solved trials, 1/1 measured probes admitted.
 
-Admitted probes: none.
-Untested probes: b1, b2, b3.
+Admitted probes: b1.
+Untested probes: b2, b3.
 
 ## Next levers
 

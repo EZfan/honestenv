@@ -76,7 +76,21 @@
     "defects": 10,
     "diff_lines": 20,
     "reference_lines": 13,
-    "solve_rate": "untested"
+    "solved": 0,
+    "solve_rate": "0/3",
+    "admitted": true,
+    "median_turns": 22,
+    "median_wall_s": 186.028,
+    "finish": {
+      "done": 2,
+      "max-turns": 1
+    },
+    "failure_modes": "trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3,14; done at turn 22; trial 2: truncated reply 9; truncated output 2,5; source read 2,3; done at turn 17; trial 3: truncated reply 10,16; truncated output 2,5; source read 2,3; command timeout 13,15; nonzero command exit 13,15; max-turns at turn 30",
+    "records_sha256": {
+      "trial-1.json": "17c3078ebddc1f27d5f17859a1475b72f71cb0ca22107b0a6cb56915ce2d84e3",
+      "trial-2.json": "3d07c7ef2f896a157504db5d50fb21b76833356652439d65bed5578153b8b45a",
+      "trial-3.json": "0733873cb933f7ed54aa0621d5c9af273b108451f06b16cd12499420816873da"
+    }
   },
   "b2": {
     "probe": "b2",
