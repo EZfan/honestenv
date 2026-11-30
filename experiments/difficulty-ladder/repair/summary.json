@@ -1,0 +1,50 @@
+{
+  "a1": {
+    "probe": "a1",
+    "rung": "A",
+    "task": "Account charge report",
+    "source_lines": 151,
+    "defects": 6,
+    "diff_lines": 12,
+    "reference_lines": 13,
+    "solve_rate": "untested"
+  },
+  "a2": {
+    "probe": "a2",
+    "rung": "A",
+    "task": "Lot inventory report",
+    "source_lines": 151,
+    "defects": 6,
+    "diff_lines": 12,
+    "reference_lines": 13,
+    "solve_rate": "untested"
+  },
+  "a3": {
+    "probe": "a3",
+    "rung": "A",
+    "task": "Room allocation report",
+    "source_lines": 154,
+    "defects": 6,
+    "diff_lines": 12,
+    "reference_lines": 13,
+    "solve_rate": "untested"
+  },
+  "b1": {
+    "probe": "b1",
+    "rung": "B",
+    "task": "Pending",
+    "solve_rate": "untested"
+  },
+  "b2": {
+    "probe": "b2",
+    "rung": "B",
+    "task": "Pending",
+    "solve_rate": "untested"
+  },
+  "b3": {
+    "probe": "b3",
+    "rung": "B",
+    "task": "Pending",
+    "solve_rate": "untested"
+  }
+}

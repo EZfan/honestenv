@@ -1,0 +1,47 @@
+{
+  "a1": {
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive": 0.0,
+    "oracle_seconds": 0.101,
+    "defect_variants": {
+      "rounding": 0.0,
+      "status": 0.0,
+      "quantity": 0.0,
+      "cap": 0.0,
+      "threshold": 0.0,
+      "duplicate": 0.0
+    },
+    "task_sha256": "d51d090c5862863ecf3f2c36188c928e7d8131bcf38edd951b5ee9538c298284"
+  },
+  "a2": {
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive": 0.0,
+    "oracle_seconds": 0.092,
+    "defect_variants": {
+      "unit": 0.0,
+      "ordering": 0.0,
+      "duplicate": 0.0,
+      "lot-order": 0.0,
+      "shortage": 0.0,
+      "discard": 0.0
+    },
+    "task_sha256": "3ebd9fa83b54aaea077e3adc2da7e389bf05a4e9158cbb4dd17b3db895a8324f"
+  },
+  "a3": {
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive": 0.0,
+    "oracle_seconds": 0.104,
+    "defect_variants": {
+      "duration": 0.0,
+      "cancelled": 0.0,
+      "adjacency": 0.0,
+      "priority": 0.0,
+      "setup": 0.0,
+      "duplicate": 0.0
+    },
+    "task_sha256": "946f5b5bdf73a71f29f221577c64b5c1b13b778d15301e9d70339e2a718bfd7c"
+  }
+}

@@ -1,0 +1,331 @@
+import argparse
+import ast
+from collections import Counter
+import difflib
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import uuid
+
+from honestenv.package import load
+from honestenv.runner import DockerRunner
+
+ROOT = Path(__file__).resolve().parent
+REPO = ROOT.parents[2]
+PROBES = ("a1", "a2", "a3", "b1", "b2", "b3")
+TITLES = {
+    "a1": "Account charge report",
+    "a2": "Lot inventory report",
+    "a3": "Room allocation report",
+    "b1": "Pending",
+    "b2": "Pending",
+    "b3": "Pending",
+}
+MODEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint"
+BASE = "http://127.0.0.1:8770/v1"
+ENV = dict(os.environ, NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
+TMP = Path('/tmp').resolve()
+RAW = TMP / "difficulty-ladder-repair-raw"
+ERRORS = TMP / "difficulty-ladder-repair-errors"
+HONESTENV = Path(sys.executable).with_name("honestenv")
+
+
+def read(path, default=None):
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def save(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2) + "\n")
+
+
+def digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def checked(result):
+    if result.returncode:
+        raise RuntimeError(result.stdout + result.stderr)
+    return result.stdout
+
+
+def check(task):
+    result = subprocess.run([str(HONESTENV), "check", str(task)], text=True, capture_output=True, env=ENV)
+    print(result.stdout, result.stderr, flush=True)
+    rewards = dict((k, float(v)) for k, v in re.findall(r"^  (oracle|nop): (?:passed|failed) - Reward ([0-9.]+);", result.stdout, re.M))
+    return result.returncode, rewards
+
+
+def repairs(task):
+    solver = (task / "solution/solve.sh").read_text()
+    line = next(line for line in solver.splitlines() if line.startswith("for name, old, new in "))
+    values = ast.literal_eval(line.removeprefix("for name, old, new in ").removesuffix(":"))
+    return solver, line, values
+
+
+def direct(task, tag, solver):
+    runner = DockerRunner()
+    cid = "repair-gate-" + uuid.uuid4().hex
+    verifier = cid + "-verify"
+    with tempfile.TemporaryDirectory(prefix="repair-gate-") as directory:
+        script = Path(directory) / "solve.sh"
+        script.write_text(solver)
+        try:
+            checked(runner.run(tag, cid, 60))
+            checked(runner.cp(script, cid + ":/tmp/solve.sh", 60))
+            start = time.monotonic()
+            solution = runner.exec(cid, ["timeout", "60", "bash", "/tmp/solve.sh"], 70)
+            elapsed = time.monotonic() - start
+            checked(runner.run(tag, verifier, 60))
+            runner.copy_app(cid, verifier)
+            runner.copy_tests(task / "tests", verifier, 60)
+            checked(runner.exec(verifier, ["bash", "/tests/test.sh"], 60))
+            reward = float(checked(runner.exec(verifier, ["cat", "/logs/verifier/reward.txt"], 60)).strip())
+            return reward, solution.returncode, round(elapsed, 3)
+        finally:
+            for name in (verifier, cid):
+                runner.rm(name, 60)
+
+
+def test_gates(probe):
+    task = ROOT / "tasks" / probe
+    rc, rewards = check(task)
+    if rc or rewards != {"oracle": 1.0, "nop": 0.0}:
+        raise RuntimeError(f"{probe}: {rc}, {rewards}")
+    with tempfile.TemporaryDirectory(prefix="repair-naive-") as directory:
+        copy = Path(directory) / probe
+        shutil.copytree(task, copy)
+        shutil.copyfile(ROOT / "naive" / f"{probe}.sh", copy / "solution/solve.sh")
+        rc, naive = check(copy)
+        if not rc or naive.get("oracle") != 0.0:
+            raise RuntimeError(f"{probe}: naive {rc}, {naive}")
+    runner = DockerRunner()
+    tag = "repair-gate-" + uuid.uuid4().hex
+    try:
+        checked(runner.build(task / "environment", tag, 600))
+        solver, line, values = repairs(task)
+        reward, rc, seconds = direct(task, tag, solver)
+        if reward != 1.0 or rc or seconds >= 5:
+            raise RuntimeError(f"{probe}: direct oracle {reward}, {rc}, {seconds}")
+        variants = {}
+        for name, _, _ in values:
+            remaining = [item for item in values if item[0] != name]
+            variant = solver.replace(line, "for name, old, new in " + repr(remaining) + ":")
+            reward, rc, duration = direct(task, tag, variant)
+            if reward != 0.0:
+                raise RuntimeError(f"{probe}: {name} variant reward {reward}")
+            if name == "performance" and rc != 124:
+                raise RuntimeError(f"{probe}: performance variant {rc}, {duration}")
+            variants[name] = reward
+            print(f"{probe} {name}: {reward}, rc={rc}, {duration}s", flush=True)
+        return dict(oracle=1.0, nop=0.0, naive=0.0, oracle_seconds=seconds,
+                    defect_variants=variants, task_sha256=load(task).content_hash)
+    finally:
+        checked(runner.rm(tag, 60, image=True))
+
+
+def gates(probes, record=False):
+    path = ROOT / "gates.json"
+    previous = read(path, {})
+    for probe in probes:
+        actual = test_gates(probe)
+        if record:
+            previous[probe] = actual
+            save(path, previous)
+        else:
+            expected = previous[probe].copy()
+            expected.pop("oracle_seconds")
+            actual.pop("oracle_seconds")
+            if expected != actual:
+                raise RuntimeError(f"{probe}: gate mismatch")
+    print("Gates verified:", ", ".join(probes), flush=True)
+
+
+def evidence(records):
+    patterns = {
+        "truncated reply": lambda t: t["finish_reason"] == "length",
+        "truncated output": lambda t: "[truncated " in t["output"],
+        "source read": lambda t: bool(re.search(r"\b(cat|sed|head|tail|nl|grep)\b", t["command"])) and "program.py" in t["command"],
+        "file append": lambda t: ">>" in t["command"],
+        "empty command": lambda t: "[no-op: empty command]" in t["output"],
+        "command timeout": lambda t: t["timed_out"],
+    }
+    out = []
+    for i, record in enumerate(records, 1):
+        if record["reward"] == 1.0:
+            continue
+        details = []
+        for label, condition in patterns.items():
+            turns = [str(t["turn"]) for t in record["turns"] if condition(t)]
+            if turns:
+                details.append(label + " " + ",".join(turns))
+        details.append(f'{record["finish"]} at turn {len(record["turns"])}')
+        out.append(f"trial {i}: " + "; ".join(details))
+    return "; ".join(out) or "None"
+
+
+def ledger():
+    by_probe = {}
+    for probe in PROBES:
+        task = ROOT / "tasks" / probe
+        paths = sorted((ROOT / "records" / probe).glob("trial-*.json"))
+        entry = {"probe": probe, "rung": probe[0].upper(), "task": TITLES[probe]}
+        if task.is_dir():
+            solver, _, values = repairs(task)
+            generator = (task / "environment/generate.py").read_text()
+            tree = ast.parse(generator)
+            source = next(ast.literal_eval(node.value.args[0]) for node in tree.body
+                          if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+                          and "program.py" in ast.unparse(node.value.func))
+            fixed = source
+            for _, old, new in values:
+                fixed = fixed.replace(old, new)
+            entry.update(source_lines=len(source.splitlines()), defects=len(values),
+                         diff_lines=sum(1 for x in difflib.ndiff(source.splitlines(), fixed.splitlines())
+                                        if x.startswith(("+ ", "- "))), reference_lines=len(solver.splitlines()))
+        if paths:
+            if [p.name for p in paths] != ["trial-1.json", "trial-2.json", "trial-3.json"]:
+                raise RuntimeError(f"{probe}: incomplete records")
+            records = [read(p) for p in paths]
+            configs = [r["config"] for r in records]
+            expected = dict(model=MODEL, base_url=BASE, trials=3, max_turns=30, max_tokens=512,
+                            temperature=0.0, seed=0, command_timeout=60, output_chars=4000)
+            if not all(r["status"] == "complete" and r["reward"] in (0.0, 1.0) for r in records):
+                raise RuntimeError(f"{probe}: incomplete trial")
+            if any(c != configs[0] for c in configs) or any(configs[0].get(k) != v for k, v in expected.items()):
+                raise RuntimeError(f"{probe}: config mismatch")
+            from honestenv.freeze import task_digest, digest_json
+            if configs[0]["task_digest"] != digest_json(task_digest(task)):
+                raise RuntimeError(f"{probe}: task digest mismatch")
+            passed = sum(r["reward"] == 1.0 for r in records)
+            entry.update(solved=passed, solve_rate=f"{passed}/3", admitted=passed <= 2,
+                         median_turns=statistics.median(len(r["turns"]) for r in records),
+                         median_wall_s=round(statistics.median(r["wall_s"] for r in records), 3),
+                         finish=dict(sorted(Counter(r["finish"] for r in records).items())),
+                         failure_modes=evidence(records), records_sha256={p.name: digest(p) for p in paths})
+        else:
+            entry.update(solve_rate="untested")
+        by_probe[probe] = entry
+    return by_probe
+
+
+def render(summary):
+    lines = ["# Repair difficulty ladder", "", "| Rung | Probe | Task | Knob (source lines / defects / changed lines) | Reference script lines | Solve rate | Admitted | Median turns | Finish | Median wall s | Failure modes |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for p in PROBES:
+        e = summary[p]
+        knob = f'{e.get("source_lines", "-")} / {e.get("defects", "-")} / {e.get("diff_lines", "-")}'
+        finish = ", ".join(f"{k}: {v}" for k, v in e.get("finish", {}).items()) or "-"
+        cells = [e["rung"], p, e["task"], knob, e.get("reference_lines", "-"), e["solve_rate"],
+                 e.get("admitted", "-"), e.get("median_turns", "-"), finish, e.get("median_wall_s", "-"),
+                 e.get("failure_modes", "-")]
+        lines.append("| " + " | ".join(map(str, cells)) + " |")
+    admitted = [p for p, e in summary.items() if e.get("admitted")]
+    untested = [p for p, e in summary.items() if e["solve_rate"] == "untested"]
+    lines.extend(["", "## Conclusion", "",
+                  "Admitted probes: " + (", ".join(admitted) or "none measured") + ".",
+                  "Untested probes: " + (", ".join(untested) or "none") + ".",
+                  "", "## Next levers", "",
+                  "Separate source size from defect count in a future controlled comparison.", ""])
+    return "\n".join(lines)
+
+
+def update(verify=False):
+    summary = ledger()
+    rendered = render(summary)
+    if verify:
+        if read(ROOT / "summary.json") != summary or (ROOT / "RESULTS.md").read_text() != rendered:
+            raise RuntimeError("Summary or table differs from records")
+        if any(e["solve_rate"] == "untested" for e in summary.values()):
+            raise RuntimeError("Untested probes")
+        print("Verified records and table:", len(summary), "probes")
+    else:
+        save(ROOT / "summary.json", summary)
+        (ROOT / "RESULTS.md").write_text(rendered)
+
+
+def wait_loaded():
+    deadline = time.monotonic() + 900
+    while True:
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(BASE + "/models", timeout=5) as response:
+                if any(m.get("loaded") is True for m in json.load(response)["data"]):
+                    return
+        except (OSError, ValueError):
+            pass
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Local model not loaded after 15 minutes")
+        time.sleep(min(60, deadline - time.monotonic()))
+
+
+def run(probes, model):
+    ERRORS.mkdir(parents=True, exist_ok=True)
+    for probe in probes:
+        task = ROOT / "tasks" / probe
+        if probe not in read(ROOT / "gates.json", {}):
+            raise RuntimeError(f"{probe}: missing successful gates")
+        if (ROOT / "records" / probe / "trial-3.json").exists():
+            continue
+        raw = RAW / probe
+        with (TMP / "difficulty-ladder-trial.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            wait_loaded()
+            with (ERRORS / f"{probe}.log").open("a") as log:
+                command = [str(HONESTENV), "trial", str(task.relative_to(REPO)), "--base-url", BASE,
+                           "--model", model, "--out", str(raw), "--trials", "3"]
+                process = subprocess.Popen(command, cwd=REPO, env=ENV, stdout=log, stderr=subprocess.STDOUT)
+                while process.poll() is None:
+                    time.sleep(10)
+                if process.returncode:
+                    raise RuntimeError(f"{probe}: trial exited {process.returncode}")
+        target = ROOT / "records" / probe
+        target.mkdir(parents=True, exist_ok=True)
+        for i in range(1, 4):
+            path = raw / f"trial-{i}.json"
+            content = path.read_text()
+            record = json.loads(content)
+            if record["status"] != "complete" or record["config"]["model"] != model:
+                raise RuntimeError(f"{probe}: invalid raw record")
+            old = '"model": ' + json.dumps(model)
+            if content.count(old) != 1:
+                raise RuntimeError(f"{probe}: unexpected model encoding")
+            (target / path.name).write_text(content.replace(old, '"model": ' + json.dumps(MODEL), 1))
+        update()
+        print("Archived", probe, flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model")
+    parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--gates", action="store_true")
+    parser.add_argument("--record-gates", action="store_true")
+    parser.add_argument("--rung", choices=["a", "b"])
+    parser.add_argument("--probe", choices=PROBES)
+    parser.add_argument("--summarize", action="store_true")
+    args = parser.parse_args()
+    probes = [p for p in PROBES if (not args.rung or p.startswith(args.rung)) and (not args.probe or p == args.probe)]
+    if args.verify_only:
+        update(verify=True)
+    elif args.gates or args.record_gates:
+        gates(probes, args.record_gates)
+    elif args.summarize:
+        update()
+    elif args.model:
+        run(probes, args.model)
+    else:
+        parser.error("--model required for trials")
+
+
+if __name__ == "__main__":
+    main()
