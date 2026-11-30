@@ -1,0 +1,63 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "27c091feb667d7c61730475f771eba25372380eef2d940e4a01b71a78173a6a9",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "tasks/date-shift",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 226,
+      "completion_tokens": 61,
+      "latency_s": 3.6671941249951487,
+      "finish_reason": "stop",
+      "command": "cat > /app/dateshift.py << 'EOF'\nfrom datetime import date, timedelta\n\ndef add_days(date_str, days):\n    d = date.fromisoformat(date_str)\n    return (d + timedelta(days=days)).isoformat()\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/dateshift.py << 'EOF'\nfrom datetime import date, timedelta\n\ndef add_days(date_str, days):\n    d = date.fromisoformat(date_str)\n    return (d + timedelta(days=days)).isoformat()\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 356,
+      "completion_tokens": 187,
+      "latency_s": 10.483644583000569,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nfrom datetime import date, timedelta\ndef add_days(date_str, days):\n    d = date.fromisoformat(date_str)\n    return (d + timedelta(days=days)).isoformat()\nprint(add_days('2024-02-28', 1))\nprint(add_days('2023-02-28', 1))\nprint(add_days('2000-02-28', 1))\nprint(add_days('1900-02-28', 1))\nprint(add_days('2024-12-31', 1))\nprint(add_days('2024-01-01', -1))\nprint(add_days('2024-03-01', -1))\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nfrom datetime import date, timedelta\ndef add_days(date_str, days):\n    d = date.fromisoformat(date_str)\n    return (d + timedelta(days=days)).isoformat()\nprint(add_days('2024-02-28', 1))\nprint(add_days('2023-02-28', 1))\nprint(add_days('2000-02-28', 1))\nprint(add_days('1900-02-28', 1))\nprint(add_days('2024-12-31', 1))\nprint(add_days('2024-01-01', -1))\nprint(add_days('2024-03-01', -1))\n\"\n2024-02-29\n2023-03-01\n2000-02-29\n1900-03-01\n2025-01-01\n2023-12-31\n2024-02-29\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 815,
+      "completion_tokens": 2,
+      "latency_s": 1.0990999589994317,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1397,
+    "completion": 250
+  },
+  "wall_s": 16.80778299999656,
+  "verify_rc": 0
+}
