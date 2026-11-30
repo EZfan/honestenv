@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 MODEL = 'Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint'
 BASE = 'http://127.0.0.1:8770/v1'
 TASKS = [('tasks/bind-config', 3), ('tasks/cut-field', 3), ('tasks/date-shift', 3), ('tasks/invoice-cents', 3), ('tasks/job-order', 3), ('tasks/quoted-csv', 3), ('tasks/record-sort', 3), ('tasks/reservation-window', 3), ('tasks/text-normalize', 3), ('tasks/version-compare', 3)]
-TASKS += [(f'packs/{pack}/{item}', 2) for pack, item in [
+TASKS += [(f'packs/{pack}/{item}', 2 if pack == 'text_log_factory' else 3) for pack, item in [
     ('vertical_sql_factory', '17-0'), ('vertical_sql_factory', '17-2'),
     ('text_log_factory', '23-0'), ('text_log_factory', '23-3'),
     ('csv_transform_factory', '29-0'), ('csv_transform_factory', '29-1')]]
@@ -84,8 +84,10 @@ def verify():
         pilot_count += len(records)
         if len(records) != 3 or any(r['status'] != 'complete' or not r['config']['model'].endswith('/Qwen3.8-27B-8bit') or r['config']['base_url'] != BASE or r['config']['max_turns'] != 30 or r['config']['temperature'] != 0.0 for r in records) or row(f'packs/vertical_sql_pilot/{folder.name}', records) not in doc:
             errors.append(f'experiments/w16/results/{folder.name} table differs')
-        elif f'| packs/vertical_sql_pilot/{folder.name} | hard | {sum(r["reward"] == 1.0 for r in records)}/3 |' not in doc:
-            errors.append(f'experiments/w16/results/{folder.name} label table differs')
+        else:
+            label = tomllib.loads((ROOT / 'packs/vertical_sql_pilot' / folder.name / 'task.toml').read_text()).get('metadata', {}).get('difficulty', 'not set')
+            if f'| packs/vertical_sql_pilot/{folder.name} | {label} | {sum(r["reward"] == 1.0 for r in records)}/3 |' not in doc:
+                errors.append(f'experiments/w16/results/{folder.name} label table differs')
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1

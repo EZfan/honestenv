@@ -42,11 +42,11 @@
     },
     {
       "task": "packs/vertical_sql_factory/17-0",
-      "trials": 2
+      "trials": 3
     },
     {
       "task": "packs/vertical_sql_factory/17-2",
-      "trials": 2
+      "trials": 3
     },
     {
       "task": "packs/text_log_factory/23-0",
@@ -58,11 +58,11 @@
     },
     {
       "task": "packs/csv_transform_factory/29-0",
-      "trials": 2
+      "trials": 3
     },
     {
       "task": "packs/csv_transform_factory/29-1",
-      "trials": 2
+      "trials": 3
     }
   ],
   "completed": [
@@ -118,12 +118,12 @@
     },
     {
       "task": "packs/vertical_sql_factory/17-0",
-      "trials": 2,
+      "trials": 3,
       "directory": "packs__vertical_sql_factory__17-0"
     },
     {
       "task": "packs/vertical_sql_factory/17-2",
-      "trials": 2,
+      "trials": 3,
       "directory": "packs__vertical_sql_factory__17-2"
     },
     {
@@ -138,12 +138,12 @@
     },
     {
       "task": "packs/csv_transform_factory/29-0",
-      "trials": 2,
+      "trials": 3,
       "directory": "packs__csv_transform_factory__29-0"
     },
     {
       "task": "packs/csv_transform_factory/29-1",
-      "trials": 2,
+      "trials": 3,
       "directory": "packs__csv_transform_factory__29-1"
     }
   ]

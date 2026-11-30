@@ -1,0 +1,63 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "8efc7d99856c701b937d260277a6f9266ea040b1463e4f176dd21d2c737c719b",
+    "pack_version": "1.0.0",
+    "prompt_version": "react-v1",
+    "task": "packs/vertical_sql_factory/17-0",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 143,
+      "completion_tokens": 59,
+      "latency_s": 3.976378333998582,
+      "finish_reason": "stop",
+      "command": "cat > /app/query.sql << 'EOF'\nSELECT user, SUM(amount) AS total\nFROM events\nGROUP BY user\nHAVING SUM(amount) >= 5991\nORDER BY total DESC, user ASC\nLIMIT 1;\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/query.sql << 'EOF'\nSELECT user, SUM(amount) AS total\nFROM events\nGROUP BY user\nHAVING SUM(amount) >= 5991\nORDER BY total DESC, user ASC\nLIMIT 1;\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 269,
+      "completion_tokens": 11,
+      "latency_s": 1.1720872500009136,
+      "finish_reason": "stop",
+      "command": "cat /app/query.sql",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/query.sql\nSELECT user, SUM(amount) AS total\nFROM events\nGROUP BY user\nHAVING SUM(amount) >= 5991\nORDER BY total DESC, user ASC\nLIMIT 1;\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 340,
+      "completion_tokens": 2,
+      "latency_s": 0.6614997500000754,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 752,
+    "completion": 72
+  },
+  "wall_s": 6.5956124999975145,
+  "verify_rc": 0
+}

@@ -3,7 +3,7 @@
 This directory contains trial records and the sample used in the calibration
 report. The sample covers every task in `tasks/`, followed by one task from
 each template in each of the three factory packs. Within each pack, the two
-selected tasks have different lineage families. The five pilot tasks in `experiments/w16/`
+selected tasks have different lineage families. Four factory tasks initially solved 2/2 have a third trial; the two text-log tasks retain two trials. The five pilot tasks in `experiments/w16/`
 are included in the report from their existing records and are not rerun.
 
 The model was Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint.

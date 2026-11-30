@@ -1,0 +1,52 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "929e5688e178e25c51b31dd8ead986800ff63971c7a3b06a4fc6745b251244e5",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "packs/multi_rule_factory/31-19",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 265,
+      "completion_tokens": 362,
+      "latency_s": 24.451125625000714,
+      "finish_reason": "stop",
+      "command": "python3 - <<'EOF'\nimport csv, json\n\ndef norm(k):\n    return k.strip().casefold()\n\ncustomers = {}\nwith open('/app/customers.csv', newline='', encoding='utf-8') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        nk = norm(row['customer_key'])\n        customers[nk] = row['region']\n\nregions = {}\norphans = 0\norphan_keys = set()\n\nwith open('/app/orders.csv', newline='', encoding='utf-8') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        nk = norm(row['customer_key'])\n        amt = int(row['amount_cents'])\n        if nk in customers:\n            reg = customers[nk]\n            if reg not in regions:\n                regions[reg] = [0, 0]\n            regions[reg][0] += 1\n            regions[reg][1] += amt\n        else:\n            orphans += 1\n            orphan_keys.add(nk)\n\nregion_list = []\nfor reg in sorted(regions.keys()):\n    o, t = regions[reg]\n    region_list.append({\"region\": reg, \"orders\": o, \"total_cents\": t})\n\nresult = {\n    \"regions\": region_list,\n    \"orphans\": orphans,\n    \"orphan_keys\": sorted(orphan_keys)\n}\n\nwith open('/app/report.json', 'w', encoding='utf-8') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 - <<'EOF'\nimport csv, json\n\ndef norm(k):\n    return k.strip().casefold()\n\ncustomers = {}\nwith open('/app/customers.csv', newline='', encoding='utf-8') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        nk = norm(row['customer_key'])\n        customers[nk] = row['region']\n\nregions = {}\norphans = 0\norphan_keys = set()\n\nwith open('/app/orders.csv', newline='', encoding='utf-8') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        nk = norm(row['customer_key'])\n        amt = int(row['amount_cents'])\n        if nk in customers:\n            reg = customers[nk]\n            if reg not in regions:\n                regions[reg] = [0, 0]\n            regions[reg][0] += 1\n            regions[reg][1] += amt\n        else:\n            orphans += 1\n            orphan_keys.add(nk)\n\nregion_list = []\nfor reg in sorted(regions.keys()):\n    o, t = regions[reg]\n    region_list.append({\"region\": reg, \"orders\": o, \"total_cents\": t})\n\nresult = {\n    \"regions\": region_list,\n    \"orphans\": orphans,\n    \"orphan_keys\": sorted(orphan_keys)\n}\n\nwith open('/app/report.json', 'w', encoding='utf-8') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 997,
+      "completion_tokens": 2,
+      "latency_s": 0.6287136659993848,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1262,
+    "completion": 364
+  },
+  "wall_s": 25.75088629200036,
+  "verify_rc": 0
+}

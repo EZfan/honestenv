@@ -1,0 +1,52 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "53f9504e0aadb0871d1834abe194e9dbd330f741770e0a9d857c9a9fd6ad7546",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "packs/multi_rule_factory/31-26",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 218,
+      "completion_tokens": 304,
+      "latency_s": 25.515066500000103,
+      "finish_reason": "stop",
+      "command": "python3 - <<'EOF'\nimport json, math, re\nfrom collections import defaultdict\n\ndata = defaultdict(list)\nwith open('/app/latency.log') as f:\n    for line in f:\n        line = line.strip()\n        if not line:\n            continue\n        fields = line.split()\n        rec = {}\n        for field in fields:\n            if '=' in field:\n                k, v = field.split('=', 1)\n                rec[k] = v\n        if rec.get('status') == 'client_error':\n            continue\n        svc = rec.get('service')\n        ms = rec.get('ms')\n        if svc is None or ms is None:\n            continue\n        try:\n            ms_int = int(ms)\n        except ValueError:\n            continue\n        data[svc].append(ms_int)\n\nresult = {}\nfor svc, vals in data.items():\n    n = len(vals)\n    if n >= 18:\n        vals.sort()\n        pos = math.ceil(0.95 * n)\n        result[svc] = vals[pos - 1]\n\nresult = {k: result[k] for k in sorted(result.keys())}\nwith open('/app/p95.json', 'w') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 - <<'EOF'\nimport json, math, re\nfrom collections import defaultdict\n\ndata = defaultdict(list)\nwith open('/app/latency.log') as f:\n    for line in f:\n        line = line.strip()\n        if not line:\n            continue\n        fields = line.split()\n        rec = {}\n        for field in fields:\n            if '=' in field:\n                k, v = field.split('=', 1)\n                rec[k] = v\n        if rec.get('status') == 'client_error':\n            continue\n        svc = rec.get('service')\n        ms = rec.get('ms')\n        if svc is None or ms is None:\n            continue\n        try:\n            ms_int = int(ms)\n        except ValueError:\n            continue\n        data[svc].append(ms_int)\n\nresult = {}\nfor svc, vals in data.items():\n    n = len(vals)\n    if n >= 18:\n        vals.sort()\n        pos = math.ceil(0.95 * n)\n        result[svc] = vals[pos - 1]\n\nresult = {k: result[k] for k in sorted(result.keys())}\nwith open('/app/p95.json', 'w') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 834,
+      "completion_tokens": 2,
+      "latency_s": 1.643167625001297,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1052,
+    "completion": 306
+  },
+  "wall_s": 28.483826125000633,
+  "verify_rc": 0
+}

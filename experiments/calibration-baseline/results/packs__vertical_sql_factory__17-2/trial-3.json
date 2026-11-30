@@ -1,0 +1,52 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "2c961ad726bcd86c66f816392aa5dcbb9462afef6fd4e18c5bacfd4567321a53",
+    "pack_version": "1.0.0",
+    "prompt_version": "react-v1",
+    "task": "packs/vertical_sql_factory/17-2",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 161,
+      "completion_tokens": 96,
+      "latency_s": 6.140922791000776,
+      "finish_reason": "stop",
+      "command": "cat > /app/query.sql <<'EOF'\nSELECT e.user, e.day, SUM(e2.amount) AS rolling\nFROM events e\nJOIN events e2\n  ON e2.user = e.user\n AND e2.day BETWEEN e.day - 56 AND e.day\nGROUP BY e.user, e.day\nHAVING SUM(e2.amount) >= 442\nORDER BY e.user, e.day;\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/query.sql <<'EOF'\nSELECT e.user, e.day, SUM(e2.amount) AS rolling\nFROM events e\nJOIN events e2\n  ON e2.user = e.user\n AND e2.day BETWEEN e.day - 56 AND e.day\nGROUP BY e.user, e.day\nHAVING SUM(e2.amount) >= 442\nORDER BY e.user, e.day;\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 361,
+      "completion_tokens": 2,
+      "latency_s": 0.7858187080018979,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 522,
+    "completion": 98
+  },
+  "wall_s": 7.688405666998733,
+  "verify_rc": 0
+}

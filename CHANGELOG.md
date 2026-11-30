@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add per-task model trial records, difficulty admission decisions and a resumable runner covering all 40 multi-rule tasks ([#73](https://github.com/EZfan/honestenv/pull/73)).
 - Add the multi-rule factory source and 40-task pack (`packs/multi_rule_factory`), with rule decisiveness and fixture integrity checks and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
 
 - Publish the SQL dataset `D11PMINDER/honestenv-sql-vertical` on Hugging Face ([#69](https://github.com/EZfan/honestenv/pull/69)).

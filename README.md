@@ -91,7 +91,7 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/): 40 multi-rule tasks; see the [quality card](docs/multi-rule-quality-card.md).
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the repository files are byte-for-byte identical to `datasets/honestenv-sql-vertical/`, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the four published files are byte-for-byte identical to their counterparts in `datasets/honestenv-sql-vertical/` (the Hub also has a platform-provided `.gitattributes`). The dataset is built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
 
 ## Checkout examples
 
@@ -144,7 +144,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 
 ## CLI reference
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks; difficulty labels need recalibration. The [calibration report](docs/difficulty-calibration.md) covers all built-in tasks and a factory sample. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
 
 <details>
 <summary>Command and manifest details</summary>
@@ -243,7 +243,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
-- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete; difficulty labels need recalibration. The [calibration report](docs/difficulty-calibration.md) covers all built-in tasks and a factory sample.
+- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.
@@ -267,4 +267,4 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 
 [Contributing](CONTRIBUTING.md) | [Changelog](CHANGELOG.md) | [Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md)
 
-[Terminal-Bench 2.1 evidence index](experiments/README.md)
+[Experiment evidence index](experiments/README.md)
