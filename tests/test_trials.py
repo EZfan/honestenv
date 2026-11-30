@@ -108,6 +108,15 @@ class TrialTests(unittest.TestCase):
         self.assertIn('repeated', (self.args.out / 'summary.md').read_text())
         self.assertEqual(record['config']['stop_after_identical'], 3)
 
+    def test_repeated_empty_commands_do_not_stop(self):
+        self.args.stop_after_identical, self.args.max_turns = 3, 4
+        code, record = self.run_script([('echo unsafe', 'length')] * 3 + ['DONE'])
+        self.assertEqual((code, record['finish'], len(record['turns']), record['reward']), (0, 'done', 4, 1.0))
+        self.assertTrue(any(c[0] == 'exec' and c[1][1][0] == 'cat' for c in self.runner.calls))
+        self.args.out = self.args.out / 'empty'
+        _, record = self.run_script([''] * 3 + ['DONE'])
+        self.assertEqual((record['finish'], len(record['turns'])), ('done', 4))
+
     def test_repeated_different_outputs(self):
         self.args.stop_after_identical, self.args.max_turns = 3, 5
         self.runner.outputs = list('abcde')
