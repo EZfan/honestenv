@@ -146,7 +146,7 @@ honestenv verify-pack dataset
 
 ## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/pilot-model-trials/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。冻结、校验、修订和撤回见[版本治理](docs/pack-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。`--stop-after-identical N`（N ≥ 2）在连续 N 轮发送同一条命令并得到同一输出时结束试验，记录 `finish = "repeated"`，验证器照 `DONE` 之后的流程运行。带该开关的记录不与跑满轮数的记录合并统计，因为模型若在后续轮次改变做法，得分可能不同。[模型试验结果](experiments/pilot-model-trials/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。冻结、校验、修订和撤回见[版本治理](docs/pack-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
