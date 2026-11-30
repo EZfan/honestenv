@@ -92,7 +92,7 @@ flowchart TD
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `D11PMINDER/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[发布指南](docs/hf-dataset.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已发布在 [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical)；仓库文件与 `datasets/honestenv-sql-vertical/` 逐字节相同。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[发布指南](docs/hf-dataset.md)。
 
 ## 检出示例
 
