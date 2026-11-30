@@ -14,21 +14,29 @@ MULTI_RULE_DOCUMENTS = (
 )
 DOCUMENTS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
-    "docs/factory-openenv-preview.md", "docs/w17-pack-quality-card.md",
-    "docs/w23-scale-quality-card.md", "docs/difficulty-calibration.md",
+    "docs/factory-openenv-preview.md", "docs/sql-pack-quality-card.md",
+    "docs/factory-scale-quality-card.md", "docs/difficulty-calibration.md",
     "experiments/calibration-baseline/README.md",
     "docs/multi-rule-quality-card.md", "experiments/multi-rule/RESULTS.md", "packs/README.md",
     "experiments/README.md", "docs/hf-dataset.md",
     "docs/behavior-acceptance.md", "docs/verifier-comparison.md",
-    "experiments/w25-issues/RESULTS.md", "experiments/w25-tb-shard4/REPORT.md",
-    "experiments/w28y/RESULTS.md",
-    "experiments/w25-tb-shard2/REPORT.md", "experiments/w25-tb-shard3/REPORT.md",
-    "experiments/w25-tb-shard5/REPORT.md", "experiments/w29y/RESULTS.md",
-    "experiments/w25-tb-shard1/REPORT.md",
+    "experiments/terminal-bench-issue-audit/RESULTS.md", "experiments/terminal-bench-shard4/REPORT.md",
+    "experiments/verifier-boundary-rewards/RESULTS.md",
+    "experiments/terminal-bench-shard2/REPORT.md", "experiments/terminal-bench-shard3/REPORT.md",
+    "experiments/terminal-bench-shard5/REPORT.md", "experiments/factory-sample-funnel/RESULTS.md",
+    "experiments/terminal-bench-shard1/REPORT.md",
+    "docs/evidence-replay.md", "docs/pack-versioning.md",
+    "experiments/factory-scale-funnel/RESULTS.md", "experiments/pilot-replay/RESULTS.md",
+    "experiments/sql-dataset-validation/RESULTS.md", "experiments/sql-pack-funnel/RESULTS.md",
+    "experiments/terminal-bench-round4/REPORT.md", "experiments/terminal-bench-round5a/REPORT.md",
+    "experiments/terminal-bench-round5b/REPORT.md", "experiments/terminal-bench-round5c/REPORT.md",
+    "experiments/terminal-bench-round6/REPORT.md", "experiments/verifier-boundary-candidates/RESULTS.md",
+    "experiments/verifier-boundary-candidates/tasks/README.md",
+    "experiments/verifier-boundary-candidates/tasks/polyglot-c-py/README.md",
     *MULTI_RULE_DOCUMENTS,
 )
 PATTERN = re.compile(
-    r"(?<![\w/])W-?\d{2}\b|(?<![-\w])(?:workers?|workstreams?|work\s+streams?|worker_id|subagents?)(?![\w\x27])|dispatch:|"
+    r"(?<![A-Za-z0-9_])[wW]-?\d{2}(?:(?-i:[a-z][a-z0-9]*)|(?![A-Za-z0-9]))|(?<![-\w])(?:workers?|workstreams?|work\s+streams?|worker_id|subagents?)(?![\w\x27])|dispatch:|"
     r"(?<![\w])coordinators?(?![\w])|协调者|"
     r"(?<![\w|])owners?(?![\w|])|Codex|\x2fUsers\x2f|\x2fprivate\x2f(?:tmp|var)|\x2fvar\x2ffolders\x2f|wang\x63ai2|(?:docker|podman)\.sock|coli\x6da|"
     r"unix://[^\s]+\.sock|"
@@ -57,16 +65,18 @@ class PublicDocsTest(unittest.TestCase):
 
     def test_legitimate_examples_do_not_match(self):
         examples = (
+            "Qwen3.8-27B-8bit", "gpt-6.2-" "sol", "sha256", "0.5.2", "python3.12", "arm64", "x86_64", "2026-11-30", "127.0.0.1:8770", "#64", "PR #73", "RFC 9110", "W3C", "W16A16", "UTF-8", "seed 17", "30 turns", "3/3", "D11PMINDER/honestenv-sql-vertical",
+            "experiments/pilot-replay/run.py", "experiments/sql-pack-funnel/run.py", "experiments/factory-scale-funnel/run.py", "experiments/sql-dataset-validation/RESULTS.md", "experiments/verifier-boundary-candidates/RESULTS.md", "experiments/verifier-boundary-rewards/RESULTS.md", "experiments/factory-sample-funnel/RESULTS.md", "experiments/terminal-bench-round4/REPORT.md", "experiments/terminal-bench-shard1/REPORT.md", "docs/pack-versioning.md",
             "[#52](https://github.com/EZfan/honestenv/pull/52)",
             "See issue #27", "/app", "/app/result.json", "/workspace/output",
             "git worktree add --worktree example", "a task is checked",
             "|owner|status|", "--workers 4", "[--workers N]", "`--workers`", "task.toml",
-            "docs/w17-pack-quality-card.md", "experiments/w23/RESULTS.md",
+            "docs/sql-pack-quality-card.md", "experiments/factory-scale-funnel/RESULTS.md",
             "v0.2.0", "2026-11-29", "harbor>=0.27.0,<1.0",
             "honestenv audit tasks --out state.json", "Docker", "OpenEnv",
             "factory", "workerless", "worker_identifier", "workflow stream", "ownership", "PR #60", "Issue #15",
             "/app/report.tsv", "PR #57", "task", "agent", "workspace",
-            "openenv/OpenEnv#1762", "experiments/w16/README.md",
+            "openenv/OpenEnv#1762", "experiments/pilot-model-trials/README.md",
             "merge", "item", "acceptance", "a slice of bread", "dispatch",
             "item 4 of the list", "the workers' logs", "the boss", "orchestra", "home directory", "coordinatorless",
         )
@@ -76,7 +86,7 @@ class PublicDocsTest(unittest.TestCase):
                 self.assertIsNone(PATTERN.search(example))
 
     def test_internal_examples_match(self):
-        for example in ("wangcai2", "/private/var/folders/x", "unix:///x/custom.sock", "W23", "worker", "协调者", "owner", "Codex",
+        for example in ("experiments/w29x/run.py", "docs/w24-versioning.md", "W28-X", "w25-round6", "/tmp/w25r4-docker", "wangcai2", "/private/var/folders/x", "unix:///x/custom.sock", "W23", "worker", "协调者", "owner", "Codex",
                         "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书",
                         "The workers finished the audit.", "The coordinator approved it.",
                         "The owners reviewed it.", "See W-23 for details.",
@@ -150,7 +160,7 @@ class PublicPathsTest(unittest.TestCase):
             "<docker-daemon>", "/app", "/tests", "/logs/verifier/reward.txt",
             "/tmp/honestenv-acceptance", "/tmp/honestenv-comparison", "/app/query.sql",
             "/app/scores.sqlite", "/tmp/candidate.sh", "/app/results.json",
-            "experiments/w29x/run.py", "packs/vertical_sql_pilot/precision-window",
+            "experiments/pilot-replay/run.py", "packs/vertical_sql_pilot/precision-window",
             "src/honestenv/cli.py", "pyproject.toml", "DOCKER_BUILDKIT=1",
         )
         self.assertGreaterEqual(len(examples), 20)

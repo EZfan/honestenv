@@ -1,19 +1,19 @@
 {
   "schema": 1,
   "pack": "vertical_sql_pilot",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "frozen_on": "2026-11-30",
   "honestenv_version": "0.2.0",
   "generator": null,
   "tasks": {
-    "bounded-topk": "4d96352e2b45146f5824020ac2910b9f7ebcf4d602e5b486217e994ebca44e9f",
-    "dirty-recovery": "4f35038c5e72731ffba12db7d8ff7f81b08245653ccfab3ebd3f8039290308f6",
-    "joined-ledger": "d3c762a4a944d2b6f954a44fe979429cb1b8cce8cd5177399b3f99cd2e198052",
-    "precision-window": "bd5cbbc142beb8c9cdf7645ca8104f9fbab9e6a2223b6e27d8956f38781b1e62",
-    "schema-drift": "3d238c5afa49fc29e115919dd9413ad1297dbbeb659d001231cf0b7ec54697d5"
+    "bounded-topk": "4502b7796b42c2f2c90ba2a664c7851fe99c2cb53dae6c1e48be5e56ef6b406a",
+    "dirty-recovery": "907f249f47f8fbaa648ee3792656ef2541f051609f6aa88ca94105848a595c29",
+    "joined-ledger": "a64227beac98344971b86dce06c353181767d4d87c6e39c1c68c31b9f6799bea",
+    "precision-window": "75b1712fe41c86d5a0c50c74ef6121ce6d6d4aaa61ea030a70f5f5331123f1b3",
+    "schema-drift": "91a6ee6ab88f8d052626772dc7f69a25e18c99d90a3310dc93ddfdec2a175d31"
   },
   "files": {
-    "bounded-topk/audit/REPLAY.md": "8d1cf421537f28aae3514bf07107cefc52e8a99de627c1574061a46870213745",
+    "bounded-topk/audit/REPLAY.md": "4bb8cab58b3da5503722f0ac62edb1504cb846f14d2ae111ad957e463764d75a",
     "bounded-topk/audit/alternative.sql": "8b4ae96ff180ebca41e655e90776f67577e56dcc48468c29d1586454d1691708",
     "bounded-topk/audit/counterexample.sql": "4c18942e0c5c89d3122c251c8389d6efc740a919ee42b31b8151f6960836d1a3",
     "bounded-topk/environment/Dockerfile": "f247690950a1cbf4ec4bfbcb0f1f3dc608162dde93d74f4ff276e5b61bc99fac",
@@ -24,7 +24,7 @@
     "bounded-topk/task.toml": "737523d926d1cfc4001f6ac7e1566fcac0379d30867a9701e982cf3eb7c2caa0",
     "bounded-topk/tests/test.sh": "86bae065a9a8bb69f8b61e546155c2aa81327a8fa62644577258ea8790ec8640",
     "bounded-topk/tests/verify.py": "75a9648b096bde861a338371bd961269ad823993d1c087826805774ffdda600b",
-    "dirty-recovery/audit/REPLAY.md": "cc5e6ddc09e694bd4bdaae55a4df2eaf6f2392a8e5a91433c5b854cff1f39e01",
+    "dirty-recovery/audit/REPLAY.md": "4513577436920eda4e41679f7fee6a7ecda739ade3944e32ca17afdc54da87e7",
     "dirty-recovery/audit/alternative.sh": "c510fac96b816374fa3c0dee6e225ea7078bc2e2f421d1c20521fbfc920958ff",
     "dirty-recovery/audit/counterexample.sh": "9180635eb09bcd88ef83a08aec9b778bb22e71be335f345c10c4d6af438b351b",
     "dirty-recovery/environment/Dockerfile": "fb1fc03b8324cb97d60d5cbba9d025b0e8b6f85cd28e79a3c899df1742f25295",
@@ -35,7 +35,7 @@
     "dirty-recovery/task.toml": "a43ecc0edac464aa9d8bdce0e76067092bc324d89072af40ec24a9110f9c9440",
     "dirty-recovery/tests/test.sh": "7c5b76bf72ee41fcf976e88ff79a89466e358421015f20794ec30ea7850aef13",
     "dirty-recovery/tests/verify.py": "4539d8698cea463d773112261bae68603a2590aafb52599a99400bd4bdf93b06",
-    "joined-ledger/audit/REPLAY.md": "837bd04b9e50a873177966bad66f37cd902e82096ba746b9cfca71f5a769f0e3",
+    "joined-ledger/audit/REPLAY.md": "4362f8e80d4a38a8c8530875268db2cf7960e1f41d6294635448e60bec8a17c9",
     "joined-ledger/audit/alternative.sh": "5a9514f0fad4034deef7743e0672c51f4d08b00528e29211a8f96a0fc4d1fd25",
     "joined-ledger/audit/counterexample.sh": "ebbb1263f5908e6a19da3dd676ab572039a8465bc8344f8e08c57a5c914efeb5",
     "joined-ledger/environment/Dockerfile": "8bed44dccd78c7cb902e9010bb552bdff8f80c1be6b3aaa28a2d7a9929f48f3f",
@@ -46,7 +46,7 @@
     "joined-ledger/task.toml": "e4d98c864c35eee79282e79644c404d28dcaf687f34015ea9f264f95f347e241",
     "joined-ledger/tests/test.sh": "b589bdf0561633537173b9ba10682712889007460e5111aa45c0be324a8135ae",
     "joined-ledger/tests/verify.py": "31fe60ac096e17a6b4454600053eab0f3de5d7e5dc07dc2c5b7c13ea5a140243",
-    "precision-window/audit/REPLAY.md": "4dce3a5ac7994df2876c643464762b090a154af2c3b128c26cd43f82c09a223c",
+    "precision-window/audit/REPLAY.md": "448525f4217f33fbb17793ff172be8c6d874172dd9a1c7233b6f2cb77ca9a029",
     "precision-window/audit/alternative.sql": "94837d995267c20d0016ae3cc96d709b0cf8d8119c2958bc60ace026132211b8",
     "precision-window/audit/counterexample.sql": "be1571855c5b00bce7077d7b8b0552613580045acf6eb37b3f189075da14bf53",
     "precision-window/environment/Dockerfile": "6a7afad5a6f043c9fdee2b823dcb08b717713d009d393beae66d1fc556421bf0",
@@ -57,7 +57,7 @@
     "precision-window/task.toml": "737523d926d1cfc4001f6ac7e1566fcac0379d30867a9701e982cf3eb7c2caa0",
     "precision-window/tests/test.sh": "86bae065a9a8bb69f8b61e546155c2aa81327a8fa62644577258ea8790ec8640",
     "precision-window/tests/verify.py": "d00767efec514897f678a60f373b17f2213a8c25a075d036245e3fcaab78f37f",
-    "schema-drift/audit/REPLAY.md": "71555bf04541ce4ed1e57ae9ae8c9f1a8a0dfcb0740b731b861c0de89139b869",
+    "schema-drift/audit/REPLAY.md": "70c999f3896d7486881791a0b5ab16a1155b7c77cce4da0a41ea8c576ed5c349",
     "schema-drift/audit/alternative.sh": "6a026ee95ca387bc6d986b1e150666a83f64cb15fa43dad521a3f6d26f9f1dcb",
     "schema-drift/audit/counterexample.sh": "0299125f9c53e6a425d298bc29556ae245b7c30a3cb928445f116685c70a4e50",
     "schema-drift/environment/Dockerfile": "a43d2099a130857d6881b5e19e0ede9d6fd975b1566a86180da59d1c0e90b0ff",
@@ -75,6 +75,19 @@
       "previous_version": "0.5.0",
       "date": "2026-11-30",
       "reason": "Remove the hard label: all five tasks were solved 3/3 under the recorded calibration protocol; drop a machine-specific socket path from the replay notes",
+      "changed": [
+        "bounded-topk",
+        "dirty-recovery",
+        "joined-ledger",
+        "precision-window",
+        "schema-drift"
+      ]
+    },
+    {
+      "version": "0.5.2",
+      "previous_version": "0.5.1",
+      "date": "2026-11-30",
+      "reason": "Name the replay script by its descriptive path in the audit notes",
       "changed": [
         "bounded-topk",
         "dirty-recovery",

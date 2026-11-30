@@ -13,7 +13,7 @@ timeout is 60 seconds, and command output is capped at 4000 characters.
 Thinking is disabled. The single model uses the `react-v1` prompt and a
 separate verifier container. Each built-in task is assigned three trials;
 each factory sample was initially assigned two. Four factory tasks initially solved 2/2 were assigned a third trial; the two text-log samples retain two trials. The 15 pilot trials recorded in
-`experiments/w16/` are reused with the same settings.
+`experiments/pilot-model-trials/` are reused with the same settings.
 
 The factory sample takes the first lineage entry for each template while
 requiring different families within each pack: vertical SQL `17-0`
@@ -48,7 +48,7 @@ Selection follows lineage order and is not a random or representative sample.
 | packs/vertical_sql_pilot/precision-window | 3/3 | 30 | 456.3 | turn limit, nonzero command exit |
 | packs/vertical_sql_pilot/schema-drift | 3/3 | 4 | 94.9 | None observed |
 
-46/46 new trials were completed, including four follow-up trials; `experiments/w16/` contributes 15 existing trials. The operator reported approximately 3.44 hours of wall-clock time for the original 42 trials, including one interruption. The recorded durations of the 46 new trials sum to 1.11 hours, excluding the pilot records. Among 21 task groups, 16 have identical command sequences across trials; among the 19 groups of three trials, 15 have identical sequences.
+46/46 new trials were completed, including four follow-up trials; `experiments/pilot-model-trials/` contributes 15 existing trials. The operator reported approximately 3.44 hours of wall-clock time for the original 42 trials, including one interruption. The recorded durations of the 46 new trials sum to 1.11 hours, excluding the pilot records. Among 21 task groups, 16 have identical command sequences across trials; among the 19 groups of three trials, 15 have identical sequences.
 
 The pilot configurations omit `task_digest` and `pack_version`, which are present in the new records. In the second precision-window trial, a `DONE` command returned exit code 127.
 
@@ -64,7 +64,7 @@ the first field and the status in the eighth; both trials received reward 0.
 
 ## Suggested labels
 
-The first-round suggestions are historical; the hard-only admission policy below governs new labels. Two trials do not establish the 3/3 reliability criterion. The task metadata in the Current label column reflects the current pack revision. The [SQL pilot revision 0.5.1](../packs/vertical_sql_pilot/FREEZE.json) removed the hard label from the five pilot tasks.
+The first-round suggestions are historical; the hard-only admission policy below governs new labels. Two trials do not establish the 3/3 reliability criterion. The task metadata in the Current label column reflects the current pack revision. The [SQL pilot revision 0.5.1](../packs/vertical_sql_pilot/FREEZE.json) removed the hard label from the five pilot tasks. Revision 0.5.2 updates only the script path in audit notes; task content is unchanged.
 
 | Task | Current label | Observed | Suggested label |
 | --- | --- | --- | --- |

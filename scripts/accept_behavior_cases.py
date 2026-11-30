@@ -73,7 +73,7 @@ def main():
                        "verifier-early-exit": "RewardFileNotFoundError",
                        "verifier-exception": "RewardFileNotFoundError"}
     for name, expected, basis, source, verifier in cases:
-        with tempfile.TemporaryDirectory(prefix="honestenv-w08-") as tmp:
+        with tempfile.TemporaryDirectory(prefix="honestenv-behavior-acceptance-") as tmp:
             task = Path(tmp) / "version-compare"
             shutil.copytree(TASK, task)
             if source is not None:
