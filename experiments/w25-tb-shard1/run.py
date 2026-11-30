@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 import json,os,pathlib,subprocess,sys,time
 P=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-if subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()!='colima-honestenv': sys.exit('wrong Docker daemon')
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 names='adaptive-rejection-sampler bn-fit-modify break-filter-js-from-html build-pmars build-pov-ray caffe-cifar-10 circuit-fibsqrt cobol-modernization code-from-image compile-compcert configure-git-webserver constraints-scheduling count-dataset-tokens crack-7z-hash custom-memory-heap-crash'.split()
 def run(args,log,timeout=600):
  timeout=min(timeout,max(0.01,deadline-time.monotonic()))

@@ -5,8 +5,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     _w25_sys.exit(2)
 import json, os, pathlib, subprocess
 here = pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST'] = 'unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'], text=True)
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'], text=True).strip(), flush=True)
 out = here / 'results/portfolio-optimization'
 out.mkdir(parents=True, exist_ok=True)
 source = here / 'upstream/tasks/portfolio-optimization/tests'

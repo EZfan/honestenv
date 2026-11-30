@@ -1,6 +1,6 @@
 # W25 第五片 B：Terminal-Bench 2.1 verifier 边界实测
 
-上游任务版本：`3e235dff6880252a587fa479c09bcb1e16edf2eb`，使用指定只读任务快照；Docker daemon 名称 `colima-honestenv`。每个案例从对应上游 Dockerfile 构建的干净容器启动，挂载上游 solution 和 tests，运行原始 `tests/test.sh`，以其 `/logs/verifier/reward.txt` 为准。Oracle 先执行上游 `solve.sh`；nop 不执行。`filter-js-from-html` 因含 HTML/JS 测试载荷而跳过，未读取或执行。
+上游任务版本：`3e235dff6880252a587fa479c09bcb1e16edf2eb`，使用指定只读任务快照；使用本地 Docker daemon。每个案例从对应上游 Dockerfile 构建的干净容器启动，挂载上游 solution 和 tests，运行原始 `tests/test.sh`，以其 `/logs/verifier/reward.txt` 为准。Oracle 先执行上游 `solve.sh`；nop 不执行。`filter-js-from-html` 因含 HTML/JS 测试载荷而跳过，未读取或执行。
 
 | 任务 | nop | oracle | 空输出 | 部分实现 | 错误参数 | 确认误接受案例 |
 |---|---:|---:|---:|---:|---:|---:|

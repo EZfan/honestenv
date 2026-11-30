@@ -1,4 +1,4 @@
-$ DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock /private/tmp/honestenv-openenv-venv/bin/openenv validate packs/vertical_sql_pilot/precision-window --sandbox docker
+$ DOCKER_HOST=unix://<home>/<docker-daemon>/docker.sock <tmp>/honestenv-openenv-venv/bin/openenv validate packs/vertical_sql_pilot/precision-window --sandbox docker
 Validation report for packs/vertical_sql_pilot/precision-window (signature: task.toml)
   policy v2 · levels run: static
   FAIL  static.manifest (0.00s)

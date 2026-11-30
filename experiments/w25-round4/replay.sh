@@ -3,7 +3,7 @@ if [ ! -d "$(dirname "$0")/upstream" ]; then echo "upstream/ snapshot missing, s
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 task="$here/upstream/tasks/polyglot-c-py"
-export DOCKER_HOST=${DOCKER_HOST:-unix:///Users/wangcai2/.colima/honestenv/docker.sock}
+export DOCKER_HOST=${DOCKER_HOST:?Set DOCKER_HOST}
 docker build -q -t w25r4-polyglot "$task/environment" >/dev/null
 cid=$(docker create --workdir /app --entrypoint /bin/bash w25r4-polyglot -c 'sleep infinity')
 trap 'docker rm -f "$cid" >/dev/null' EXIT

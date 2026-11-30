@@ -3,8 +3,9 @@ import concurrent.futures, json, os, pathlib, subprocess, urllib.request, hashli
 H=pathlib.Path(__file__).resolve().parent
 REV='3e235dff6880252a587fa479c09bcb1e16edf2eb'
 NAMES=["vulnerable-secret","winning-avg-corewars"]
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 def fetch(name):
  base='https://huggingface.co/datasets/harborframework/terminal-bench-2.1/resolve/'+REV+'/'
  api='https://huggingface.co/api/datasets/harborframework/terminal-bench-2.1/tree/'+REV+'/tasks/'+name+'?recursive=true&expand=false&limit=1000'

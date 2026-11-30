@@ -5,8 +5,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
 import os,pathlib,re,subprocess,time
 h=pathlib.Path(__file__).resolve().parent
 os.chdir(h)
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True)
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 s=(h/'probe-r2.py').read_text()
 prefix=s.split('# Values are copied')[0]
 sections={

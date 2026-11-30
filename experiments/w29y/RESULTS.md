@@ -1,6 +1,6 @@
 # W29Y funnel run
 
-seed=7, count=12; wall=26.66s. Docker host: colima-honestenv.
+seed=7, count=12; wall=26.66s. Docker host: the selected local Docker daemon.
 
 | spec | materialize | static | oracle | nop | repeats | split | excluded reason | 秒 |
 |---|---|---|---|---|---|---|---|---|

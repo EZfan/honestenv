@@ -9,7 +9,7 @@ info={
 }
 def read(p): return json.loads(p.read_text()) if p.exists() else {}
 def status(v): return str(v) if v is not None else '—'
-lines=['# Terminal-Bench 2.1 分片 2：第 2 轮实测记录','', '2026-11-29；源快照 revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`，见 `source-sha256.txt`。使用 `colima-honestenv`（arm64），直接在独立 Docker 容器运行原始解答和验证器；不是 Harbor CLI。reward 与验证器退出码分别记录；缺失不等于 0。上一轮结果备份在 `results-prev-20261129b/`。','','| task | build | nop | oracle | 探针 | 级别 | 原因 |','|---|---|---|---|---|---|---|']
+lines=['# Terminal-Bench 2.1 分片 2：第 2 轮实测记录','', '2026-11-29；源快照 revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`，见 `source-sha256.txt`。使用本地 Docker daemon（arm64），直接在独立 Docker 容器运行原始解答和验证器；不是 Harbor CLI。reward 与验证器退出码分别记录；缺失不等于 0。上一轮结果备份在 `results-prev-20261129b/`。','','| task | build | nop | oracle | 探针 | 级别 | 原因 |','|---|---|---|---|---|---|---|']
 for n in names:
  d=h/'results'/n; a=read(d/'result.json'); b=read(d/'result-r2.json'); r=b if b else a
  def case(x):

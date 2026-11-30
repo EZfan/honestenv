@@ -1,6 +1,6 @@
-# W25 issue 51: distribution-search audit
+# Issue 51: distribution-search audit
 
-Snapshot: `harborframework/terminal-bench-2.1`, revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`, downloaded under `/tmp` without committing upstream files. Docker daemon: `unix:///Users/wangcai2/.colima/honestenv/docker.sock`. Audit: `python -m honestenv.cli audit <snapshot> --out <state.json> --tier docker --allow-network --max-cases 40 --timeout-sec 600`.
+Snapshot: `harborframework/terminal-bench-2.1`, revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`, downloaded under `/tmp` without committing upstream files. Docker daemon: the daemon selected via `DOCKER_HOST`. Audit: `python -m honestenv.cli audit <snapshot> --out <state.json> --tier docker --allow-network --max-cases 40 --timeout-sec 600`.
 
 The original instruction names `/app/dist.npy`, but does not name `/app/search_distributions.py`. The instruction-derived candidates therefore target `/app/dist.npy`; the instruction requires a Python script without specifying its path.
 

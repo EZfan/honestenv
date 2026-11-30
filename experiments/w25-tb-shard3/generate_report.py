@@ -52,7 +52,7 @@ for name in run.NAMES:
     rows.append(f'| {name} | {build} | {nop} | {oracle} | {pr} | {level} | {reason or "See retained baseline logs."} |')
 
 out = ['# Terminal-Bench 2.1 shard 3: baselines and verifier boundaries', '',
-       'Source snapshot revision: `3e235dff6880252a587fa479c09bcb1e16edf2eb`. All execution used the `colima-honestenv` Docker daemon. Build is a shell exit code; nop, oracle and probe are verifier rewards. A dash means not obtained. A verifier wrapper exit code is not the reward or necessarily the underlying test exit code.', '',
+       'Source snapshot revision: `3e235dff6880252a587fa479c09bcb1e16edf2eb`. All execution used a local Docker daemon. Build is a shell exit code; nop, oracle and probe are verifier rewards. A dash means not obtained. A verifier wrapper exit code is not the reward or necessarily the underlying test exit code.', '',
        '| Task | Build rc | nop | oracle | Probe reward | Grade | Reason |', '|---|---:|---:|---:|---:|---|---|', *rows, '',
        '## Confirmed boundaries', '',
        'A means a candidate violates an explicit output, functionality, or state requirement and receives reward 1. B means the output passes but the required process has no supporting evidence. C is an observation, including a rejected candidate, not a confirmed defect.', '']

@@ -1,6 +1,6 @@
 # W16 local model trials
 
-These trials use the local MLX copy of `mlx-community/Qwen3.8-27B-8bit` through `mlx_vlm.server` 0.7.12 and MLX 0.32.4, with thinking disabled. The model service and Docker ran on the same machine; each record identifies the Docker socket by its filename, `docker.sock`.
+These trials use the local MLX copy of `mlx-community/Qwen3.8-27B-8bit` through `mlx_vlm.server` 0.7.12 and MLX 0.32.4, with thinking disabled. The model service and Docker ran on the same machine; each record identifies the Docker socket by its filename, `docker.sock`. The model directory in each record is represented by `<local-model-dir>`.
 
 | Setting | Value |
 | --- | --- |

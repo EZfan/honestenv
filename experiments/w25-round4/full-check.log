@@ -1,4 +1,4 @@
-/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/polyglot-c-py: failed
+<repo>/experiments/w25-round4/upstream/tasks/polyglot-c-py: failed
   schema: failed - schema_version must be "1.4"
   lint: failed - experiments/w25-round4/upstream/tasks/polyglot-c-py/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.
 experiments/w25-round4/upstream/tasks/polyglot-c-py/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.

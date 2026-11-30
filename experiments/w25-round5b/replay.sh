@@ -1,9 +1,9 @@
 #!/bin/bash
 if [ ! -d "$(dirname "$0")/upstream" ]; then echo "upstream/ snapshot missing, see experiments/README.md"; exit 2; fi
 set -euo pipefail
-export DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock
-UPSTREAM=${UPSTREAM:-/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks}
-[ "$(docker info --format "{{.Name}}")" = colima-honestenv ] || { echo wrong Docker host >&2; exit 1; }
+export DOCKER_HOST=${DOCKER_HOST:?Set DOCKER_HOST}
+UPSTREAM=${UPSTREAM:?Set UPSTREAM}
+docker info --format 'Docker daemon: {{.Name}}'
 for task in ${TASKS:-log-summary-date-ranges openssl-selfsigned-cert}; do
   docker build -q -t "w25-qa-$task" "$UPSTREAM/$task/environment" >/dev/null
   cases=(nop oracle empty partial wrong)

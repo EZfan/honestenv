@@ -2,4 +2,4 @@ DEPRECATED: The legacy builder is deprecated and will be removed in a future rel
             Install the buildx component to build images with BuildKit:
             https://docs.docker.com/go/buildx/
 
-failed to connect to the docker API at unix:///Users/wangcai2/.colima/honestenv/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/wangcai2/.colima/honestenv/docker.sock: connect: no such file or directory
+failed to connect to the docker API at unix://<home>/<docker-daemon>/docker.sock; check if the path is correct and if the daemon is running: dial unix <home>/<docker-daemon>/docker.sock: connect: no such file or directory
