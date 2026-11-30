@@ -124,10 +124,11 @@
     "diff_lines": 16,
     "reference_lines": 13,
     "records_sha256": {
-      "trial-1.json": "a70289e939f45ed56db513bfb392d97e9b72d28602c91703bb717fcd724129c2"
+      "trial-1.json": "a70289e939f45ed56db513bfb392d97e9b72d28602c91703bb717fcd724129c2",
+      "trial-2.json": "3be58edfc84aef19a5015f3ef7e1b1470e1e9b5fb94a43aff2cfce76cc91bc32"
     },
     "solve_rate": "untested",
-    "completed_trials": 1,
-    "failure_modes": "1/3 complete; incomplete trial group"
+    "completed_trials": 2,
+    "failure_modes": "2/3 complete; incomplete trial group"
   }
 }

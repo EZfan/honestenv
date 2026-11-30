@@ -207,18 +207,19 @@ def direct(task, tag, solver, smoke=False):
                     checked(result)
 
 
-def test_gates(probe):
+def test_gates(probe, full=True):
     task = ROOT / "tasks" / probe
-    rc, rewards = check(task)
-    if rc or rewards != {"oracle": 1.0, "nop": 0.0}:
-        raise RuntimeError(f"{probe}: {rc}, {rewards}")
-    with tempfile.TemporaryDirectory(prefix="repair-naive-") as directory:
-        copy = Path(directory) / probe
-        shutil.copytree(task, copy)
-        shutil.copyfile(ROOT / "naive" / f"{probe}.sh", copy / "solution/solve.sh")
-        rc, naive = check(copy)
-        if not rc or naive.get("oracle") != 0.0:
-            raise RuntimeError(f"{probe}: naive {rc}, {naive}")
+    if full:
+        rc, rewards = check(task)
+        if rc or rewards != {"oracle": 1.0, "nop": 0.0}:
+            raise RuntimeError(f"{probe}: {rc}, {rewards}")
+        with tempfile.TemporaryDirectory(prefix="repair-naive-") as directory:
+            copy = Path(directory) / probe
+            shutil.copytree(task, copy)
+            shutil.copyfile(ROOT / "naive" / f"{probe}.sh", copy / "solution/solve.sh")
+            rc, naive = check(copy)
+            if not rc or naive.get("oracle") != 0.0:
+                raise RuntimeError(f"{probe}: naive {rc}, {naive}")
     runner = DockerRunner()
     tag = "repair-gate-" + uuid.uuid4().hex
     try:
@@ -228,6 +229,12 @@ def test_gates(probe):
         reward, rc, seconds = direct(task, tag, solver, smoke=True)
         if reward != 1.0 or rc or seconds >= 5:
             raise RuntimeError(f"{probe}: direct oracle {reward}, {rc}, {seconds}")
+        if not full:
+            for name, script in (("nop", "#!/bin/sh\nexit 0\n"), ("naive", (ROOT / "naive" / f"{probe}.sh").read_text())):
+                score, status, elapsed = direct(task, tag, script)
+                if score != 0.0 or status:
+                    raise RuntimeError(f"{probe}: {name} {score}, {status}")
+                print(f"{probe} {name}: {score}, rc={status}, {elapsed}s", flush=True)
         variants = {}
         performance = None
         for name, _, _ in values:
@@ -258,7 +265,7 @@ def gates(probes, record=False):
     path = ROOT / "gates.json"
     previous = read(path, {})
     for probe in probes:
-        actual = test_gates(probe)
+        actual = test_gates(probe, full=record)
         if record:
             previous[probe] = actual
             save(path, previous)
@@ -384,7 +391,10 @@ def render(summary):
         for probe, result in sorted(comparison.items()):
             attempts = result["attempts"]
             lines.append(f"{probe}: {sum(a['match'] for a in attempts)}/{len(attempts)} independent implementations matched the visible, hidden and smoke outputs.")
-        if "b1" in comparison and not comparison["b1"]["match"]:
+        if "b1" in comparison and comparison["b1"].get("superseded_attempts"):
+            previous = comparison["b1"]["superseded_attempts"]
+            lines.append(f"Under the superseded b1 statement, {sum(a['match'] for a in previous)}/{len(previous)} independent implementations matched. They applied the cap to the insurance charge rather than the declared value. The clarified sentence explicitly caps the declared value before applying the basis-point rate; a fresh implementation from the statement alone confirmed the reading. The earlier b1 trial records are excluded from the archive and reported statistics.")
+        elif "b1" in comparison and not comparison["b1"]["match"]:
             lines.append("The independent implementations applied the 20,000-cent cap to the insurance charge rather than the declared value. The reference applies it to the declared value before multiplying by the basis-point rate. The insurance sentence in the specification does not distinguish these readings explicitly. The probe meets the numerical admission criterion but fails independent implementation agreement; its difficulty is unconfirmed. The task was not changed after measurement.")
     lines.extend(["", "## Next levers", "",
                   "Separate source size, deviation count, interacting deviations and the cost of the original algorithm in a controlled comparison. Hold the fixture definition fixed while testing a third rung of 350 source lines and 15 deviations.", ""])
