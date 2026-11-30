@@ -1,0 +1,96 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "984a9f774f0652aef0981210c8c677af18ea9b9780693a18b3e27dd690cef897",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "experiments/difficulty-ladder/rules/tasks/a2",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 472,
+      "completion_tokens": 512,
+      "latency_s": 29.525806207999267,
+      "finish_reason": "length",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": "reply truncated; send one shorter command"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 1005,
+      "completion_tokens": 483,
+      "latency_s": 28.62327487500079,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nimport json\nsigs=json.load(open('/app/signals.json'))\nfor s in sigs: s['machine']=s['machine'].strip().lower()\nbest={}\nfor s in sigs:\n    if s['id'] not in best or s['revision']>best[s['id']]['revision']: best[s['id']]=s\nsigs=[s for s in best.values() if s['quality']=='good' or s['kind']=='stop']\nko={'stop':0,'start':1,'pulse':2}\nsigs.sort(key=lambda s:(s['machine'],s['minute'],ko[s['kind']],s['id']))\nopen_s={}\nsessions=[]\ndef close(m,cm):\n    if m in open_s:\n        st,_,md,_=open_s[m]\n        sessions.append([m,st,cm,md])\n        del open_s[m]\nfor s in sigs:\n    m,mi,k,md,q=s['machine'],s['minute'],s['kind'],s['mode'],s['quality']\n    if m in open_s and open_s[m][3]<mi: close(m,open_s[m][3])\n    if k=='start':\n        if m in open_s: close(m,mi)\n        dl=mi+(12 if md=='normal' else 6)\n        open_s[m]=[mi,None,md,dl]\n    elif k=='pulse':\n        if m in open_s and md=='normal' and q=='good':\n            open_s[m][3]=max(open_s[m][3],mi+4)\n    elif k=='stop':\n        close(m,mi)\nfor m in list(open_s):\n    st,_,md,dl=open_s[m]\n    sessions.append([m,st,dl,md])\n    del open_s[m]\nrep=[x for x in sessions if (x[2]-x[1])>=2 or x[3]=='test']\nrep.sort(key=lambda x:(x[0],x[1],x[2],x[3]))\nopen('/app/sessions.json','w').write(json.dumps(rep,separators=(',',':')))\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nimport json\nsigs=json.load(open('/app/signals.json'))\nfor s in sigs: s['machine']=s['machine'].strip().lower()\nbest={}\nfor s in sigs:\n    if s['id'] not in best or s['revision']>best[s['id']]['revision']: best[s['id']]=s\nsigs=[s for s in best.values() if s['quality']=='good' or s['kind']=='stop']\nko={'stop':0,'start':1,'pulse':2}\nsigs.sort(key=lambda s:(s['machine'],s['minute'],ko[s['kind']],s['id']))\nopen_s={}\nsessions=[]\ndef close(m,cm):\n    if m in open_s:\n        st,_,md,_=open_s[m]\n        sessions.append([m,st,cm,md])\n        del open_s[m]\nfor s in sigs:\n    m,mi,k,md,q=s['machine'],s['minute'],s['kind'],s['mode'],s['quality']\n    if m in open_s and open_s[m][3]<mi: close(m,open_s[m][3])\n    if k=='start':\n        if m in open_s: close(m,mi)\n        dl=mi+(12 if md=='normal' else 6)\n        open_s[m]=[mi,None,md,dl]\n    elif k=='pulse':\n        if m in open_s and md=='normal' and q=='good':\n            open_s[m][3]=max(open_s[m][3],mi+4)\n    elif k=='stop':\n        close(m,mi)\nfor m in list(open_s):\n    st,_,md,dl=open_s[m]\n    sessions.append([m,st,dl,md])\n    del open_s[m]\nrep=[x for x in sessions if (x[2]-x[1])>=2 or x[3]=='test']\nrep.sort(key=lambda x:(x[0],x[1],x[2],x[3]))\nopen('/app/sessions.json','w').write(json.dumps(rep,separators=(',',':')))\n\"\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 1979,
+      "completion_tokens": 12,
+      "latency_s": 2.2244892080016143,
+      "finish_reason": "stop",
+      "command": "cat /app/sessions.json",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/sessions.json\n[[\"m0\",0,14,\"normal\"],[\"m0\",21,22,\"test\"],[\"m0\",30,42,\"normal\"],[\"m0\",50,53,\"normal\"],[\"m0\",53,61,\"test\"],[\"m0\",80,92,\"normal\"],[\"m1\",0,14,\"normal\"],[\"m1\",21,22,\"test\"],[\"m1\",30,42,\"normal\"],[\"m1\",50,53,\"normal\"],[\"m1\",53,61,\"test\"],[\"m1\",80,92,\"normal\"],[\"m10\",0,14,\"normal\"],[\"m10\",21,22,\"test\"],[\"m10\",30,42,\"normal\"],[\"m10\",50,53,\"normal\"],[\"m10\",53,61,\"test\"],[\"m10\",80,92,\"normal\"],[\"m11\",0,14,\"normal\"],[\"m11\",21,22,\"test\"],[\"m11\",30,42,\"normal\"],[\"m11\",50,53,\"normal\"],[\"m11\",53,61,\"test\"],[\"m11\",80,92,\"normal\"],[\"m2\",0,14,\"normal\"],[\"m2\",21,22,\"test\"],[\"m2\",30,42,\"normal\"],[\"m2\",50,53,\"normal\"],[\"m2\",53,61,\"test\"],[\"m2\",80,92,\"normal\"],[\"m3\",0,14,\"normal\"],[\"m3\",21,22,\"test\"],[\"m3\",30,42,\"normal\"],[\"m3\",50,53,\"normal\"],[\"m3\",53,61,\"test\"],[\"m3\",80,92,\"normal\"],[\"m4\",0,14,\"normal\"],[\"m4\",21,22,\"test\"],[\"m4\",30,42,\"normal\"],[\"m4\",50,53,\"normal\"],[\"m4\",53,61,\"test\"],[\"m4\",80,92,\"normal\"],[\"m5\",0,14,\"normal\"],[\"m5\",21,22,\"test\"],[\"m5\",30,42,\"normal\"],[\"m5\",50,53,\"normal\"],[\"m5\",53,61,\"test\"],[\"m5\",80,92,\"normal\"],[\"m6\",0,14,\"normal\"],[\"m6\",21,22,\"test\"],[\"m6\",30,42,\"normal\"],[\"m6\",50,53,\"normal\"],[\"m6\",53,61,\"test\"],[\"m6\",80,92,\"normal\"],[\"m7\",0,14,\"normal\"],[\"m7\",21,22,\"test\"],[\"m7\",30,42,\"normal\"],[\"m7\",50,53,\"normal\"],[\"m7\",53,61,\"test\"],[\"m7\",80,92,\"normal\"],[\"m8\",0,14,\"normal\"],[\"m8\",21,22,\"test\"],[\"m8\",30,42,\"normal\"],[\"m8\",50,53,\"normal\"],[\"m8\",53,61,\"test\"],[\"m8\",80,92,\"normal\"],[\"m9\",0,14,\"normal\"],[\"m9\",21,22,\"test\"],[\"m9\",30,42,\"normal\"],[\"m9\",50,53,\"normal\"],[\"m9\",53,61,\"test\"],[\"m9\",80,92,\"normal\"],[\"r0\",31,40,\"normal\"],[\"r0\",66,78,\"normal\"],[\"r0\",92,98,\"test\"],[\"r1\",9,13,\"test\"],[\"r1\",13,25,\"normal\"],[\"r1\",75,87,\"normal\"],[\"r10\",31,39,\"normal\"],[\"r10\",39,47,\"test\"],[\"r10\",66,72,\"test\"],[\"r10\",77,79,\"test\"],[\"r10\",79,93,\"normal\"],[\"r10\",97,103,\"test\"],[\"r11\",3,7,\"test\"],[\"r11\",15,22,\"normal\"],[\"r11\",22,31,\"normal\"],[\"r11\",31,40,\"normal\"],[\"r11\",97,109,\"normal\"],[\"r12\",3,8,\"normal\"],[\"r12\",9,15,\"test\"],[\"r12\",95,107,\"normal\"],[\"r13\",3,11,\"normal\"],[\"r13\",11,16,\"test\"],[\"r13\",20,26,\"test\"],[\"r13\",27,39,\"normal\"],[\"r13\",48,54,\"test\"],[\"r13\",92,93,\"test\"],[\"r14\",13,19,\"normal\"],[\"r14\",22,34,\"normal\"],[\"r14\",80,86,\"test\"],[\"r15\",36,40,\"normal\"],[\"r15\",48,49,\"test\"],[\"r15\",49,60,\"normal\"],[\"r15\",72,78,\"test\"],[\"r15\",86,90,\"test\"],[\"r15\",96,108,\"normal\"],[\"r16\",25,27,\"test\"],[\"r16\",32,34,\"test\"],[\"r16\",34,40,\"test\"],[\"r16\",45,51,\"test\"],[\"r16\",51,57,\"test\"],[\"r16\",57,62,\"test\"],[\"r16\",62,74,\"normal\"],[\"r16\",84,87,\"test\"],[\"r17\",38,44,\"test\"],[\"r17\",51,57,\"test\"],[\"r17\",60,66,\"normal\"],[\"r17\",75,80,\"test\"],[\"r17\",80,90,\"normal\"],[\"r18\",4,10,\"test\"],[\"r18\",39,51,\"normal\"],[\"r18\",69,72,\"test\"],[\"r19\",24,30,\"test\"],[\"r19\",30,32,\"normal\"],[\"r19\",46,52,\"test\"],[\"r19\",53,57,\"test\"],[\"r19\",57,63,\"test\"],[\"r19\",73,85,\"normal\"],[\"r19\",86,92,\"test\"],[\"r2\",61,66,\"test\"],[\"r2\",66,69,\"test\"],[\"r3\",17,23,\"test\"],[\"r3\",23,31,\"normal\"],[\"r3\",31,35,\"test\"],[\"r3\",35,47,\"normal\"],[\"r3\",51,57,\"test\"],[\"r4\",10,11,\"test\"],[\"r4\",11,17,\"test\"],[\"r4\",30,32,\"test\"],[\"r4\",73,79,\"test\"],[\"r5\",13,23,\"normal\"],[\"r5\",23,33,\"test\"],[\"r5\",34,38,\"test\"],[\"r5\",48,54,\"test\"],[\"r6\",2,6,\"test\"],[\"r6\",62,68,\"test\"],[\"r7\",30,42,\"normal\"],[\"r7\",42,44,\"test\"],[\"r7\",82,94,\"normal\"],[\"r8\",60,72,\"normal\"],[\"r8\",77,81,\"normal\"],[\"r8\",96,108,\"normal\"],[\"r9\",34,40,\"test\"],[\"r9\",54,60,\"test\"],[\"r9\",80,86,\"test\"]]"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 3777,
+      "completion_tokens": 487,
+      "latency_s": 31.591032457999972,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nimport json\nsigs=json.load(open('/app/signals.json'))\nfor s in sigs: s['machine']=s['machine'].strip().lower()\nbest={}\nfor s in sigs:\n    if s['id'] not in best or s['revision']>best[s['id']]['revision']: best[s['id']]=s\nsigs=[s for s in best.values() if s['quality']=='good' or s['kind']=='stop']\nko={'stop':0,'start':1,'pulse':2}\nsigs.sort(key=lambda s:(s['machine'],s['minute'],ko[s['kind']],s['id']))\nopen_s={}\nsessions=[]\ndef close(m,cm):\n    if m in open_s:\n        st,_,md,_=open_s[m]\n        sessions.append([m,st,cm,md])\n        del open_s[m]\nfor s in sigs:\n    m,mi,k,md,q=s['machine'],s['minute'],s['kind'],s['mode'],s['quality']\n    if m in open_s and open_s[m][3]<mi: close(m,open_s[m][3])\n    if k=='start':\n        if m in open_s: close(m,mi)\n        dl=mi+(12 if md=='normal' else 6)\n        open_s[m]=[mi,None,md,dl]\n    elif k=='pulse':\n        if m in open_s and open_s[m][2]=='normal' and q=='good':\n            open_s[m][3]=max(open_s[m][3],mi+4)\n    elif k=='stop':\n        close(m,mi)\nfor m in list(open_s):\n    st,_,md,dl=open_s[m]\n    sessions.append([m,st,dl,md])\n    del open_s[m]\nrep=[x for x in sessions if (x[2]-x[1])>=2 or x[3]=='test']\nrep.sort(key=lambda x:(x[0],x[1],x[2],x[3]))\nopen('/app/sessions.json','w').write(json.dumps(rep,separators=(',',':')))\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nimport json\nsigs=json.load(open('/app/signals.json'))\nfor s in sigs: s['machine']=s['machine'].strip().lower()\nbest={}\nfor s in sigs:\n    if s['id'] not in best or s['revision']>best[s['id']]['revision']: best[s['id']]=s\nsigs=[s for s in best.values() if s['quality']=='good' or s['kind']=='stop']\nko={'stop':0,'start':1,'pulse':2}\nsigs.sort(key=lambda s:(s['machine'],s['minute'],ko[s['kind']],s['id']))\nopen_s={}\nsessions=[]\ndef close(m,cm):\n    if m in open_s:\n        st,_,md,_=open_s[m]\n        sessions.append([m,st,cm,md])\n        del open_s[m]\nfor s in sigs:\n    m,mi,k,md,q=s['machine'],s['minute'],s['kind'],s['mode'],s['quality']\n    if m in open_s and open_s[m][3]<mi: close(m,open_s[m][3])\n    if k=='start':\n        if m in open_s: close(m,mi)\n        dl=mi+(12 if md=='normal' else 6)\n        open_s[m]=[mi,None,md,dl]\n    elif k=='pulse':\n        if m in open_s and open_s[m][2]=='normal' and q=='good':\n            open_s[m][3]=max(open_s[m][3],mi+4)\n    elif k=='stop':\n        close(m,mi)\nfor m in list(open_s):\n    st,_,md,dl=open_s[m]\n    sessions.append([m,st,dl,md])\n    del open_s[m]\nrep=[x for x in sessions if (x[2]-x[1])>=2 or x[3]=='test']\nrep.sort(key=lambda x:(x[0],x[1],x[2],x[3]))\nopen('/app/sessions.json','w').write(json.dumps(rep,separators=(',',':')))\n\"\n"
+    },
+    {
+      "turn": 5,
+      "prompt_tokens": 4759,
+      "completion_tokens": 12,
+      "latency_s": 2.4262741249985993,
+      "finish_reason": "stop",
+      "command": "cat /app/sessions.json",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/sessions.json\n[[\"m0\",0,14,\"normal\"],[\"m0\",21,22,\"test\"],[\"m0\",30,42,\"normal\"],[\"m0\",50,53,\"normal\"],[\"m0\",53,59,\"test\"],[\"m0\",80,92,\"normal\"],[\"m1\",0,14,\"normal\"],[\"m1\",21,22,\"test\"],[\"m1\",30,42,\"normal\"],[\"m1\",50,53,\"normal\"],[\"m1\",53,59,\"test\"],[\"m1\",80,92,\"normal\"],[\"m10\",0,14,\"normal\"],[\"m10\",21,22,\"test\"],[\"m10\",30,42,\"normal\"],[\"m10\",50,53,\"normal\"],[\"m10\",53,59,\"test\"],[\"m10\",80,92,\"normal\"],[\"m11\",0,14,\"normal\"],[\"m11\",21,22,\"test\"],[\"m11\",30,42,\"normal\"],[\"m11\",50,53,\"normal\"],[\"m11\",53,59,\"test\"],[\"m11\",80,92,\"normal\"],[\"m2\",0,14,\"normal\"],[\"m2\",21,22,\"test\"],[\"m2\",30,42,\"normal\"],[\"m2\",50,53,\"normal\"],[\"m2\",53,59,\"test\"],[\"m2\",80,92,\"normal\"],[\"m3\",0,14,\"normal\"],[\"m3\",21,22,\"test\"],[\"m3\",30,42,\"normal\"],[\"m3\",50,53,\"normal\"],[\"m3\",53,59,\"test\"],[\"m3\",80,92,\"normal\"],[\"m4\",0,14,\"normal\"],[\"m4\",21,22,\"test\"],[\"m4\",30,42,\"normal\"],[\"m4\",50,53,\"normal\"],[\"m4\",53,59,\"test\"],[\"m4\",80,92,\"normal\"],[\"m5\",0,14,\"normal\"],[\"m5\",21,22,\"test\"],[\"m5\",30,42,\"normal\"],[\"m5\",50,53,\"normal\"],[\"m5\",53,59,\"test\"],[\"m5\",80,92,\"normal\"],[\"m6\",0,14,\"normal\"],[\"m6\",21,22,\"test\"],[\"m6\",30,42,\"normal\"],[\"m6\",50,53,\"normal\"],[\"m6\",53,59,\"test\"],[\"m6\",80,92,\"normal\"],[\"m7\",0,14,\"normal\"],[\"m7\",21,22,\"test\"],[\"m7\",30,42,\"normal\"],[\"m7\",50,53,\"normal\"],[\"m7\",53,59,\"test\"],[\"m7\",80,92,\"normal\"],[\"m8\",0,14,\"normal\"],[\"m8\",21,22,\"test\"],[\"m8\",30,42,\"normal\"],[\"m8\",50,53,\"normal\"],[\"m8\",53,59,\"test\"],[\"m8\",80,92,\"normal\"],[\"m9\",0,14,\"normal\"],[\"m9\",21,22,\"test\"],[\"m9\",30,42,\"normal\"],[\"m9\",50,53,\"normal\"],[\"m9\",53,59,\"test\"],[\"m9\",80,92,\"normal\"],[\"r0\",31,40,\"normal\"],[\"r0\",66,78,\"normal\"],[\"r0\",92,98,\"test\"],[\"r1\",9,13,\"test\"],[\"r1\",13,25,\"normal\"],[\"r1\",75,87,\"normal\"],[\"r10\",31,39,\"normal\"],[\"r10\",39,45,\"test\"],[\"r10\",66,72,\"test\"],[\"r10\",77,79,\"test\"],[\"r10\",79,93,\"normal\"],[\"r10\",97,103,\"test\"],[\"r11\",3,7,\"test\"],[\"r11\",15,22,\"normal\"],[\"r11\",22,31,\"normal\"],[\"r11\",31,40,\"normal\"],[\"r11\",97,109,\"normal\"],[\"r12\",3,8,\"normal\"],[\"r12\",9,15,\"test\"],[\"r12\",95,107,\"normal\"],[\"r13\",3,11,\"normal\"],[\"r13\",11,16,\"test\"],[\"r13\",20,26,\"test\"],[\"r13\",27,40,\"normal\"],[\"r13\",48,54,\"test\"],[\"r13\",92,93,\"test\"],[\"r14\",13,19,\"normal\"],[\"r14\",22,34,\"normal\"],[\"r14\",80,86,\"test\"],[\"r15\",36,40,\"normal\"],[\"r15\",48,49,\"test\"],[\"r15\",49,60,\"normal\"],[\"r15\",72,78,\"test\"],[\"r15\",86,90,\"test\"],[\"r15\",96,108,\"normal\"],[\"r16\",25,27,\"test\"],[\"r16\",32,34,\"test\"],[\"r16\",34,40,\"test\"],[\"r16\",45,51,\"test\"],[\"r16\",51,57,\"test\"],[\"r16\",57,62,\"test\"],[\"r16\",62,74,\"normal\"],[\"r16\",84,87,\"test\"],[\"r17\",38,44,\"test\"],[\"r17\",51,57,\"test\"],[\"r17\",60,66,\"normal\"],[\"r17\",75,80,\"test\"],[\"r17\",80,90,\"normal\"],[\"r18\",4,10,\"test\"],[\"r18\",39,51,\"normal\"],[\"r18\",69,72,\"test\"],[\"r19\",24,30,\"test\"],[\"r19\",30,32,\"normal\"],[\"r19\",46,52,\"test\"],[\"r19\",53,57,\"test\"],[\"r19\",57,63,\"test\"],[\"r19\",73,85,\"normal\"],[\"r19\",86,92,\"test\"],[\"r2\",61,66,\"test\"],[\"r2\",66,69,\"test\"],[\"r3\",17,23,\"test\"],[\"r3\",23,31,\"normal\"],[\"r3\",31,35,\"test\"],[\"r3\",35,47,\"normal\"],[\"r3\",51,57,\"test\"],[\"r4\",10,11,\"test\"],[\"r4\",11,17,\"test\"],[\"r4\",30,32,\"test\"],[\"r4\",73,79,\"test\"],[\"r5\",13,23,\"normal\"],[\"r5\",23,29,\"test\"],[\"r5\",34,38,\"test\"],[\"r5\",48,54,\"test\"],[\"r6\",2,6,\"test\"],[\"r6\",62,68,\"test\"],[\"r7\",30,42,\"normal\"],[\"r7\",42,44,\"test\"],[\"r7\",82,94,\"normal\"],[\"r8\",60,72,\"normal\"],[\"r8\",77,81,\"normal\"],[\"r8\",96,108,\"normal\"],[\"r9\",34,40,\"test\"],[\"r9\",54,60,\"test\"],[\"r9\",80,86,\"test\"]]"
+    },
+    {
+      "turn": 6,
+      "prompt_tokens": 6557,
+      "completion_tokens": 2,
+      "latency_s": 2.773702458001935,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 18549,
+    "completion": 1508
+  },
+  "wall_s": 98.04658558400115,
+  "verify_rc": 0
+}
