@@ -14,7 +14,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 import uuid
 
 from honestenv.package import load
@@ -30,6 +29,32 @@ TITLES = {
     "b1": "Pending",
     "b2": "Pending",
     "b3": "Pending",
+}
+SPEC_CHECKS = {
+    "a1": {
+        "rounding": "with exact halves rounded up",
+        "status": "Include exactly paid and settled lines",
+        "quantity": "Clamp quantity to [0,100]",
+        "cap": "capped at 3000 basis points",
+        "threshold": "waived when net is at least 5000",
+        "duplicate": "retain the last occurrence before filtering",
+    },
+    "a2": {
+        "unit": "case = 12",
+        "ordering": "ascending (sequence,event_id) order",
+        "duplicate": "Retain only the first occurrence of each event_id",
+        "lot-order": "ascending lot-name order",
+        "shortage": "shortage by unmet demand",
+        "discard": "adds the actual number removed to discarded",
+    },
+    "a3": {
+        "duration": "duration is positive and at most 240",
+        "cancelled": "valid only if uncancelled",
+        "adjacency": "Exactly adjacent intervals do not overlap",
+        "priority": "descending priority, ascending start",
+        "setup": "[start-setup,end)",
+        "duplicate": "Retain the last occurrence of each request_id",
+    },
 }
 MODEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint"
 BASE = "http://127.0.0.1:8770/v1"
@@ -70,7 +95,23 @@ def repairs(task):
     solver = (task / "solution/solve.sh").read_text()
     line = next(line for line in solver.splitlines() if line.startswith("for name, old, new in "))
     values = ast.literal_eval(line.removeprefix("for name, old, new in ").removesuffix(":"))
+    if len({name for name, _, _ in values}) != len(values):
+        raise RuntimeError(f"{task.name}: duplicate deviation ID")
     return solver, line, values
+
+
+def visible_file(task, name):
+    tree = ast.parse((task / "environment/generate.py").read_text())
+    return next(ast.literal_eval(node.value.args[0]) for node in tree.body
+                if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
+                and name in ast.unparse(node.value.func))
+
+
+def check_spec(task, values):
+    phrases = SPEC_CHECKS[task.name]
+    spec = visible_file(task, "SPEC.md")
+    if set(phrases) != {name for name, _, _ in values} or any(p not in spec for p in phrases.values()):
+        raise RuntimeError(f"{task.name}: specification and deviation list mismatch")
 
 
 def direct(task, tag, solver):
@@ -114,6 +155,7 @@ def test_gates(probe):
     try:
         checked(runner.build(task / "environment", tag, 600))
         solver, line, values = repairs(task)
+        check_spec(task, values)
         reward, rc, seconds = direct(task, tag, solver)
         if reward != 1.0 or rc or seconds >= 5:
             raise RuntimeError(f"{probe}: direct oracle {reward}, {rc}, {seconds}")
@@ -176,25 +218,27 @@ def evidence(records):
 
 def ledger():
     by_probe = {}
+    records_root = ROOT / "records"
+    if records_root.exists() and any(p.name not in PROBES for p in records_root.iterdir()):
+        raise RuntimeError("Unknown record directory")
     for probe in PROBES:
         task = ROOT / "tasks" / probe
         paths = sorted((ROOT / "records" / probe).glob("trial-*.json"))
         entry = {"probe": probe, "rung": probe[0].upper(), "task": TITLES[probe]}
         if task.is_dir():
             solver, _, values = repairs(task)
-            generator = (task / "environment/generate.py").read_text()
-            tree = ast.parse(generator)
-            source = next(ast.literal_eval(node.value.args[0]) for node in tree.body
-                          if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call)
-                          and "program.py" in ast.unparse(node.value.func))
+            check_spec(task, values)
+            source = visible_file(task, "program.py")
             fixed = source
-            for _, old, new in values:
+            for name, old, new in values:
+                if fixed.count(old) != 1:
+                    raise RuntimeError(f"{probe}: ambiguous repair {name}")
                 fixed = fixed.replace(old, new)
             entry.update(source_lines=len(source.splitlines()), defects=len(values),
                          diff_lines=sum(1 for x in difflib.ndiff(source.splitlines(), fixed.splitlines())
                                         if x.startswith(("+ ", "- "))), reference_lines=len(solver.splitlines()))
         if paths:
-            if [p.name for p in paths] != ["trial-1.json", "trial-2.json", "trial-3.json"]:
+            if sorted(p.name for p in paths[0].parent.iterdir()) != ["trial-1.json", "trial-2.json", "trial-3.json"]:
                 raise RuntimeError(f"{probe}: incomplete records")
             records = [read(p) for p in paths]
             configs = [r["config"] for r in records]
@@ -258,10 +302,11 @@ def wait_loaded():
     deadline = time.monotonic() + 900
     while True:
         try:
-            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(BASE + "/models", timeout=5) as response:
-                if any(m.get("loaded") is True for m in json.load(response)["data"]):
-                    return
-        except (OSError, ValueError):
+            result = subprocess.run(["curl", "-sS", "--noproxy", "*", "-m", "5", BASE + "/models"],
+                                    capture_output=True, text=True)
+            if result.returncode == 0 and any(m.get("loaded") is True for m in json.loads(result.stdout)["data"]):
+                return
+        except (OSError, ValueError, KeyError):
             pass
         if time.monotonic() >= deadline:
             raise RuntimeError("Local model not loaded after 15 minutes")
@@ -275,6 +320,7 @@ def run(probes, model):
         if probe not in read(ROOT / "gates.json", {}):
             raise RuntimeError(f"{probe}: missing successful gates")
         if (ROOT / "records" / probe / "trial-3.json").exists():
+            ledger()
             continue
         raw = RAW / probe
         with (TMP / "difficulty-ladder-trial.lock").open("a") as lock:
