@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add the multi-rule factory source and 40-task pack (`packs/multi_rule_factory`), with rule decisiveness and fixture integrity checks and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
+
 - Publish the SQL dataset `D11PMINDER/honestenv-sql-vertical` on Hugging Face ([#69](https://github.com/EZfan/honestenv/pull/69)).
 - Add the dataset publication guide and publication checks ([#63](https://github.com/EZfan/honestenv/pull/63)).
 - Add a difficulty calibration baseline with trial records, a report, and a verification script covering all built-in tasks and a factory sample ([#65](https://github.com/EZfan/honestenv/pull/65)).

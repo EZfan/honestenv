@@ -1,0 +1,3 @@
+# Data processing
+
+Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields. ms is a positive integer and ts is UTC. Exclude status=client_error. For each service with at least 24 remaining records sort integer ms values ascending and take the value at 1-based position ceil(0.95*n) (nearest-rank P95). Write /app/p95.json as a JSON object from service to integer ms, keys sorted ascending, no whitespace or trailing newline; write {} if none qualify. JSON strings use Python json.dumps escaping with ensure_ascii=True.

@@ -1,0 +1,341 @@
+[
+  {
+    "template": "ranked-window",
+    "seed": 3,
+    "task_id": "3-0",
+    "instruction_sha256": "35cb40be2ed08bc06537d1c5ee226813b9150654ddcab4e06b3cf13418fae54a",
+    "inputs": [
+      {
+        "name": "company.db",
+        "bytes": 143360,
+        "sha256": "59c5ed1b78a0bee22403f65b578169fb7b951a52c87a1500ed64bccdc2e8f8a8"
+      }
+    ],
+    "expected": {
+      "bytes": 214,
+      "sha256": "4deb3af2cdcff04cd5240c9bff967e5aa3e26eac8eeac988534b2b22e19751d6"
+    },
+    "output": {
+      "bytes": 214,
+      "sha256": "4deb3af2cdcff04cd5240c9bff967e5aa3e26eac8eeac988534b2b22e19751d6"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:10.070426Z"
+  },
+  {
+    "template": "ranked-window",
+    "seed": 17,
+    "task_id": "17-0",
+    "instruction_sha256": "2c0f75efe8e4f31ae9dd1808dfcc0b7eec326def61201241805bab88070ac53b",
+    "inputs": [
+      {
+        "name": "company.db",
+        "bytes": 139264,
+        "sha256": "e305174acd7ce64146564cf4e3c7b4fbb33f329afb14e865a24e7a1b8374a982"
+      }
+    ],
+    "expected": {
+      "bytes": 216,
+      "sha256": "8643daddb6af7723f2aa83e4f016d71125804fd0e5be0bd468fdda69473b9d1d"
+    },
+    "output": {
+      "bytes": 216,
+      "sha256": "8643daddb6af7723f2aa83e4f016d71125804fd0e5be0bd468fdda69473b9d1d"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:05.846347Z"
+  },
+  {
+    "template": "ranked-window",
+    "seed": 31,
+    "task_id": "31-0",
+    "instruction_sha256": "d382c33f9c20b8a773f2241e77f029ba61636753881564232137b743838e0f75",
+    "inputs": [
+      {
+        "name": "company.db",
+        "bytes": 139264,
+        "sha256": "7efaf45df6deaad314bba1466cf5bfcfb0f8ae7a6357cfe5ec30f7fd6912c182"
+      }
+    ],
+    "expected": {
+      "bytes": 212,
+      "sha256": "8f84bf1fefb3d7b7c06231e16effafa76904e706e57207ec8af06d287dbbe363"
+    },
+    "output": {
+      "bytes": 212,
+      "sha256": "8f84bf1fefb3d7b7c06231e16effafa76904e706e57207ec8af06d287dbbe363"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:08.216211Z"
+  },
+  {
+    "template": "dedup-reversal",
+    "seed": 3,
+    "task_id": "3-1",
+    "instruction_sha256": "f1d49d89f231b5154d99fc830f762cf8bab94d601c3ad939b01de322410a61ca",
+    "inputs": [
+      {
+        "name": "events.csv",
+        "bytes": 113072,
+        "sha256": "4be8f75d960ed1103a64c5a9edaed37be53b051caf0b7d46d1d15870679bf9cd"
+      }
+    ],
+    "expected": {
+      "bytes": 256,
+      "sha256": "cc3641da9b7d9c3cfb386d15c4ba3b1eb06572406002ccd5ddce9a041e7c7e89"
+    },
+    "output": {
+      "bytes": 256,
+      "sha256": "cc3641da9b7d9c3cfb386d15c4ba3b1eb06572406002ccd5ddce9a041e7c7e89"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:33.165844Z"
+  },
+  {
+    "template": "dedup-reversal",
+    "seed": 17,
+    "task_id": "17-1",
+    "instruction_sha256": "f1d49d89f231b5154d99fc830f762cf8bab94d601c3ad939b01de322410a61ca",
+    "inputs": [
+      {
+        "name": "events.csv",
+        "bytes": 115805,
+        "sha256": "5770c21b7b07761f28be12b8ba51902940416b32e43a15cc0e9741988f6ab05a"
+      }
+    ],
+    "expected": {
+      "bytes": 253,
+      "sha256": "1f2e16ad08e578621677d3c07dcabd52281bc597c7ec2451341af7c5a1bc0661"
+    },
+    "output": {
+      "bytes": 253,
+      "sha256": "1f2e16ad08e578621677d3c07dcabd52281bc597c7ec2451341af7c5a1bc0661"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:36.424791Z"
+  },
+  {
+    "template": "dedup-reversal",
+    "seed": 31,
+    "task_id": "31-1",
+    "instruction_sha256": "f1d49d89f231b5154d99fc830f762cf8bab94d601c3ad939b01de322410a61ca",
+    "inputs": [
+      {
+        "name": "events.csv",
+        "bytes": 102732,
+        "sha256": "312721f9c76609b597ed3dc4bdc90c03799be95a178e7d51eafc54e12053b105"
+      }
+    ],
+    "expected": {
+      "bytes": 255,
+      "sha256": "f9f7881fe89eaef00da67714e3a29d3f2f67e041c846fcd14ef05c5786a57286"
+    },
+    "output": {
+      "bytes": 255,
+      "sha256": "f9f7881fe89eaef00da67714e3a29d3f2f67e041c846fcd14ef05c5786a57286"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:14:49.439713Z"
+  },
+  {
+    "template": "nearest-rank-p95",
+    "seed": 3,
+    "task_id": "3-2",
+    "instruction_sha256": "6d462da20f88fe0309e626b7eb145d50c815f8899ca7124cb9e6281cc7eacb5d",
+    "inputs": [
+      {
+        "name": "latency.log",
+        "bytes": 157384,
+        "sha256": "0aba074561cf3569ac2f6b7338062cd5b2a598a8f4ebed95512705c99c3dc9d3"
+      }
+    ],
+    "expected": {
+      "bytes": 190,
+      "sha256": "013655f959e20d1ba935d95a355e025cd38441a7556e1fc88abfbd3d9cb85aaf"
+    },
+    "output": {
+      "bytes": 190,
+      "sha256": "013655f959e20d1ba935d95a355e025cd38441a7556e1fc88abfbd3d9cb85aaf"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:01.164604Z"
+  },
+  {
+    "template": "nearest-rank-p95",
+    "seed": 17,
+    "task_id": "17-2",
+    "instruction_sha256": "6283c494672d3b17e32913fbc2f9ac0d490ad460af1dadfc3eaaa5f9d5ea7e3a",
+    "inputs": [
+      {
+        "name": "latency.log",
+        "bytes": 173761,
+        "sha256": "f501aa399e738f7a021af3b746324a4fc7bb1822d2b57a04d03f6a3de99b17d3"
+      }
+    ],
+    "expected": {
+      "bytes": 190,
+      "sha256": "8b859a33fe636b7c9904813db3a33e8eaaba60f1c57a4e8f4aca8ea0e08c667a"
+    },
+    "output": {
+      "bytes": 190,
+      "sha256": "8b859a33fe636b7c9904813db3a33e8eaaba60f1c57a4e8f4aca8ea0e08c667a"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:03.394542Z"
+  },
+  {
+    "template": "nearest-rank-p95",
+    "seed": 31,
+    "task_id": "31-2",
+    "instruction_sha256": "c36d19b59c3ef87d12a47771136c78cbdb258493a887c433ae1e2b9f2bf7aca9",
+    "inputs": [
+      {
+        "name": "latency.log",
+        "bytes": 173564,
+        "sha256": "58b427a9cba7c6dcba0e8e5b2ef67ea0492622fa29f99c7fbb15f9dfcf4cf730"
+      }
+    ],
+    "expected": {
+      "bytes": 190,
+      "sha256": "885e0e550099a09a8447f3a2ff6ac264a48b339b69cba7d55808a0ae2fca6612"
+    },
+    "output": {
+      "bytes": 190,
+      "sha256": "885e0e550099a09a8447f3a2ff6ac264a48b339b69cba7d55808a0ae2fca6612"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:17.620254Z"
+  },
+  {
+    "template": "normalized-join-orphans",
+    "seed": 3,
+    "task_id": "3-3",
+    "instruction_sha256": "a799f1a5ccfff5bf614feb0b2aaae19f62b69356c66e6e49c3e1ff711d3f8027",
+    "inputs": [
+      {
+        "name": "customers.csv",
+        "bytes": 1626,
+        "sha256": "f1b30ac2d4b212f548f6b979c311511d810c5df2c78452f77760e3b4014396e4"
+      },
+      {
+        "name": "orders.csv",
+        "bytes": 111527,
+        "sha256": "136824fea79192c3cea15835820598130a97a4295a84150f0d25d9e987a046ef"
+      }
+    ],
+    "expected": {
+      "bytes": 341,
+      "sha256": "cef9edb0a4fb6b536305ed27dc2c07ce69e527e8825a644e00943da8fa287db7"
+    },
+    "output": {
+      "bytes": 341,
+      "sha256": "cef9edb0a4fb6b536305ed27dc2c07ce69e527e8825a644e00943da8fa287db7"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:33.897440Z"
+  },
+  {
+    "template": "normalized-join-orphans",
+    "seed": 17,
+    "task_id": "17-3",
+    "instruction_sha256": "a799f1a5ccfff5bf614feb0b2aaae19f62b69356c66e6e49c3e1ff711d3f8027",
+    "inputs": [
+      {
+        "name": "customers.csv",
+        "bytes": 1653,
+        "sha256": "816679338801287567faa79df2fb3978e0036fa70f661b9330532eea460e9b6a"
+      },
+      {
+        "name": "orders.csv",
+        "bytes": 112471,
+        "sha256": "98d318c75e1526291a6eb585f6671e2493cd9521438ac1a30eb096af72305240"
+      }
+    ],
+    "expected": {
+      "bytes": 342,
+      "sha256": "f2c838465c3b92e4ea7696f5c8bc5a3a384888bd7ad4c622786984e7d17ec06b"
+    },
+    "output": {
+      "bytes": 342,
+      "sha256": "f2c838465c3b92e4ea7696f5c8bc5a3a384888bd7ad4c622786984e7d17ec06b"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:33.175823Z"
+  },
+  {
+    "template": "normalized-join-orphans",
+    "seed": 31,
+    "task_id": "31-3",
+    "instruction_sha256": "a799f1a5ccfff5bf614feb0b2aaae19f62b69356c66e6e49c3e1ff711d3f8027",
+    "inputs": [
+      {
+        "name": "customers.csv",
+        "bytes": 1653,
+        "sha256": "9f8015e2a7ed10353378115dda36a7019456a8c4272d4a74feabd84b03a59f0b"
+      },
+      {
+        "name": "orders.csv",
+        "bytes": 107458,
+        "sha256": "090082d56359b3372f09896e4ac201135a46f63086faee99acb5ac8221ed7448"
+      }
+    ],
+    "expected": {
+      "bytes": 340,
+      "sha256": "52ceb05b50177b025639bb0d9d26126afabd295b747dbe6177f1336d001fd0a1"
+    },
+    "output": {
+      "bytes": 340,
+      "sha256": "52ceb05b50177b025639bb0d9d26126afabd295b747dbe6177f1336d001fd0a1"
+    },
+    "match": true,
+    "executor": {
+      "model": "gpt-6.2-sol",
+      "context": "fresh"
+    },
+    "timestamp": "2026-11-30T03:15:53.045705Z"
+  }
+]

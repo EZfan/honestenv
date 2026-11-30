@@ -1,0 +1,914 @@
+{
+  "count": 40,
+  "decisiveness": {
+    "31-0": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-1": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-10": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-11": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-12": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-13": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-14": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-15": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-16": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-17": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-18": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-19": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-2": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-20": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-21": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-22": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-23": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-24": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-25": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-26": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-27": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-28": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-29": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-3": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-30": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-31": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-32": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-33": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-34": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-35": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-36": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-37": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-38": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-39": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-4": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-5": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    },
+    "31-6": {
+      "rules": {
+        "client-error": true,
+        "escape": true,
+        "integer-ms": true,
+        "key-order": true,
+        "ms-sort": true,
+        "nearest-rank": true,
+        "newline": true,
+        "object": true,
+        "service-group": true,
+        "threshold": true,
+        "whitespace": true
+      },
+      "template": "2"
+    },
+    "31-7": {
+      "rules": {
+        "casefold": true,
+        "distinct-orphans": true,
+        "empty-region": true,
+        "escape": true,
+        "inner-fields": true,
+        "join": true,
+        "newline": true,
+        "normalized-orphans": true,
+        "orders": true,
+        "orphan-count": true,
+        "orphan-membership": true,
+        "outer-fields": true,
+        "region-array": true,
+        "region-group": true,
+        "signed-total": true,
+        "sorted-orphans": true,
+        "sorting": true,
+        "strip": true,
+        "whitespace": true
+      },
+      "template": "3"
+    },
+    "31-8": {
+      "rules": {
+        "department-sort": true,
+        "encoding": true,
+        "global-max": true,
+        "half-up": true,
+        "header": true,
+        "id-descending": true,
+        "inclusive": true,
+        "lf": true,
+        "minimum": true,
+        "quoting": true,
+        "rank-origin": true,
+        "rank-sort": true,
+        "round-precision": true,
+        "rounded-ranking": true,
+        "sales-direction": true,
+        "sales-format": true,
+        "shortest-decimal": true,
+        "tie-order": true,
+        "top-k": true,
+        "window": true
+      },
+      "template": "0"
+    },
+    "31-9": {
+      "rules": {
+        "contributing-date": true,
+        "date-order": true,
+        "discard-void": true,
+        "integer-cents": true,
+        "key-group": true,
+        "newline": true,
+        "numeric-version": true,
+        "object": true,
+        "signed-amount": true,
+        "sum-cents": true,
+        "utc-date": true,
+        "whitespace": true,
+        "zero-date": true
+      },
+      "template": "1"
+    }
+  },
+  "excluded": {},
+  "rewards": {
+    "naive-baseline": {
+      "0.0": 80
+    },
+    "nop": {
+      "0.0": 80
+    },
+    "oracle": {
+      "1.0": 80
+    },
+    "tamper-fixture": {
+      "0.0": 80
+    }
+  },
+  "seed": 31,
+  "source": "multi-rule-v1",
+  "stages": {
+    "deduplicate": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 0.0030903309971108683
+    },
+    "docker": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 126.33809916899645
+    },
+    "generate": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 6.288995791692287e-06
+    },
+    "materialize": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 15.349036252001497
+    },
+    "split": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 0.0008497920016452554
+    },
+    "stability": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 8.04149995019543e-05
+    },
+    "static": {
+      "excluded": {},
+      "input": 40,
+      "passed": 40,
+      "seconds": 17.84010258499893
+    }
+  },
+  "unique_expected_outputs": {
+    "0": {
+      "eval": 2,
+      "train": 8
+    },
+    "1": {
+      "eval": 2,
+      "train": 8
+    },
+    "2": {
+      "eval": 2,
+      "train": 8
+    },
+    "3": {
+      "eval": 2,
+      "train": 8
+    }
+  }
+}

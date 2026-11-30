@@ -84,12 +84,13 @@ The factory funnel runs generate → deduplicate → materialize → static → 
 
 ## Packs and datasets
 
-The four packs contain 135 tasks, in addition to the tasks under `tasks/`.
+The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md): five tasks, with alternative solutions, counterexamples and replay instructions in `audit/`.
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
+- [`packs/multi_rule_factory`](packs/multi_rule_factory/): 40 multi-rule tasks; see the [quality card](docs/multi-rule-quality-card.md).
 - [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the repository files are byte-for-byte identical to `datasets/honestenv-sql-vertical/`, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
 
 ## Checkout examples

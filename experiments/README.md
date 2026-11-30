@@ -1,4 +1,8 @@
-# Terminal-Bench 2.1 evidence index
+# Experiment evidence index
+
+- [Multi-rule factory results](multi-rule/RESULTS.md): 40-task deterministic pack, rule decisiveness, fixture integrity and independent implementation comparisons.
+
+## Terminal-Bench 2.1 evidence index
 
 Scope: 89 tasks comprise 16 in rounds 4–6 and 73 assigned to shards 1–5. Assignment does not imply successful dynamic execution: skipped and blocked cases are identified below. Reports preserve original claims and paths; upstream snapshots and previous-result backups are excluded from this archive. Two sanitize-git-repo oracle logs have Hugging Face token-shaped strings redacted to satisfy GitHub push protection.
 

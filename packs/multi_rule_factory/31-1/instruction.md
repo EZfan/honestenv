@@ -1,0 +1,3 @@
+# Data processing
+
+Read /app/events.csv with columns event_id,key,version,status,amount_cents,ts. Each key has distinct nonnegative integer versions represented as decimal strings; ts is ISO 8601 UTC ending in Z. For each key select the row with numerically largest version; discard it if status is void, otherwise it contributes its signed integer amount_cents on the UTC date of ts. Include dates with at least one contributing event even when the sum is zero. Write /app/daily.json as a JSON object mapping dates to integer cents, with dates sorted ascending, no whitespace or trailing newline; write {} when no dates contribute.
