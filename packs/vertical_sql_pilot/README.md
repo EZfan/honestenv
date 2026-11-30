@@ -11,5 +11,6 @@ soft heap limit only as a declarative setting; it does not verify a memory
 bound. One local model passed 15/15 trials under the settings recorded in
 `experiments/calibration-baseline/`, reusing the pilot records in
 `experiments/w16/`. These results depend on that protocol and do not establish
-difficulty across models. The `hard` labels remain unchanged until a pack
-revision records new labels.
+difficulty across models. All five tasks passed 3/3 trials, above the hard-label
+admission threshold of 2/3. Pack revision 0.5.1 removes their `hard` labels
+without assigning replacement difficulty labels.

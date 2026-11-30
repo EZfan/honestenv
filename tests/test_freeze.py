@@ -81,7 +81,7 @@ class TrialFreezeTests(unittest.TestCase):
         _, record = self.run_script(['```bash\nDONE\n```'])
         self.assertEqual(record['finish'], 'done')
         self.assertEqual(record['config']['task_digest'], digest_json(task_digest(self.args.task_dir)))
-        self.assertEqual(record['config']['pack_version'], '0.5.0')
+        self.assertEqual(record['config']['pack_version'], '0.5.1')
         self.assertFalse(any(c[0] == 'command' and 'timeout' in c[1][0] for c in self.runner.calls))
         self.args.base_url += '/different'
         with self.assertRaisesRegex(ValueError, 'base_url'):
