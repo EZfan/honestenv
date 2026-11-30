@@ -93,7 +93,7 @@ flowchart TD
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/)：40 道多规则任务，详见[质量卡](docs/multi-rule-quality-card.md)。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已准备在 `datasets/honestenv-sql-vertical/`，可用 `build.py` 重新生成；Hugging Face 仓库 `EZfan/honestenv-sql-vertical` 将提供相同文件。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[数据卡](docs/w27-hf-dataset-card.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已发布在 [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical)；仓库文件与 `datasets/honestenv-sql-vertical/` 逐字节相同。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[发布指南](docs/hf-dataset.md)。
 
 ## 检出示例
 
@@ -146,7 +146,7 @@ honestenv verify-pack dataset
 
 ## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过，难度标签待重校。[难度校准报告](docs/difficulty-calibration.md)覆盖全部自带题和一个工厂抽样。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
@@ -221,7 +221,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。
+- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成；难度标签待重校。[难度校准报告](docs/difficulty-calibration.md)覆盖全部自带题和一个工厂抽样。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。
@@ -245,4 +245,4 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 [贡献指南](CONTRIBUTING.md) | [更新日志](CHANGELOG.md) | [安全](SECURITY.md) | [行为准则](CODE_OF_CONDUCT.md)
 
-[Terminal-Bench 2.1 证据索引](experiments/README.md) | [Hugging Face 博客草稿](docs/w28-hf-blog-draft.md)
+[Terminal-Bench 2.1 证据索引](experiments/README.md)

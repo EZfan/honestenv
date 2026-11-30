@@ -1,0 +1,63 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 2,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "121815f7a10550921b9d777feb4703ff3278881534152628369662dbd9e88bc9",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "tasks/reservation-window",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 254,
+      "completion_tokens": 12,
+      "latency_s": 1.0821158749999995,
+      "finish_reason": "stop",
+      "command": "cat /app/reservation.py",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/reservation.py\ndef is_reserved(minute: int, start: int, end: int) -> bool:\n    \"\"\"Return whether a minute falls inside a reservation.\"\"\"\n    return start <= minute <= end\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 326,
+      "completion_tokens": 59,
+      "latency_s": 3.692005666,
+      "finish_reason": "stop",
+      "command": "cat > /app/reservation.py << 'EOF'\ndef is_reserved(minute: int, start: int, end: int) -> bool:\n    \"\"\"Return whether a minute falls inside a reservation.\"\"\"\n    return start <= minute < end\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/reservation.py << 'EOF'\ndef is_reserved(minute: int, start: int, end: int) -> bool:\n    \"\"\"Return whether a minute falls inside a reservation.\"\"\"\n    return start <= minute < end\nEOF\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 452,
+      "completion_tokens": 2,
+      "latency_s": 0.7527571249999028,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1032,
+    "completion": 73
+  },
+  "wall_s": 7.051904040999943,
+  "verify_rc": 0
+}

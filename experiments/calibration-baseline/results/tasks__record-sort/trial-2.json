@@ -1,0 +1,74 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 2,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "191b8c0ef7b6cb0d7a19a2e991cd08d6ff8c623b0a0e68dce4b5dc0fafbd09c4",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "tasks/record-sort",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 190,
+      "completion_tokens": 12,
+      "latency_s": 1.0352705410000453,
+      "finish_reason": "stop",
+      "command": "cat /app/records.py",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/records.py\ndef sort_records(records):\n    return sorted(records, key=lambda record: record[\"qty\"], reverse=True)\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 245,
+      "completion_tokens": 45,
+      "latency_s": 2.84471987500001,
+      "finish_reason": "stop",
+      "command": "cat > /app/records.py << 'EOF'\ndef sort_records(records):\n    return sorted(records, key=lambda record: (-int(record[\"qty\"]), record[\"name\"]))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/records.py << 'EOF'\ndef sort_records(records):\n    return sorted(records, key=lambda record: (-int(record[\"qty\"]), record[\"name\"]))\nEOF\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 343,
+      "completion_tokens": 69,
+      "latency_s": 4.2405953329999875,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nfrom records import sort_records\nrecs = [{'name':'b','qty':'2'},{'name':'a','qty':'10'},{'name':'c','qty':'2'},{'name':'d','qty':'10'}]\nprint(sort_records(recs))\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nfrom records import sort_records\nrecs = [{'name':'b','qty':'2'},{'name':'a','qty':'10'},{'name':'c','qty':'2'},{'name':'d','qty':'10'}]\nprint(sort_records(recs))\n\"\n[{'name': 'a', 'qty': '10'}, {'name': 'd', 'qty': '10'}, {'name': 'b', 'qty': '2'}, {'name': 'c', 'qty': '2'}]\n"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 542,
+      "completion_tokens": 7,
+      "latency_s": 1.1109107080000058,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1320,
+    "completion": 133
+  },
+  "wall_s": 10.757302333999974,
+  "verify_rc": 0
+}

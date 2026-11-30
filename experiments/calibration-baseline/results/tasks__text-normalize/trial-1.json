@@ -1,0 +1,74 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 1,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "d21461dcb6cbda3a5ffd9cd99e6d13fd896017856743eb6ab0a0579088bca61d",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "tasks/text-normalize",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 237,
+      "completion_tokens": 29,
+      "latency_s": 2.0158638750000364,
+      "finish_reason": "stop",
+      "command": "cat /app/textnorm/__init__.py /app/textnorm/spaces.py /app/textnorm/case.py",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/textnorm/__init__.py /app/textnorm/spaces.py /app/textnorm/case.py\nfrom .spaces import collapse_spaces as normalize\ndef collapse_spaces(text):\n    return text.strip().replace(\"  \", \" \")\ndef fold_case(text):\n    return text.upper()\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 342,
+      "completion_tokens": 111,
+      "latency_s": 6.556220791999976,
+      "finish_reason": "stop",
+      "command": "cat > /app/textnorm/spaces.py << 'EOF'\ndef collapse_spaces(text):\n    return \" \".join(text.split())\nEOF\ncat > /app/textnorm/case.py << 'EOF'\ndef fold_case(text):\n    return text.casefold()\nEOF\ncat > /app/textnorm/__init__.py << 'EOF'\nfrom .spaces import collapse_spaces\nfrom .case import fold_case\n\ndef normalize(text):\n    return fold_case(collapse_spaces(text))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/textnorm/spaces.py << 'EOF'\ndef collapse_spaces(text):\n    return \" \".join(text.split())\nEOF\ncat > /app/textnorm/case.py << 'EOF'\ndef fold_case(text):\n    return text.casefold()\nEOF\ncat > /app/textnorm/__init__.py << 'EOF'\nfrom .spaces import collapse_spaces\nfrom .case import fold_case\n\ndef normalize(text):\n    return fold_case(collapse_spaces(text))\nEOF\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 572,
+      "completion_tokens": 31,
+      "latency_s": 2.4439987499999916,
+      "finish_reason": "stop",
+      "command": "python3 -c \"from textnorm import normalize; print(repr(normalize('  Hello   WORLD  ')))\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"from textnorm import normalize; print(repr(normalize('  Hello   WORLD  ')))\"\n'hello world'\n"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 647,
+      "completion_tokens": 2,
+      "latency_s": 0.9574294579999787,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 1798,
+    "completion": 173
+  },
+  "wall_s": 13.517272290999927,
+  "verify_rc": 0
+}

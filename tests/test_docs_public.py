@@ -14,19 +14,17 @@ MULTI_RULE_DOCUMENTS = (
 DOCUMENTS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
     "docs/factory-openenv-preview.md", "docs/w17-pack-quality-card.md",
-    "docs/w23-scale-quality-card.md", "docs/multi-rule-quality-card.md",
-    "experiments/multi-rule/RESULTS.md", "packs/README.md",
+    "docs/w23-scale-quality-card.md", "docs/difficulty-calibration.md",
+    "experiments/calibration-baseline/README.md",
+    "docs/multi-rule-quality-card.md", "experiments/multi-rule/RESULTS.md", "packs/README.md",
     *MULTI_RULE_DOCUMENTS,
 )
 PATTERN = re.compile(
-    r"(?<![\w/])W-?\d{2}\b|(?<![-\w])workers?(?![\w])|"
+    r"(?<![\w/])W-?\d{2}\b|(?<![-\w])(?:workers?|workstreams?|subagents?)(?![\w\x27])|dispatch:|"
     r"(?<![\w])coordinators?(?![\w])|协调者|"
-    r"(?<![\w|])owners?(?![\w|])|Codex|/Users/|/private/tmp|colima|"
-    r"\bsubagent\b|"
-    r"/private/var/folders|"
+    r"(?<![\w|])owners?(?![\w|])|Codex|\x2fUsers\x2f|\x2fprivate\x2f(?:tmp|var)|\x2fvar\x2ffolders\x2f|wang\x63ai2|(?:docker|podman)\.sock|coli\x6da|"
     r"unix://[^\s]+\.sock|"
-    r"wangcai2|"
-    r"摸底|任务书|切片|派发|合入|验收|老板|orca|\bitem\s+\d+\b|~/",
+    r"摸底|任务书|切片|派发|合入|验收|老板|orca|\bitems?\s*(?:[#:_-]\s*)?\d{2,}\b|~/",
     re.IGNORECASE,
 )
 
@@ -62,7 +60,7 @@ class PublicDocsTest(unittest.TestCase):
             "/app/report.tsv", "PR #57", "task", "agent", "workspace",
             "openenv/OpenEnv#1762", "experiments/w16/README.md",
             "merge", "item", "acceptance", "a slice of bread", "dispatch",
-            "the boss", "orchestra", "home directory", "coordinatorless",
+            "item 4 of the list", "the workers' logs", "the boss", "orchestra", "home directory", "coordinatorless",
         )
         self.assertGreaterEqual(len(examples), 20)
         for example in examples:
@@ -70,12 +68,12 @@ class PublicDocsTest(unittest.TestCase):
                 self.assertIsNone(PATTERN.search(example))
 
     def test_internal_examples_match(self):
-        for example in ("wangcai2", "unix:///x/docker.sock", "/private/var/folders/x", "subagent", "W23", "worker", "协调者", "owner", "Codex",
+        for example in ("wangcai2", "/private/var/folders/x", "unix:///x/custom.sock", "W23", "worker", "协调者", "owner", "Codex",
                         "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书",
                         "The workers finished the audit.", "The coordinator approved it.",
                         "The owners reviewed it.", "See W-23 for details.",
                         "See w23 results.", "Results are in ~/Desktop/out.",
                         "Item 43 was closed.", "切片", "派发", "合入", "验收",
-                        "老板", "orca"):
+                        "老板", "orca", "subagent", "workstream", "dispatch:abc", "item-43", "\x2fvar\x2ffolders\x2fab/cd/T/x", "unix:///run/user/501/podman/podman.sock"):
             with self.subTest(example=example):
                 self.assertIsNotNone(PATTERN.search(example))

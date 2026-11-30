@@ -1,0 +1,74 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "222cf9ea487c782b7b861e8d480f230bd475e5bbca94a17f3447ae93f4f75446",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "tasks/invoice-cents",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 253,
+      "completion_tokens": 17,
+      "latency_s": 1.3271584169997368,
+      "finish_reason": "stop",
+      "command": "cat /app/money.py /app/invoice.py",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/money.py /app/invoice.py\ndef parse_cents(text):\n    return int(float(text) * 100)\ndef line_total(unit_cents, quantity):\n    return unit_cents\n\n\ndef invoice_total(lines):\n    return sum(line_total(unit_cents, quantity) for unit_cents, quantity in lines)\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 358,
+      "completion_tokens": 112,
+      "latency_s": 6.454232249991037,
+      "finish_reason": "stop",
+      "command": "cat > /app/money.py << 'EOF'\ndef parse_cents(text):\n    dollars, cents = text.split('.')\n    return int(dollars) * 100 + int(cents)\nEOF\ncat > /app/invoice.py << 'EOF'\ndef line_total(unit_cents, quantity):\n    return unit_cents * quantity\n\n\ndef invoice_total(lines):\n    return sum(line_total(unit_cents, quantity) for unit_cents, quantity in lines)\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat > /app/money.py << 'EOF'\ndef parse_cents(text):\n    dollars, cents = text.split('.')\n    return int(dollars) * 100 + int(cents)\nEOF\ncat > /app/invoice.py << 'EOF'\ndef line_total(unit_cents, quantity):\n    return unit_cents * quantity\n\n\ndef invoice_total(lines):\n    return sum(line_total(unit_cents, quantity) for unit_cents, quantity in lines)\nEOF\n"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 590,
+      "completion_tokens": 132,
+      "latency_s": 7.772510667011375,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nfrom money import parse_cents\nfrom invoice import line_total, invoice_total\nassert parse_cents('1.13') == 113\nassert parse_cents('0.00') == 0\nassert parse_cents('10.00') == 1000\nassert line_total(113, 2) == 226\nassert invoice_total([(113, 2), (50, 3)]) == 376\nassert invoice_total([]) == 0\nprint('OK')\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nfrom money import parse_cents\nfrom invoice import line_total, invoice_total\nassert parse_cents('1.13') == 113\nassert parse_cents('0.00') == 0\nassert parse_cents('10.00') == 1000\nassert line_total(113, 2) == 226\nassert invoice_total([(113, 2), (50, 3)]) == 376\nassert invoice_total([]) == 0\nprint('OK')\n\"\nOK\n"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 864,
+      "completion_tokens": 2,
+      "latency_s": 1.1604833750025136,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 2065,
+    "completion": 263
+  },
+  "wall_s": 17.398343332999502,
+  "verify_rc": 0
+}
