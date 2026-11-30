@@ -37,28 +37,6 @@ def request_completion(base_url, body):
         time.sleep(2 ** (attempt + 1))
 
 
-def transfer_app(agent, verifier):
-    with tempfile.TemporaryFile() as errors:
-        source = subprocess.Popen(["docker", "cp", f"{agent}:/app", "-"], stdout=subprocess.PIPE, stderr=errors)
-        try:
-            target = subprocess.run(["docker", "cp", "-", f"{verifier}:/"], stdin=source.stdout, capture_output=True, timeout=120)
-        except Exception:
-            source.kill()
-            source.wait()
-            raise
-        finally:
-            source.stdout.close()
-        try:
-            rc = source.wait(timeout=120)
-        except subprocess.TimeoutExpired:
-            source.kill()
-            source.wait()
-            raise
-        if rc or target.returncode:
-            errors.seek(0)
-            raise RuntimeError('copy app: ' + errors.read().decode(errors='replace') + ' ' + target.stderr.decode(errors='replace'))
-
-
 def atomic_write(path, content):
     descriptor, temporary = tempfile.mkstemp(prefix=".trial-", dir=path.parent)
     try:
@@ -160,8 +138,8 @@ def run_trials(args):
                 messages.extend([{'role': 'assistant', 'content': content}, {'role': 'user', 'content': record['output']}])
             verifier_created = True
             checked(runner.run(tag, verifier, 60), 'run verifier')
-            transfer_app(cid, verifier)
-            checked(runner.cp(root / 'tests', f'{verifier}:/tests', 60), 'copy tests')
+            runner.copy_app(cid, verifier)
+            runner.copy_tests(root / 'tests', verifier, 60)
             checked(runner.exec(verifier, ['chmod', '+x', '/tests/test.sh'], 60), 'chmod')
             reward_path = _reward_path(root)
             checked(runner.exec(verifier, ['mkdir', '-p', str(Path(reward_path).parent)], 60), 'create reward directory')
