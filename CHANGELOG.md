@@ -4,13 +4,24 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Add the dataset publication guide and publication checks.
+
+### Changed
+
+- Normalize local Docker socket paths in dataset audit records.
+
+### Removed
+
+- Remove the unpublished blog draft.
+
 ## [0.2.0] - 2026-11-29
 
 ### Added
 
 - Add a `test-latest-harbor` CI job ([#61](https://github.com/EZfan/honestenv/pull/61)).
 - Freeze, verify, revise and retract versioned task packs, and bind trial records to task content ([#60](https://github.com/EZfan/honestenv/pull/60)).
-
 - Add deterministic text-log and CSV-transform factory packs with lineage and Docker gate evidence ([#57](https://github.com/EZfan/honestenv/pull/57)).
 - Add a model-agnostic trial runner for local OpenAI-compatible models ([#58](https://github.com/EZfan/honestenv/pull/58)).
 - Add the factory funnel and default probes for the OpenEnv behavior grader ([#52](https://github.com/EZfan/honestenv/pull/52)).
