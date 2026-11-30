@@ -39,7 +39,7 @@ Each row contains only the file paths present in its task.
 
 ## Source and splits
 
-The train split contains 45 tasks and the eval split contains 10. The `vertical_sql_factory` pack supplied 50 template-generated tasks using seed 17. The factory assigned whole families to splits: 40 tasks to train and 10 to eval. The `vertical_sql_pilot` pack (revision 0.5.1) supplied five train tasks. Treat all five pilot tasks as exposed because they were developed and reviewed without a separate exposure log. The factory exposure log is in `packs/vertical_sql_factory/lineage.json` in the source repository; it currently contains `exposure_log: []`.
+The train split contains 45 tasks and the eval split contains 10. The `vertical_sql_factory` pack supplied 50 template-generated tasks using seed 17. The factory assigned whole families to splits: 40 tasks to train and 10 to eval. The `vertical_sql_pilot` pack (revision 0.5.2) supplied five train tasks. Treat all five pilot tasks as exposed because they were developed and reviewed without a separate exposure log. The factory exposure log is in `packs/vertical_sql_factory/lineage.json` in the source repository; it currently contains `exposure_log: []`.
 
 ## Load the data
 
@@ -83,7 +83,7 @@ The source packs record task hashes and revisions in `FREEZE.json`. A retracted 
 
 ## Limitations
 
-The factory uses two SQL templates. Difficulty has been tested with one local model only; see the [calibration report](https://github.com/EZfan/honestenv/blob/main/docs/difficulty-calibration.md). All five pilot tasks passed 3/3 trials under the recorded protocol, exceeding the hard-label admission threshold of 2/3. Revision 0.5.1 removes their `hard` labels without assigning replacement difficulty labels and generalizes their Docker socket instructions. These results do not establish performance across models. The dataset does not establish general software engineering performance.
+The factory uses two SQL templates. Difficulty has been tested with one local model only; see the [calibration report](https://github.com/EZfan/honestenv/blob/main/docs/difficulty-calibration.md). All five pilot tasks passed 3/3 trials under the recorded protocol, exceeding the hard-label admission threshold of 2/3. Revision 0.5.1 removes their `hard` labels without assigning replacement difficulty labels and generalizes their Docker socket instructions. Revision 0.5.2 updates only the script path in audit notes; task content is unchanged. These results do not establish performance across models. The dataset does not establish general software engineering performance.
 
 ## License
 

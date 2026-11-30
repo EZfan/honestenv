@@ -46,7 +46,7 @@ def main():
         for version, script in scripts.items():
             pack = output / version / name
             try:
-                with tempfile.TemporaryDirectory(prefix="honestenv-w09-") as tmp:
+                with tempfile.TemporaryDirectory(prefix="honestenv-verifier-comparison-") as tmp:
                     task = Path(tmp) / "version-compare"
                     shutil.copytree(TASK, task)
                     (task / "tests/test.sh").write_bytes(script)

@@ -87,7 +87,7 @@ The factory funnel runs generate → deduplicate → materialize → static → 
 The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md): five tasks, with alternative solutions, counterexamples and replay instructions in `audit/`.
-- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
+- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/sql-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/): 40 multi-rule tasks; see the [quality card](docs/multi-rule-quality-card.md).
@@ -144,7 +144,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 
 ## CLI reference
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/pilot-model-trials/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol. See [pack versioning](docs/pack-versioning.md) for freeze, verification, revision and retraction.
 
 <details>
 <summary>Command and manifest details</summary>
@@ -243,7 +243,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
-- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol.
+- Model trials ([model trial results](experiments/pilot-model-trials/)) and expansion to 100+ tasks ([factory quality card](docs/factory-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.

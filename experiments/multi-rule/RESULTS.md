@@ -96,7 +96,7 @@ The 63 rule clauses in [rules.json](rules.json) each have a local deviation impl
 | nearest-rank-p95 | 8 | 2 | 8 / 2 |
 | normalized-join-orphans | 8 | 2 | 8 / 2 |
 
-Each of the 12 comparisons was implemented by a fresh-context GPT-6.2 agent. Each received only the instruction and the listed fixture files, treating that directory as the task's working directory. The archived prompts, source and outputs are in [reimpl/](reimpl/); [reimpl.json](reimpl.json) records the instruction and fixture digests, output byte counts and digests, reference digests, model and timestamp. 12/12 outputs matched byte-for-byte. Replay with `python experiments/multi-rule/reimpl_verify.py` from the repository root.
+Each of the 12 comparisons was implemented by a fresh-context gpt-6.2-sol agent. Each received only the instruction and the listed fixture files, treating that directory as the task's working directory. The archived prompts, source and outputs are in [reimpl/](reimpl/); [reimpl.json](reimpl.json) records the instruction and fixture digests, output byte counts and digests, reference digests, model and timestamp. 12/12 outputs matched byte-for-byte. Replay with `python experiments/multi-rule/reimpl_verify.py` from the repository root.
 
 The implementers were instructed to read only their working directory. Inspection of the archived source found no absolute paths to locations outside it; the instruction is not a proof of read isolation.
 
