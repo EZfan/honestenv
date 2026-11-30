@@ -7,7 +7,7 @@ import json, os, pathlib, subprocess
 here = pathlib.Path(__file__).resolve().parent
 if not os.environ.get('DOCKER_HOST'):
     raise SystemExit('Set DOCKER_HOST')
-assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'], text=True)
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'], text=True).strip(), flush=True)
 out = here / 'results/portfolio-optimization'
 out.mkdir(parents=True, exist_ok=True)
 source = here / 'upstream/tasks/portfolio-optimization/tests'

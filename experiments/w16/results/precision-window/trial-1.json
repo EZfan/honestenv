@@ -1,6 +1,6 @@
 {
   "config": {
-    "model": "/Users/wangcai2/Desktop/research/action manga research/models/Qwen3.8-27B-8bit",
+    "model": "<local-model-dir>/Qwen3.8-27B-8bit",
     "base_url": "http://127.0.0.1:8770/v1",
     "trials": 3,
     "max_turns": 30,

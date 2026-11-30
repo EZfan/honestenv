@@ -1,6 +1,6 @@
 # Terminal-Bench 2.1 shard 5: round 2 baseline and boundary probes
 
-Date: 2026-11-29, Asia/Shanghai. Source: `harborframework/terminal-bench-2.1` revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`; bundled source hashes were verified against `source-sha256.txt`. Docker daemon `colima-honestenv`, Linux arm64, 14 vCPU and approximately 39 GB RAM; original solution and verifier, fresh containers. Round 1 results are preserved under `results-prev-20261129b/`.
+Date: 2026-11-29, Asia/Shanghai. Source: `harborframework/terminal-bench-2.1` revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`; bundled source hashes were verified against `source-sha256.txt`. Local Docker daemon, Linux arm64, 14 vCPU and approximately 39 GB RAM; original solution and verifier, fresh containers. Round 1 results are preserved under `results-prev-20261129b/`.
 
 Builds have a 900 s hard timeout; solve and verifier each have 600 s. A timeout has no reward and stops subsequent steps for that task. Baseline values marked R1 are from the prior run; probe oracle is a new independent run. Process exit and reward are separate fields in each JSON.
 

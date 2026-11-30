@@ -2,8 +2,8 @@
 if [ ! -d "$(dirname "$0")/upstream" ]; then echo "upstream/ snapshot missing, see experiments/README.md"; exit 2; fi
 set -uo pipefail
 cd "$(dirname "$0")"
-export DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock
-[[ "$(docker info --format '{{.Name}}')" == *honestenv* ]] || exit 1
+export DOCKER_HOST=${DOCKER_HOST:?Set DOCKER_HOST}
+docker info --format 'Docker daemon: {{.Name}}'
 shasum -a 256 -c source-sha256.txt || exit 1
 if [[ -e results-prev-20261129b ]]; then mv results-prev-20261129b "results-prev-20261129b-$(date +%Y%m%d%H%M%S)"; fi
 cp -R results results-prev-20261129b || exit 1

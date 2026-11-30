@@ -4,7 +4,7 @@
 
 ## Terminal-Bench 2.1 evidence index
 
-Scope: 89 tasks comprise 16 in rounds 4–6 and 73 assigned to shards 1–5. Assignment does not imply successful dynamic execution: skipped and blocked cases are identified below. Reports preserve original claims and paths; upstream snapshots and previous-result backups are excluded from this archive. Two sanitize-git-repo oracle logs have Hugging Face token-shaped strings redacted to satisfy GitHub push protection.
+Scope: 89 tasks comprise 16 in rounds 4–6 and 73 assigned to shards 1–5. Assignment does not imply successful dynamic execution: skipped and blocked cases are identified below. Reports preserve original claims; host-specific paths in archived evidence use `<repo>`, `<home>`, `<tmp>` and `<docker-daemon>` placeholders; model paths use `<local-model-dir>`. Upstream snapshots and previous-result backups are excluded from this archive. Two sanitize-git-repo oracle logs have Hugging Face token-shaped strings redacted to satisfy GitHub push protection.
 
 | Slice (report) | Tested / assigned | oracle=1 & nop=0 | env-blocked | oracle=0 | Confirmed A | Confirmed B |
 |---|---:|---:|---:|---:|---:|---:|

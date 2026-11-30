@@ -3,8 +3,9 @@ H=pathlib.Path(__file__).resolve().parent
 names='distribution-search dna-assembly dna-insert extract-elf extract-moves-from-video feal-differential-cryptanalysis feal-linear-cryptanalysis financial-document-processor fix-code-vulnerability fix-git fix-ocaml-gc git-leak-recovery gpt2-codegolf headless-terminal hf-model-inference'.split()
 rev='3e235dff6880252a587fa479c09bcb1e16edf2eb'
 base='https://huggingface.co/datasets/harborframework/terminal-bench-2.1/resolve/'+rev+'/'
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 def run(cmd, log, timeout=180):
  try:
   p=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=timeout); log.write_bytes(p.stdout); return p.returncode

@@ -4,8 +4,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     _w25_sys.exit(2)
 import os, pathlib, subprocess, json
 h=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 def run(cmd,log):
  try:
   p=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=600); log.write_bytes(p.stdout); return p.returncode

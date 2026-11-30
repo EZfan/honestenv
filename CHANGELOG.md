@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
+- Normalize public documentation, experiment scripts and evidence files to use generic paths, and add a repository-wide check rejecting machine-specific paths.
+
 - Update difficulty descriptions in the pack and dataset READMEs and two quality cards to reflect observed results ([#67](https://github.com/EZfan/honestenv/pull/67)).
 - Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
 

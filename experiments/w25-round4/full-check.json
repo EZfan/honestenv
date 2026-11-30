@@ -1,6 +1,6 @@
 {
   "package": {
-    "root": "/Users/wangcai2/orca/workspaces/honestenv/feat-w25-audit-r4/experiments/w25-round4/upstream/tasks/polyglot-c-py",
+    "root": "<repo>/experiments/w25-round4/upstream/tasks/polyglot-c-py",
     "content_hash": "1194594725c82eaa679a19b473c7b7a4ffaef18f715592b253bb6ce4a05a0f9c"
   },
   "gates": [

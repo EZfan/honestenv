@@ -7,7 +7,7 @@ import os,subprocess,pathlib,json
 here=pathlib.Path(__file__).resolve().parent
 if not os.environ.get('DOCKER_HOST'):
     raise SystemExit('Set DOCKER_HOST')
-assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 d=here/'upstream/tasks/raman-fitting'; out=here/'results/raman-fitting'; cid=''; result={}
 try:
  cid=subprocess.check_output(['docker','create','--entrypoint','/bin/bash','w25s4-raman-fitting','-c','sleep infinity'],text=True,timeout=30).strip()
