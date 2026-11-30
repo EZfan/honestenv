@@ -7,6 +7,11 @@
     "defects": 6,
     "diff_lines": 12,
     "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "4244a853cbdaae01198809f1aee04dbc456d1b45b70e78b4f7082e3e0f36bade",
+      "trial-2.json": "4da9456ef4a5fe67b46ff37d533a78befaefbaf4e61592304c68ec2245ea85e9",
+      "trial-3.json": "ce20970e20051d2996fd925961b146ac8ffc9dfc4fe585b2d8eec26665489d59"
+    },
     "solved": 3,
     "solve_rate": "3/3",
     "admitted": false,
@@ -15,12 +20,7 @@
     "finish": {
       "done": 3
     },
-    "failure_modes": "None",
-    "records_sha256": {
-      "trial-1.json": "4244a853cbdaae01198809f1aee04dbc456d1b45b70e78b4f7082e3e0f36bade",
-      "trial-2.json": "4da9456ef4a5fe67b46ff37d533a78befaefbaf4e61592304c68ec2245ea85e9",
-      "trial-3.json": "ce20970e20051d2996fd925961b146ac8ffc9dfc4fe585b2d8eec26665489d59"
-    }
+    "failure_modes": "None"
   },
   "a2": {
     "probe": "a2",
@@ -30,6 +30,11 @@
     "defects": 6,
     "diff_lines": 12,
     "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "6660917e8d9bf138b50ea5ddffd80a626f9f4d3a45c4ea309fae28b8295b7a09",
+      "trial-2.json": "2720a2983d29352e7f488cad83c4566216bd346d29d89cd96e78b6ca5f0a89c8",
+      "trial-3.json": "a31d945708ce5b3d86efd73660ac0e2dd1a6ae191a99f369669ac6a40bce10d4"
+    },
     "solved": 3,
     "solve_rate": "3/3",
     "admitted": false,
@@ -38,12 +43,7 @@
     "finish": {
       "done": 3
     },
-    "failure_modes": "None",
-    "records_sha256": {
-      "trial-1.json": "6660917e8d9bf138b50ea5ddffd80a626f9f4d3a45c4ea309fae28b8295b7a09",
-      "trial-2.json": "2720a2983d29352e7f488cad83c4566216bd346d29d89cd96e78b6ca5f0a89c8",
-      "trial-3.json": "a31d945708ce5b3d86efd73660ac0e2dd1a6ae191a99f369669ac6a40bce10d4"
-    }
+    "failure_modes": "None"
   },
   "a3": {
     "probe": "a3",
@@ -53,6 +53,11 @@
     "defects": 6,
     "diff_lines": 12,
     "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "9c6b4ddd3eec657261906c27a448267bdfc1c56d4a6275bcb7899d9464b06323",
+      "trial-2.json": "e7e5971f66f25592355511b5566c534a7787a88cf29f17f57bfc382dd9ac004d",
+      "trial-3.json": "50dc8d8ae3d20d80c1ccf45b546931cdd08385fc194ab7a4404c7f1cfb63f991"
+    },
     "solved": 3,
     "solve_rate": "3/3",
     "admitted": false,
@@ -61,12 +66,7 @@
     "finish": {
       "done": 3
     },
-    "failure_modes": "None",
-    "records_sha256": {
-      "trial-1.json": "9c6b4ddd3eec657261906c27a448267bdfc1c56d4a6275bcb7899d9464b06323",
-      "trial-2.json": "e7e5971f66f25592355511b5566c534a7787a88cf29f17f57bfc382dd9ac004d",
-      "trial-3.json": "50dc8d8ae3d20d80c1ccf45b546931cdd08385fc194ab7a4404c7f1cfb63f991"
-    }
+    "failure_modes": "None"
   },
   "b1": {
     "probe": "b1",
@@ -76,6 +76,11 @@
     "defects": 10,
     "diff_lines": 20,
     "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "17c3078ebddc1f27d5f17859a1475b72f71cb0ca22107b0a6cb56915ce2d84e3",
+      "trial-2.json": "3d07c7ef2f896a157504db5d50fb21b76833356652439d65bed5578153b8b45a",
+      "trial-3.json": "0733873cb933f7ed54aa0621d5c9af273b108451f06b16cd12499420816873da"
+    },
     "solved": 0,
     "solve_rate": "0/3",
     "admitted": true,
@@ -85,12 +90,7 @@
       "done": 2,
       "max-turns": 1
     },
-    "failure_modes": "trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3,14; done at turn 22; trial 2: truncated reply 9; truncated output 2,5; source read 2,3; done at turn 17; trial 3: truncated reply 10,16; truncated output 2,5; source read 2,3; command timeout 13,15; nonzero command exit 13,15; max-turns at turn 30",
-    "records_sha256": {
-      "trial-1.json": "17c3078ebddc1f27d5f17859a1475b72f71cb0ca22107b0a6cb56915ce2d84e3",
-      "trial-2.json": "3d07c7ef2f896a157504db5d50fb21b76833356652439d65bed5578153b8b45a",
-      "trial-3.json": "0733873cb933f7ed54aa0621d5c9af273b108451f06b16cd12499420816873da"
-    }
+    "failure_modes": "trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3,14; done at turn 22; trial 2: truncated reply 9; truncated output 2,5; source read 2,3; done at turn 17; trial 3: truncated reply 10,16; truncated output 2,5; source read 2,3; command timeout 13,15; nonzero command exit 13,15; max-turns at turn 30"
   },
   "b2": {
     "probe": "b2",
@@ -100,6 +100,11 @@
     "defects": 10,
     "diff_lines": 19,
     "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "5b2964b77ac2c174f20a4acfd702804cef95d0158070cbb22c78792694f029d9",
+      "trial-2.json": "c660b3aa9514b7d0d4fdb995b7139b9efbc3be8c2930b990c688a2826e122e1e",
+      "trial-3.json": "12ff422a2a1dbcfa601204692485bcbda49fc405b8dc06a1a63c994189f42632"
+    },
     "solved": 3,
     "solve_rate": "3/3",
     "admitted": false,
@@ -108,12 +113,7 @@
     "finish": {
       "done": 3
     },
-    "failure_modes": "None",
-    "records_sha256": {
-      "trial-1.json": "5b2964b77ac2c174f20a4acfd702804cef95d0158070cbb22c78792694f029d9",
-      "trial-2.json": "c660b3aa9514b7d0d4fdb995b7139b9efbc3be8c2930b990c688a2826e122e1e",
-      "trial-3.json": "12ff422a2a1dbcfa601204692485bcbda49fc405b8dc06a1a63c994189f42632"
-    }
+    "failure_modes": "None"
   },
   "b3": {
     "probe": "b3",
@@ -123,6 +123,11 @@
     "defects": 10,
     "diff_lines": 16,
     "reference_lines": 13,
-    "solve_rate": "untested"
+    "records_sha256": {
+      "trial-1.json": "a70289e939f45ed56db513bfb392d97e9b72d28602c91703bb717fcd724129c2"
+    },
+    "solve_rate": "untested",
+    "completed_trials": 1,
+    "failure_modes": "1/3 complete; incomplete trial group"
   }
 }

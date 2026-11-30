@@ -101,7 +101,7 @@ MODEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoin
 BASE = "http://127.0.0.1:8770/v1"
 ENV = dict(os.environ, NO_PROXY="127.0.0.1,localhost", no_proxy="127.0.0.1,localhost")
 TMP = Path('/tmp').resolve()
-RAW = TMP / "difficulty-ladder-repair-raw"
+RAW = Path.home() / "difficulty-ladder-raw" / "repair"
 ERRORS = TMP / "difficulty-ladder-repair-errors"
 HONESTENV = Path(sys.executable).with_name("honestenv")
 
@@ -320,7 +320,7 @@ def ledger():
                          diff_lines=sum(1 for x in difflib.ndiff(source.splitlines(), fixed.splitlines())
                                         if x.startswith(("+ ", "- "))), reference_lines=len(solver.splitlines()))
         if paths:
-            if sorted(p.name for p in paths[0].parent.iterdir()) != ["trial-1.json", "trial-2.json", "trial-3.json"]:
+            if len(paths) > 3 or sorted(p.name for p in paths[0].parent.iterdir()) != [f"trial-{i}.json" for i in range(1, len(paths) + 1)]:
                 raise RuntimeError(f"{probe}: incomplete records")
             records = [read(p) for p in paths]
             configs = [r["config"] for r in records]
@@ -334,12 +334,18 @@ def ledger():
             from honestenv.freeze import task_digest, digest_json
             if configs[0]["task_digest"] != digest_json(task_digest(task)):
                 raise RuntimeError(f"{probe}: task digest mismatch")
+            entry.update(records_sha256={p.name: digest(p) for p in paths})
+            if len(records) < 3:
+                entry.update(solve_rate="untested", completed_trials=len(records),
+                             failure_modes=f"{len(records)}/3 complete; incomplete trial group")
+                by_probe[probe] = entry
+                continue
             passed = sum(r["reward"] == 1.0 for r in records)
             entry.update(solved=passed, solve_rate=f"{passed}/3", admitted=passed <= 2,
                          median_turns=statistics.median(len(r["turns"]) for r in records),
                          median_wall_s=round(statistics.median(r["wall_s"] for r in records), 3),
                          finish=dict(sorted(Counter(r["finish"] for r in records).items())),
-                         failure_modes=evidence(records), records_sha256={p.name: digest(p) for p in paths})
+                         failure_modes=evidence(records))
         else:
             entry.update(solve_rate="untested")
         by_probe[probe] = entry
@@ -435,25 +441,44 @@ def run(probes, model):
                                "--model", model, "--out", str(raw), "--trials", "3"]
                     process = subprocess.Popen(command, cwd=REPO, env=ENV, stdout=log, stderr=subprocess.STDOUT)
                     while process.poll() is None:
+                        archive_completed(raw, probe, model)
                         time.sleep(10)
+                    archive_completed(raw, probe, model)
                 if process.returncode == 0:
                     break
             else:
                 raise RuntimeError(f"{probe}: trial exited {process.returncode}")
-        target = ROOT / "records" / probe
-        target.mkdir(parents=True, exist_ok=True)
-        for i in range(1, 4):
-            path = raw / f"trial-{i}.json"
-            content = path.read_text()
-            record = json.loads(content)
-            if record["status"] != "complete" or record["config"]["model"] != model:
-                raise RuntimeError(f"{probe}: invalid raw record")
-            old = '"model": ' + json.dumps(model)
-            if content.count(old) != 1:
-                raise RuntimeError(f"{probe}: unexpected model encoding")
-            (target / path.name).write_text(content.replace(old, '"model": ' + json.dumps(MODEL), 1))
+        if not (ROOT / "records" / probe / "trial-3.json").exists():
+            raise RuntimeError(f"{probe}: missing complete trial records")
         update()
         print("Archived", probe, flush=True)
+
+
+def archive_completed(raw, probe, model):
+    target = ROOT / "records" / probe
+    for i in range(1, 4):
+        path = raw / f"trial-{i}.json"
+        if not path.exists():
+            break
+        content = path.read_text()
+        record = json.loads(content)
+        if record["status"] != "complete":
+            break
+        if record["config"]["model"] != model:
+            raise RuntimeError(f"{probe}: invalid raw record")
+        old = '"model": ' + json.dumps(model)
+        if content.count(old) != 1:
+            raise RuntimeError(f"{probe}: unexpected model encoding")
+        redacted = content.replace(old, '"model": ' + json.dumps(MODEL), 1)
+        target.mkdir(parents=True, exist_ok=True)
+        archived = target / path.name
+        if archived.exists():
+            if archived.read_text() != redacted:
+                raise RuntimeError(f"{probe}: existing archive differs")
+            continue
+        archived.write_text(redacted)
+        update()
+        print(f"Archived {probe}/{path.name}", flush=True)
 
 
 def main():
