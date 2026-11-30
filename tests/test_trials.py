@@ -8,7 +8,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from honestenv.trials import run_trials, transfer_app
+from honestenv.trials import run_trials
+from honestenv.runner import DockerRunner
 
 TASK = Path(__file__).resolve().parents[1] / 'packs/vertical_sql_pilot/bounded-topk'
 
@@ -46,6 +47,8 @@ class Runner:
     def build(self, *args): return self.result('build', *args)
     def run(self, *args): return self.result('run', *args)
     def cp(self, *args): return self.result('cp', *args)
+    def copy_tests(self, *args): return self.result('cp', *args)
+    def copy_app(self, *args): return self.result('copy_app', *args)
     def rm(self, *args, **kwargs): return self.result('rm', *args, kwargs)
     def exec(self, cid, args, timeout):
         result = self.result('exec', cid, args, timeout)
@@ -72,9 +75,6 @@ class TrialTests(unittest.TestCase):
         self.patch = patch('honestenv.trials.DockerRunner', return_value=self.runner)
         self.patch.start()
         self.addCleanup(self.patch.stop)
-        self.transfer = patch('honestenv.trials.transfer_app')
-        self.mock_transfer = self.transfer.start()
-        self.addCleanup(self.transfer.stop)
 
     def run_script(self, script):
         self.server.script = script
@@ -133,15 +133,15 @@ class TrialTests(unittest.TestCase):
         self.assertEqual(len(runs), 2)
         agent, verifier = runs
         self.assertNotEqual(agent, verifier)
-        self.mock_transfer.assert_called_once_with(agent, verifier)
-        self.assertTrue(any(c[0] == 'cp' and c[1][1] == f'{verifier}:/tests' for c in self.runner.calls))
+        self.assertIn(('copy_app', (agent, verifier)), self.runner.calls)
+        self.assertTrue(any(c[0] == 'cp' and c[1][1] == verifier for c in self.runner.calls))
         self.assertTrue(any(c[0] == 'exec' and c[1][0] == verifier and c[1][1][0] == 'cat' for c in self.runner.calls))
         self.assertEqual(record['reward'], 0.0)
 
     def test_transfer_app_uses_docker_tar_stream(self):
         source = SimpleNamespace(stdout=io.BytesIO(b'tar'), wait=lambda timeout: 0)
-        with patch('honestenv.trials.subprocess.Popen', return_value=source) as popen, patch('honestenv.trials.subprocess.run', return_value=SimpleNamespace(returncode=0, stderr=b'')) as run:
-            transfer_app('agent-cid', 'verify-cid')
+        with patch('honestenv.runner.subprocess.Popen', return_value=source) as popen, patch('honestenv.runner.subprocess.run', return_value=SimpleNamespace(returncode=0, stderr=b'')) as run:
+            DockerRunner.copy_app(None, 'agent-cid', 'verify-cid')
         self.assertEqual(popen.call_args.args[0], ['docker', 'cp', 'agent-cid:/app', '-'])
         self.assertEqual(run.call_args.args[0], ['docker', 'cp', '-', 'verify-cid:/'])
 

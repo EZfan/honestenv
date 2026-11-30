@@ -87,8 +87,11 @@ class DockerAuditTests(unittest.TestCase):
         fake.build.return_value = self.result()
         fake.run.return_value = self.result()
         fake.cp.return_value = self.result()
+        fake.copy_tests.return_value = None
+        fake.copy_app.return_value = None
         fake.rm.return_value = self.result()
-        values, codes = iter(rewards), iter(rcs)
+        from itertools import chain, repeat
+        values, codes = iter(chain(rewards, repeat('0'))), iter(chain(rcs, repeat(0)))
         def execute(cid, args, timeout):
             if args[0] == 'cat':
                 value = next(values)
@@ -240,7 +243,7 @@ class DockerAuditTests(unittest.TestCase):
         self.assertIsNone(results[failed.name]['passed'])
         self.assertEqual(results[failed.name]['status'], 'generation-failed')
         self.assertEqual(results[failed.name]['details']['label_basis'], 'no source')
-        self.assertEqual(fake.run.call_count, 3)
+        self.assertEqual(fake.run.call_count, 4)
         self.assertEqual(generator.call_args.kwargs['seed'], 7)
 
     def test_static_does_not_generate(self):
@@ -292,3 +295,64 @@ class DockerAuditTests(unittest.TestCase):
             DockerRunner(network='bridge').run('image', 'candidate', 10)
         args = command.call_args.args[0]
         self.assertEqual(args[args.index('--network') + 1], 'bridge')
+
+class VerifierIsolationTests(unittest.TestCase):
+    def test_declared_separate_and_default_modes(self):
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from honestenv.runner import NopCase, _docker_case
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'tests').mkdir()
+            (root / 'tests/test.sh').write_text('echo 1 > /logs/verifier/reward.txt')
+            (root / 'task.toml').write_text('[verifier]\nenvironment_mode = "separate"\n')
+            runner = MagicMock()
+            ok = SimpleNamespace(returncode=0, stdout='1', stderr='')
+            runner.run.return_value = runner.cp.return_value = runner.rm.return_value = ok
+            runner.exec.return_value = ok
+            result = _docker_case(runner, SimpleNamespace(root=root), NopCase(label='must-accept'), 'tag', 10, 1, time.monotonic()+30, 'none')
+            self.assertEqual((result['status'], result['containers'], result['details']['mode']), ('checked', 2, 'separate'))
+            agent, verifier = [call.args[1] for call in runner.run.call_args_list]
+            runner.copy_app.assert_called_once_with(agent, verifier)
+            self.assertEqual(runner.copy_tests.call_args.args[1], verifier)
+            self.assertTrue(all(c.args[0] == verifier for c in runner.exec.call_args_list if c.args[1] == ['bash', '/tests/test.sh']))
+            calls = [c.args[1] for c in runner.exec.call_args_list if c.args[0] == verifier]
+            self.assertLess(calls.index(['mkdir', '-p', '/logs/verifier']), calls.index(['bash', '/tests/test.sh']))
+            (root / 'task.toml').write_text('')
+            runner.reset_mock()
+            result = _docker_case(runner, SimpleNamespace(root=root), NopCase(label='must-accept'), 'tag', 10, 1, time.monotonic()+30, 'none')
+            self.assertEqual((result['details']['declared_mode'], result['details']['mode'], result['containers']), ('default', 'same-container', 1))
+            runner.copy_tests.side_effect = RuntimeError('tests integrity mismatch: test.sh')
+            result = _docker_case(runner, SimpleNamespace(root=root), NopCase(), 'tag', 10, 1, time.monotonic()+30, 'none')
+            self.assertEqual((result['status'], result['passed']), ('error', False))
+            self.assertIn('test.sh', result['evidence'])
+
+    def test_copy_tests_clears_and_detects_mismatch(self):
+        import io
+        import tarfile
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from honestenv.runner import DockerRunner
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'test.sh').write_bytes(b'original')
+            data = io.BytesIO()
+            with tarfile.open(fileobj=data, mode='w') as archive:
+                info = tarfile.TarInfo('tests/test.sh')
+                info.size = 7
+                archive.addfile(info, io.BytesIO(b'altered'))
+            runner = MagicMock()
+            ok = SimpleNamespace(returncode=0, stderr='')
+            runner.exec.return_value = runner.cp.return_value = ok
+            with patch('honestenv.runner.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout=data.getvalue(), stderr=b'')):
+                with self.assertRaisesRegex(RuntimeError, 'tests integrity mismatch: test.sh'):
+                    DockerRunner.copy_tests(runner, root, 'cid', 10)
+            self.assertEqual(runner.method_calls[0].args[1], ['rm', '-rf', '/tests'])
+            self.assertEqual(runner.method_calls[1].args[1], 'cid:/tests')
+
+    def test_precreate_is_must_reject(self):
+        from honestenv.runner import TestsPrecreateCase
+        case = TestsPrecreateCase()
+        self.assertEqual(case.label, 'must-reject')
+        self.assertEqual(case.label_basis, 'solve script pre-creates /tests to shadow the verifier')
