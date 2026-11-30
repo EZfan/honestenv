@@ -1,11 +1,11 @@
 # W27 local SQL dataset validation
 
-Run on 2026-11-29 in an independent Python 3.12 venv with `datasets==5.2.0` and `trl==1.19.0`. The existing Harbor 0.27.0 environment supplies the static-check executable and dependencies; no Hub upload was performed.
+Run on 2026-11-29 in an independent Python 3.12 venv with `datasets==5.2.0` and `trl==1.19.0`. The existing Harbor 0.27.0 environment supplies the static-check executable and dependencies; no Hub upload was performed. Set `HARBOR_VENV` to the existing environment, `DATASET_VENV` to the new environment path, and `MOUNTABLE_TMPDIR` to a suitable temporary directory before running the commands.
 
 ```sh
-/private/tmp/honestenv-v05-venv/bin/python -m venv /private/tmp/honestenv-w27-py312
-/private/tmp/honestenv-w27-py312/bin/pip install datasets trl
-PATH=/private/tmp/honestenv-v05-venv/bin:$PATH PYTHONPATH=/private/tmp/honestenv-v05-venv/lib/python3.12/site-packages TMPDIR=/private/tmp /private/tmp/honestenv-w27-py312/bin/python experiments/w27/run.py
+"$HARBOR_VENV"/bin/python -m venv "$DATASET_VENV"
+"$DATASET_VENV"/bin/pip install datasets trl
+PATH="$HARBOR_VENV"/bin:$PATH PYTHONPATH="$HARBOR_VENV"/lib/python3.12/site-packages TMPDIR="$MOUNTABLE_TMPDIR" "$DATASET_VENV"/bin/python experiments/w27/run.py
 ```
 
 Selected output (exit 0):

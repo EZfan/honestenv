@@ -2,7 +2,7 @@
 if [ ! -d "$(dirname "$0")/upstream" ]; then echo "upstream/ snapshot missing, see experiments/README.md"; exit 2; fi
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
-export DOCKER_HOST=${DOCKER_HOST:-unix:///Users/wangcai2/.colima/honestenv/docker.sock}
+export DOCKER_HOST=${DOCKER_HOST:?Set DOCKER_HOST}
 cid=''
 trap '[[ -z "$cid" ]] || docker rm -f "$cid" >/dev/null' EXIT
 for task in cancel-async-tasks chess-best-move; do

@@ -7,7 +7,8 @@ import json, os, pathlib, re, subprocess, sys, time
 import run
 
 HERE = pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST'] = 'unix:///Users/wangcai2/.colima/honestenv/docker.sock'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
 
 def probe(name):
     started = time.monotonic()
@@ -59,5 +60,5 @@ def probe(name):
         print(name,json.dumps(result),flush=True)
 
 if __name__ == '__main__':
-    assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True,timeout=30)
+    print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True,timeout=30).strip(), flush=True)
     for name in sys.argv[1:]: probe(name)

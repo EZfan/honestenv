@@ -4,7 +4,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     print("upstream/ snapshot missing, see experiments/README.md")
     _w25_sys.exit(2)
 import json,os,pathlib,subprocess,sqlite3,tempfile,shutil
-p=pathlib.Path(__file__).resolve().parent; os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
+p=pathlib.Path(__file__).resolve().parent
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
 def run(args,**kw): return subprocess.run(args,check=True,**kw)
 d=p/'upstream/tasks/db-wal-recovery'; out=p/'results/db-wal-recovery'; image='w25r6-db-wal-recovery'
 if subprocess.run(['docker','image','inspect',image],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode: print('db-wal-recovery probes skipped: image unavailable'); raise SystemExit

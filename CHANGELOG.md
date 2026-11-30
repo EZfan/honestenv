@@ -14,6 +14,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
+- Normalize public documentation, experiment scripts and evidence files to use generic paths, and add a repository-wide check rejecting machine-specific paths. ([#71](https://github.com/EZfan/honestenv/pull/71))
+- Revise the SQL pilot pack to 0.5.1: remove the five `hard` labels after calibration, generalize replay socket instructions, and rebuild the corresponding dataset rows.
 - Update difficulty descriptions in the pack and dataset READMEs and two quality cards to reflect observed results ([#67](https://github.com/EZfan/honestenv/pull/67)).
 - Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
 

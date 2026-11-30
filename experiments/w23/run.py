@@ -123,7 +123,7 @@ def main():
     parser.add_argument('--seed', type=int)
     parser.add_argument('--count', type=int, default=40)
     parser.add_argument('--verify-only', action='store_true')
-    parser.add_argument('--workdir', default='/private/tmp/w23')
+    parser.add_argument('--workdir', default='/tmp/w23')
     args = parser.parse_args()
     if args.verify_only:
         verify()

@@ -2,7 +2,6 @@ schema_version = "1.4"
 artifacts = ["/app/source.sqlite", "/app/report.csv"]
 
 [metadata]
-difficulty = "hard"
 category = "data-processing"
 tags = ["sql", "sqlite"]
 

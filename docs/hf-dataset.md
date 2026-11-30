@@ -1,6 +1,6 @@
 # Publish the SQL dataset
 
-The dataset is published at [D11PMINDER/honestenv-sql-vertical](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical). The repository files are identical to `datasets/honestenv-sql-vertical/`. Build and check it before upload:
+The dataset is published at [D11PMINDER/honestenv-sql-vertical](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical). The four published dataset files are byte-for-byte identical to `datasets/honestenv-sql-vertical/`; the Hub also contains a platform `.gitattributes` file. Build and check it before upload:
 
 ```sh
 python datasets/honestenv-sql-vertical/build.py

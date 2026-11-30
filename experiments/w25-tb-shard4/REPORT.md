@@ -1,6 +1,6 @@
 # Terminal-Bench 2.1 shard 4
 
-2026-11-29. Original source: `harborframework/terminal-bench-2.1` revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`, preserved under `upstream/` with `source-sha256.txt`. Docker daemon: `colima-honestenv` (Linux arm64), with direct network access. Build, solve and verifier limits are 900, 600 and 600 seconds respectively; logs and JSON record each result. Reward is the verifier reward file, independently of process exit.
+2026-11-29. Original source: `harborframework/terminal-bench-2.1` revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`, preserved under `upstream/` with `source-sha256.txt`. Docker daemon: Linux arm64, with direct network access. Build, solve and verifier limits are 900, 600 and 600 seconds respectively; logs and JSON record each result. Reward is the verifier reward file, independently of process exit.
 
 | Task | Build | nop | oracle | Probe | Grade | Reason |
 |---|---:|---:|---:|---|---|---|
@@ -39,4 +39,4 @@ The separate shifted-center candidate reports 2D x0=2800 instead of 2670.08, an 
 
 ## Replay and limitations
 
-For individual probe commands set `DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock` in the environment. `./replay.sh` copies the complete current `results/` to `results-prev-20261129b/`, or a timestamped backup if that path already exists, checks source hashes and daemon identity, then replays all baselines and the A/B candidates whose own baselines pass. Each task uses fresh containers and removes its image when done. The original inputs are fixed, but image packages and network services are mutable. The 22 GB threshold concerns total images across a shared daemon; completed shard images were removed, and other shards were not touched. A timeout or dependency failure is not a reward of zero, and these targeted candidates do not establish a defect prevalence.
+For individual probe commands set `DOCKER_HOST` in the environment. `./replay.sh` copies the complete current `results/` to `results-prev-20261129b/`, or a timestamped backup if that path already exists, checks source hashes and records the selected daemon name, then replays all baselines and the A/B candidates whose own baselines pass. Each task uses fresh containers and removes its image when done. The original inputs are fixed, but image packages and network services are mutable. The 22 GB threshold concerns total images across a shared daemon; completed shard images were removed, and other shards were not touched. A timeout or dependency failure is not a reward of zero, and these targeted candidates do not establish a defect prevalence.

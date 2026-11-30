@@ -5,8 +5,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     _w25_sys.exit(2)
 import json, os, pathlib, subprocess, sys, time
 H=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True)
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 names=sys.argv[1:] or ['sqlite-with-gcov','vulnerable-secret','sparql-university','video-processing']
 def network_failure(log):
  return any(s in log.read_text(errors='replace').lower() for s in ('temporary failure', 'connection reset', 'connection timed out', 'failed to fetch', 'network is unreachable', 'failed to resolve', 'name or service not known'))

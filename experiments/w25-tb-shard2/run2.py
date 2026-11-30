@@ -1,7 +1,8 @@
 import os, pathlib, subprocess, json, time, concurrent.futures, threading, re
 H=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert 'honestenv' in subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True)
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 names=(('distribution-search dna-assembly feal-linear-cryptanalysis headless-terminal ' if os.environ.get('ALL_BASELINES')=='1' else '')+'extract-elf fix-code-vulnerability fix-ocaml-gc git-leak-recovery gpt2-codegolf hf-model-inference fix-git extract-moves-from-video feal-differential-cryptanalysis financial-document-processor dna-insert').split()
 def run(cmd,log,timeout):
  try:

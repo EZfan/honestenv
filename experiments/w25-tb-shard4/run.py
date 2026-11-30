@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 import concurrent.futures,os,pathlib,subprocess,json,sys,time,threading,re
 here=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
-assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip(), flush=True)
 names='overfull-hbox path-tracing path-tracing-reverse protein-assembly prove-plus-comm pypi-server pytorch-model-cli pytorch-model-recovery qemu-alpine-ssh qemu-startup query-optimize'.split()
 if '--all' in sys.argv:
  names='overfull-hbox password-recovery path-tracing path-tracing-reverse portfolio-optimization protein-assembly prove-plus-comm pypi-server pytorch-model-cli pytorch-model-recovery qemu-alpine-ssh qemu-startup query-optimize raman-fitting'.split()

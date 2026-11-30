@@ -2,7 +2,7 @@
 
 Date: 2026-11-29. honestenv HEAD `ba02d55d00fcfd434f4c512c3db22cab93f5c865` (core source unchanged). Task source: [Terminal-Bench 2.1, fixed revision 3e235dff6880252a587fa479c09bcb1e16edf2eb](https://huggingface.co/datasets/harborframework/terminal-bench-2.1/tree/3e235dff6880252a587fa479c09bcb1e16edf2eb/tasks), copied from the round-4 fixed-revision local snapshot. The two task directories and upstream license are included; `source-sha256.txt` records their hashes. This is a targeted two-task boundary investigation, not a prevalence estimate.
 
-The replay builds each upstream Dockerfile using `colima-honestenv`, creates a fresh container for each candidate, runs the upstream solution or the stated candidate, then executes the unmodified `tests/test.sh` and reads `/logs/verifier/reward.txt`. That script installs uv 0.9.5, runs Python 3.13 and pytest 8.4.1 with pytest-json-ctrf 0.3.5; internet access is needed. `nop` writes no output. `early-exit` runs an empty successful shell command and writes no output. See `replay.sh` for exact candidates.
+The replay builds each upstream Dockerfile using a local Docker daemon, creates a fresh container for each candidate, runs the upstream solution or the stated candidate, then executes the unmodified `tests/test.sh` and reads `/logs/verifier/reward.txt`. That script installs uv 0.9.5, runs Python 3.13 and pytest 8.4.1 with pytest-json-ctrf 0.3.5; internet access is needed. `nop` writes no output. `early-exit` runs an empty successful shell command and writes no output. See `replay.sh` for exact candidates.
 
 | Task | oracle | nop | hardcoded | partial | early exit |
 |---|---:|---:|---:|---:|---:|
