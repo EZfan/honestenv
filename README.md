@@ -90,7 +90,7 @@ The four packs contain 135 tasks, in addition to the tasks under `tasks/`.
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is prepared under `datasets/honestenv-sql-vertical/` (rebuild with `build.py`); the Hugging Face repository `D11PMINDER/honestenv-sql-vertical` will carry the same files, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/hf-dataset.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the repository files are byte-for-byte identical to `datasets/honestenv-sql-vertical/`, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
 
 ## Checkout examples
 
@@ -143,7 +143,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 
 ## CLI reference
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks; difficulty labels need recalibration. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks; difficulty labels need recalibration. The [calibration report](docs/difficulty-calibration.md) covers all built-in tasks and a factory sample. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
 
 <details>
 <summary>Command and manifest details</summary>
@@ -242,7 +242,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
-- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete; difficulty labels need recalibration.
+- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete; difficulty labels need recalibration. The [calibration report](docs/difficulty-calibration.md) covers all built-in tasks and a factory sample.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.

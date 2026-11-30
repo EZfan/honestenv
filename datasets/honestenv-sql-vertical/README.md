@@ -46,6 +46,16 @@ The train split contains 45 tasks and the eval split contains 10. The `vertical_
 ```python
 from datasets import load_dataset
 
+dataset = load_dataset("D11PMINDER/honestenv-sql-vertical")
+print({split: len(rows) for split, rows in dataset.items()})
+# {'train': 45, 'eval': 10}
+```
+
+To load local JSONL files, run the following from the dataset directory or adjust the paths:
+
+```python
+from datasets import load_dataset
+
 dataset = load_dataset(
     "json",
     data_files={
@@ -55,8 +65,6 @@ dataset = load_dataset(
 )
 print({split: len(rows) for split, rows in dataset.items()})
 ```
-
-Run this example from the dataset directory. For a downloaded copy, set the paths to its JSONL files.
 
 ## Run and verify tasks
 
@@ -75,7 +83,7 @@ The source packs record task hashes and revisions in `FREEZE.json`. A retracted 
 
 ## Limitations
 
-The factory uses two SQL templates. Task difficulty is not calibrated. Pilot testing used one model; it does not establish performance across models. The dataset does not establish general software engineering performance.
+The factory uses two SQL templates. Difficulty has been tested with one local model only; see the [calibration report](https://github.com/EZfan/honestenv/blob/main/docs/difficulty-calibration.md). These results do not establish performance across models. The dataset does not establish general software engineering performance.
 
 ## License
 

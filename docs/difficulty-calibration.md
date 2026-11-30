@@ -12,8 +12,8 @@ limit is 30, the response limit is 512 tokens, the seed is 0, the command
 timeout is 60 seconds, and command output is capped at 4000 characters.
 Thinking is disabled. The single model uses the `react-v1` prompt and a
 separate verifier container. Each built-in task is assigned three trials;
-each factory sample is assigned two. W16 contributes three trials per pilot
-task, using the same settings.
+each factory sample is assigned two. The 15 pilot trials recorded in
+`experiments/w16/` are reused with the same settings.
 
 The factory sample takes the first lineage entry for each template while
 requiring different families within each pack: vertical SQL `17-0`
@@ -48,7 +48,9 @@ Selection follows lineage order and is not a random or representative sample.
 | packs/vertical_sql_pilot/precision-window | 3/3 | 30 | 456.3 | turn limit, nonzero command exit |
 | packs/vertical_sql_pilot/schema-drift | 3/3 | 4 | 94.9 | None observed |
 
-42/42 new trials were completed; W16 contributes 15 existing trials. All requested new trials were completed. Elapsed wall time was approximately 3.44 hours, including the interruption; summed recorded trial time was 1.09 hours.
+42/42 new trials were completed; `experiments/w16/` contributes 15 existing trials. The operator reported approximately 3.44 hours of wall-clock time, including one interruption. The recorded durations of the 42 new trials sum to 1.09 hours, excluding the pilot records. Among 21 task groups, 17 have identical command sequences across trials; among the 15 groups of three trials, 12 have identical sequences.
+
+The pilot configurations omit `task_digest` and `pack_version`, which are present in the new records. In the second precision-window trial, a `DONE` command returned exit code 127.
 
 Reliable built-in tasks: bind-config, cut-field, date-shift, invoice-cents, job-order, record-sort, reservation-window, text-normalize, version-compare (9/10). A 3/3 result is conditional on this protocol.
 
@@ -99,5 +101,4 @@ admission screen, not a statistical confidence guarantee.
 
 For a comparison with an API model, rerun with its OpenAI-compatible
 `--base-url` and `--model`, retaining the other settings and reporting any
-provider-specific differences. The model identifier and endpoint in the
-records must identify the actual run.
+provider-specific differences. Record the actual endpoint and model used; public records may replace machine-specific model identifiers with an accurate description.
