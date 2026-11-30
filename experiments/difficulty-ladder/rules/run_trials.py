@@ -19,7 +19,7 @@ from honestenv.freeze import digest_json, task_digest
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parents[2]
 TMP = Path('/tmp').resolve()
-RAW = TMP / 'difficulty-ladder-rules-raw'
+RAW = Path.home() / 'difficulty-ladder-raw' / 'rules'
 ERRORS = TMP / 'difficulty-ladder-rules-errors'
 MODEL = 'Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint'
 BASE_URL = 'http://127.0.0.1:8770/v1'
@@ -474,35 +474,45 @@ def model_ready(model):
 
 def archive(probe, model):
     destination = ROOT/'records'/probe
-    destination.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='.archive-',dir=destination.parent) as temporary:
-        staged=Path(temporary)/probe
-        staged.mkdir()
-        for name in ('trial-1.json','trial-2.json','trial-3.json'):
-            raw = (RAW/probe/name).read_bytes()
-            item = json.loads(raw)
-            if item['status'] != 'complete' or item['config']['model'] != model:
-                raise ValueError(f'{probe}/{name}: incomplete or unexpected model')
-            old = ('"model": '+json.dumps(model)).encode()
-            new = ('"model": '+json.dumps(MODEL)).encode()
-            if raw.count(old) != 1:
-                raise ValueError(f'{probe}/{name}: unexpected model field representation')
-            sanitized = raw.replace(old,new,1)
-            item['config']['model']=MODEL
-            if json.loads(sanitized)!=item:
-                raise ValueError(f'{probe}/{name}: archive normalization differs')
-            (staged/name).write_bytes(sanitized)
-        if destination.exists():
-            if {p.name:p.read_bytes() for p in staged.iterdir()} != {
-                    p.name:p.read_bytes() for p in destination.iterdir()}:
-                raise ValueError(f'{probe}: refusing to overwrite existing record')
+    changed = []
+    for number in range(1,4):
+        name=f'trial-{number}.json'
+        source=RAW/probe/name
+        if not source.exists():
+            continue
+        raw=source.read_bytes()
+        item=json.loads(raw)
+        if item['status']!='complete':
+            continue
+        if item['config']['model']!=model:
+            raise ValueError(f'{probe}/{name}: unexpected model')
+        old = ('"model": '+json.dumps(model)).encode()
+        new = ('"model": '+json.dumps(MODEL)).encode()
+        if raw.count(old)!=1:
+            raise ValueError(f'{probe}/{name}: unexpected model representation')
+        sanitized=raw.replace(old,new,1)
+        item['config']['model']=MODEL
+        if json.loads(sanitized)!=item:
+            raise ValueError(f'{probe}/{name}: archive normalization differs')
+        destination.mkdir(parents=True,exist_ok=True)
+        path=destination/name
+        if path.exists():
+            if path.read_bytes()!=sanitized:
+                raise ValueError(f'{probe}/{name}: refusing to overwrite existing record')
         else:
-            staged.rename(destination)
+            with tempfile.TemporaryDirectory(prefix='.archive-',dir=destination) as temporary:
+                staged=Path(temporary)/name
+                staged.write_bytes(sanitized)
+                staged.rename(path)
+            changed.append(name)
+    if changed:
+        update_results()
+        print(f'{probe}: archived {", ".join(changed)}',flush=True)
 
 
 def measure(probe, model):
-    if (ROOT/'records'/probe).exists():
-        summarize_probe(probe)
+    existing=summarize_probe(probe)
+    if existing and 'solve_rate' in existing:
         print(f'{probe}: already archived',flush=True)
         return
     gates=read_json(ROOT/'gates.json')
@@ -521,13 +531,16 @@ def measure(probe, model):
             while True:
                 try:
                     rc=process.wait(timeout=60)
+                    archive(probe,model)
                     break
                 except subprocess.TimeoutExpired:
+                    archive(probe,model)
                     print(f'{probe}: trial running',flush=True)
             if rc:
                 raise RuntimeError(f'{probe}: trial command failed ({rc}); see error log')
-        archive(probe,model)
-        update_results()
+        result=summarize_probe(probe)
+        if not result or 'solve_rate' not in result:
+            raise ValueError(f'{probe}: trial command ended without three complete records')
 
 
 def failure_modes(record):
@@ -570,8 +583,8 @@ def summarize_probe(probe):
     if not directory.exists():
         return None
     names={p.name for p in directory.iterdir()}
-    expected={f'trial-{i}.json' for i in range(1,4)}
-    if names != expected:
+    expected={f'trial-{i}.json' for i in range(1,len(names)+1)}
+    if not 1<=len(names)<=3 or names != expected:
         raise ValueError(f'{probe}: record set mismatch')
     paths=sorted(directory.iterdir())
     records=[read_json(p) for p in paths]
@@ -587,24 +600,28 @@ def summarize_probe(probe):
            or r['verify_rc']!=0 or r['finish'] not in ('done','max-turns')
            or not 1<=len(r['turns'])<=30 for r in records):
         raise ValueError(f'{probe}: incomplete or inconsistent records')
+    digests={p.name:digest(p) for p in paths}
+    if len(records)<3:
+        return {'partial_record_count':len(records),'record_sha256':digests}
     solved=sum(r['reward']==1.0 for r in records)
     return {'solve_rate':f'{solved}/3','admitted':solved<=2,
             'median_turns':statistics.median(len(r['turns']) for r in records),
             'finish':dict(sorted(Counter(r['finish'] for r in records).items())),
             'median_wall_seconds':statistics.median(r['wall_s'] for r in records),
             'failure_evidence':failure_modes(records),
-            'record_sha256':{p.name:digest(p) for p in paths}}
+            'record_sha256':digests}
 
 
 def summarize():
     result={}
     for probe,(title,count) in PROBES.items():
         task=ROOT/'tasks'/probe
-        measured=summarize_probe(probe)
+        measured=summarize_probe(probe) or {}
+        complete='solve_rate' in measured
         lines=len((task/'solution/solve.sh').read_text().splitlines()) if task.exists() else None
         result[probe]={'rung':probe[0].upper(),'task':title,'rules':count,'reference_lines':lines,
-                       'status':'complete' if measured else 'untested',
-                       **(measured or {'untested_reason':UNTESTED_REASONS.get(probe,'No complete trial archive')})}
+                       'status':'complete' if complete else 'untested',**measured,
+                       **({} if complete else {'untested_reason':UNTESTED_REASONS.get(probe,'No complete trial archive')})}
     return result
 
 
@@ -618,7 +635,10 @@ def table(summary):
                           ', '.join(f'{k}: {v}' for k,v in row['finish'].items()),
                           f'{row["median_wall_seconds"]:.3f}',row['failure_evidence']])
         else:
-            cells.extend(['untested','—','—','—','—',row['untested_reason']])
+            reason=row['untested_reason']
+            if row.get('partial_record_count'):
+                reason+=f' {row["partial_record_count"]}/3 complete records; no solve rate.'
+            cells.extend(['untested','—','—','—','—',reason])
         result.append('| '+' | '.join(cells)+' |')
     return '\n'.join(result)
 
@@ -689,9 +709,10 @@ def verify(partial=False):
         if files!=expected_files or sum((task/p).stat().st_size for p in files)>200_000:
             raise ValueError(f'{probe}: task file set or size differs')
     measured=sum(row['status']=='complete' for row in actual.values())
-    if measured != len(records):
+    if {probe for probe,row in actual.items() if row.get('record_sha256')}!=records:
         raise ValueError('summary and record directory sets differ')
-    print(f'Verified {len(actual)} task packages, {3*measured} complete records, {len(actual)-measured} untested probes')
+    record_count=sum(len(row.get('record_sha256',{})) for row in actual.values())
+    print(f'Verified {len(actual)} task packages, {record_count} complete records, {len(actual)-measured} untested probes')
 
 
 def main():
@@ -703,9 +724,11 @@ def main():
     mode.add_argument('--record-gates',action='store_true')
     mode.add_argument('--update-results',action='store_true')
     parser.add_argument('--model')
-    parser.add_argument('--rung',choices=('a','b'))
+    selection=parser.add_mutually_exclusive_group()
+    selection.add_argument('--rung',choices=('a','b'))
+    selection.add_argument('--probe',choices=tuple(PROBES))
     args=parser.parse_args()
-    probes=[p for p in PROBES if not args.rung or p.startswith(args.rung)]
+    probes=[p for p in PROBES if (not args.rung or p.startswith(args.rung)) and (not args.probe or p==args.probe)]
     if args.verify_only or args.verify_partial:
         verify(partial=args.verify_partial)
     elif args.gates or args.record_gates:
