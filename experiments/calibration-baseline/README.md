@@ -11,7 +11,11 @@ The public records replace the server's machine-specific model identifier with
 that description; all other trial data are retained. Each invocation uses the
 default trial settings: 30 turns, 512 tokens per response, temperature 0,
 seed 0, 60-second command timeout and 4000 output characters. The `react-v1`
-prompt and a separate verifier container are used, with thinking disabled. The `config.trials` value records the trial count requested by the invocation that wrote each record. Pilot configurations omit `task_digest` and `pack_version`, which are present in the new records; the second precision-window pilot trial records a `DONE` command with exit code 127.
+prompt and a separate verifier container are used, with thinking disabled. The
+`config.trials` value records the trial count requested by the invocation that
+wrote each record. Pilot configurations omit `task_digest` and `pack_version`,
+which are present in the new records; the second precision-window pilot trial
+records a `DONE` command with exit code 127.
 
 To reproduce, install this package and configure Docker, start an
 OpenAI-compatible endpoint, and run from the repository root with the model
