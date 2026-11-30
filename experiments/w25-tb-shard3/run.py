@@ -6,8 +6,6 @@ REV = '3e235dff6880252a587fa479c09bcb1e16edf2eb'
 BASE = 'https://huggingface.co/datasets/harborframework/terminal-bench-2.1/resolve/' + REV + '/'
 API = 'https://huggingface.co/api/datasets/harborframework/terminal-bench-2.1/tree/' + REV + '/tasks/'
 NAMES = 'install-windows-3.11 kv-store-grpc large-scale-text-editing largest-eigenval llm-inference-batching-scheduler mailman make-doom-for-mips make-mips-interpreter mcmc-sampling-stan merge-diff-arc-agi-task model-extraction-relu-logits modernize-scientific-stack mteb-leaderboard mteb-retrieve multi-source-data-merger'.split()
-if not os.environ.get('DOCKER_HOST'):
-    raise SystemExit('Set DOCKER_HOST')
 
 def run(args, log, timeout=600):
     try:
@@ -98,5 +96,7 @@ def save(out,result):
     print(json.dumps(result),flush=True)
 
 if __name__ == '__main__':
+    if not os.environ.get('DOCKER_HOST'):
+        raise SystemExit('Set DOCKER_HOST')
     print('Docker daemon:', subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True,timeout=30).strip(), flush=True)
     for name in (sys.argv[1:] or NAMES): task(name)

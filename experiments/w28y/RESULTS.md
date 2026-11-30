@@ -1,6 +1,6 @@
 # Docker evidence
 
-Docker host: `the daemon selected via DOCKER_HOST`.
+Docker host: the daemon selected via `DOCKER_HOST`.
 
 | Task | Rewards (two runs) | Test exit codes | Case wall (s) |
 |---|---|---|---:|

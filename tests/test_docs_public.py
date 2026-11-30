@@ -24,11 +24,7 @@ DOCUMENTS = (
     "experiments/w28y/RESULTS.md",
     "experiments/w25-tb-shard2/REPORT.md", "experiments/w25-tb-shard3/REPORT.md",
     "experiments/w25-tb-shard5/REPORT.md", "experiments/w29y/RESULTS.md",
-    "experiments/w16/results/bounded-topk/summary.md",
-    "experiments/w16/results/dirty-recovery/summary.md",
-    "experiments/w16/results/joined-ledger/summary.md",
-    "experiments/w16/results/precision-window/summary.md",
-    "experiments/w16/results/schema-drift/summary.md",
+    "experiments/w25-tb-shard1/REPORT.md",
     *MULTI_RULE_DOCUMENTS,
 )
 PATTERN = re.compile(
