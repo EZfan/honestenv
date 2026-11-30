@@ -7,7 +7,20 @@
     "defects": 6,
     "diff_lines": 12,
     "reference_lines": 13,
-    "solve_rate": "untested"
+    "solved": 3,
+    "solve_rate": "3/3",
+    "admitted": false,
+    "median_turns": 9,
+    "median_wall_s": 55.899,
+    "finish": {
+      "done": 3
+    },
+    "failure_modes": "None",
+    "records_sha256": {
+      "trial-1.json": "4244a853cbdaae01198809f1aee04dbc456d1b45b70e78b4f7082e3e0f36bade",
+      "trial-2.json": "4da9456ef4a5fe67b46ff37d533a78befaefbaf4e61592304c68ec2245ea85e9",
+      "trial-3.json": "ce20970e20051d2996fd925961b146ac8ffc9dfc4fe585b2d8eec26665489d59"
+    }
   },
   "a2": {
     "probe": "a2",
