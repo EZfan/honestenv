@@ -115,4 +115,4 @@ The implementers were instructed to read only their working directory. Inspectio
 | normalized-join-orphans | 17 | customers.csv + orders.csv | yes |
 | normalized-join-orphans | 31 | customers.csv + orders.csv | yes |
 
-The instructions were clarified before these comparisons: CSV quoting is explicitly minimal, the redundant JSON encoding statements and repeated threshold requirement were removed, and JSON escaping is specified where non-ASCII output keys can occur. No comparison required an instruction rewrite after implementation. The deterministic fixtures and fixed expected outputs check the concrete inputs, not generalization.
+The instructions were clarified before these comparisons: CSV quoting is explicitly minimal, the redundant JSON encoding statements and repeated threshold requirement were removed, and JSON escaping is specified where non-ASCII output strings occur. No comparison required an instruction rewrite after implementation. The deterministic fixtures and fixed expected outputs check the concrete inputs, not generalization.
