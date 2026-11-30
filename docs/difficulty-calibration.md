@@ -12,7 +12,7 @@ limit is 30, the response limit is 512 tokens, the seed is 0, the command
 timeout is 60 seconds, and command output is capped at 4000 characters.
 Thinking is disabled. The single model uses the `react-v1` prompt and a
 separate verifier container. Each built-in task is assigned three trials;
-each factory sample is assigned two. The 15 pilot trials recorded in
+each factory sample was initially assigned two. Four factory tasks initially solved 2/2 were assigned a third trial; the two text-log samples retain two trials. The 15 pilot trials recorded in
 `experiments/w16/` are reused with the same settings.
 
 The factory sample takes the first lineage entry for each template while
@@ -36,19 +36,19 @@ Selection follows lineage order and is not a random or representative sample.
 | tasks/reservation-window | 3/3 | 3 | 7.1 | None observed |
 | tasks/text-normalize | 3/3 | 4 | 13.6 | None observed |
 | tasks/version-compare | 3/3 | 2 | 10.9 | None observed |
-| packs/vertical_sql_factory/17-0 | 2/2 | 3 | 6.1 | None observed |
-| packs/vertical_sql_factory/17-2 | 2/2 | 2 | 7.0 | None observed |
+| packs/vertical_sql_factory/17-0 | 3/3 | 3 | 6.1 | None observed |
+| packs/vertical_sql_factory/17-2 | 3/3 | 2 | 7.0 | None observed |
 | packs/text_log_factory/23-0 | 0/2 | 2 | 10.0 | non-passing reward |
 | packs/text_log_factory/23-3 | 0/2 | 30 | 322.1 | non-passing reward, turn limit, nonzero command exit |
-| packs/csv_transform_factory/29-0 | 2/2 | 5 | 42.3 | None observed |
-| packs/csv_transform_factory/29-1 | 2/2 | 5 | 27.5 | None observed |
+| packs/csv_transform_factory/29-0 | 3/3 | 5 | 42.5 | nonzero command exit |
+| packs/csv_transform_factory/29-1 | 3/3 | 5 | 27.5 | None observed |
 | packs/vertical_sql_pilot/bounded-topk | 3/3 | 5 | 38.1 | None observed |
 | packs/vertical_sql_pilot/dirty-recovery | 3/3 | 30 | 670.4 | turn limit, nonzero command exit |
 | packs/vertical_sql_pilot/joined-ledger | 3/3 | 3 | 51.4 | None observed |
 | packs/vertical_sql_pilot/precision-window | 3/3 | 30 | 456.3 | turn limit, nonzero command exit |
 | packs/vertical_sql_pilot/schema-drift | 3/3 | 4 | 94.9 | None observed |
 
-42/42 new trials were completed; `experiments/w16/` contributes 15 existing trials. The operator reported approximately 3.44 hours of wall-clock time, including one interruption. The recorded durations of the 42 new trials sum to 1.09 hours, excluding the pilot records. Among 21 task groups, 17 have identical command sequences across trials; among the 15 groups of three trials, 12 have identical sequences.
+46/46 new trials were completed, including four follow-up trials; `experiments/w16/` contributes 15 existing trials. The operator reported approximately 3.44 hours of wall-clock time for the original 42 trials, including one interruption. The recorded durations of the 46 new trials sum to 1.11 hours, excluding the pilot records. Among 21 task groups, 16 have identical command sequences across trials; among the 19 groups of three trials, 15 have identical sequences.
 
 The pilot configurations omit `task_digest` and `pack_version`, which are present in the new records. In the second precision-window trial, a `DONE` command returned exit code 127.
 
@@ -64,7 +64,7 @@ the first field and the status in the eighth; both trials received reward 0.
 
 ## Suggested labels
 
-These are suggestions for this protocol; no task or pack metadata was changed. Two trials do not establish the 3/3 reliability criterion.
+The first-round suggestions are historical; the hard-only admission policy below governs new labels. Two trials do not establish the 3/3 reliability criterion. The task metadata in the Current label column reflects the current pack revision. The [SQL pilot revision 0.5.1](../packs/vertical_sql_pilot/FREEZE.json) removed the hard label from the five pilot tasks.
 
 | Task | Current label | Observed | Suggested label |
 | --- | --- | --- | --- |
@@ -78,17 +78,17 @@ These are suggestions for this protocol; no task or pack metadata was changed. T
 | tasks/reservation-window | easy | 3/3 | easy (protocol-specific) |
 | tasks/text-normalize | easy | 3/3 | easy (protocol-specific) |
 | tasks/version-compare | easy | 3/3 | easy (protocol-specific) |
-| packs/vertical_sql_factory/17-0 | not set | 2/2 | undetermined; add a third trial |
-| packs/vertical_sql_factory/17-2 | not set | 2/2 | undetermined; add a third trial |
+| packs/vertical_sql_factory/17-0 | not set | 3/3 | no difficulty label |
+| packs/vertical_sql_factory/17-2 | not set | 3/3 | no difficulty label |
 | packs/text_log_factory/23-0 | not set | 0/2 | hard candidate |
 | packs/text_log_factory/23-3 | not set | 0/2 | hard candidate |
-| packs/csv_transform_factory/29-0 | not set | 2/2 | undetermined; add a third trial |
-| packs/csv_transform_factory/29-1 | not set | 2/2 | undetermined; add a third trial |
-| packs/vertical_sql_pilot/bounded-topk | hard | 3/3 | easy (protocol-specific) |
-| packs/vertical_sql_pilot/dirty-recovery | hard | 3/3 | easy (protocol-specific) |
-| packs/vertical_sql_pilot/joined-ledger | hard | 3/3 | easy (protocol-specific) |
-| packs/vertical_sql_pilot/precision-window | hard | 3/3 | easy (protocol-specific) |
-| packs/vertical_sql_pilot/schema-drift | hard | 3/3 | easy (protocol-specific) |
+| packs/csv_transform_factory/29-0 | not set | 3/3 | no difficulty label |
+| packs/csv_transform_factory/29-1 | not set | 3/3 | no difficulty label |
+| packs/vertical_sql_pilot/bounded-topk | not set | 3/3 | easy (protocol-specific) |
+| packs/vertical_sql_pilot/dirty-recovery | not set | 3/3 | easy (protocol-specific) |
+| packs/vertical_sql_pilot/joined-ledger | not set | 3/3 | easy (protocol-specific) |
+| packs/vertical_sql_pilot/precision-window | not set | 3/3 | easy (protocol-specific) |
+| packs/vertical_sql_pilot/schema-drift | not set | 3/3 | easy (protocol-specific) |
 
 ## Interpretation and limitations
 
