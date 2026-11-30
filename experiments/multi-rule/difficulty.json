@@ -1,0 +1,652 @@
+{
+  "protocol": {
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "prompt_version": "react-v1",
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "endpoint": "local OpenAI-compatible endpoint",
+    "thinking": false,
+    "date_utc": "2026-11-30",
+    "honestenv_version": "0.2.0",
+    "lineage_created_at": "2026-11-30T03:42:26.843805Z"
+  },
+  "tasks": [
+    {
+      "id": "31-0",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 698.2803647500004,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "43becd69b8b62c18cf90c5737cb223657251118c21faabb95f3a393ab09ac23d",
+        "trial-2.json": "1e011182e7c7f616854b1fe7127f4ad7c2891e0d40f5aea3aa7587506bb409f4",
+        "trial-3.json": "383365805f1b031c61bd3fe4643da2ca41401495dd5e40a6121057bebed79950"
+      }
+    },
+    {
+      "id": "31-1",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 7,
+      "median_wall_s": 43.025009083999976,
+      "failures": [
+        "nonzero command exit"
+      ],
+      "sha256": {
+        "trial-1.json": "d8fe15e127126d2673ec6ab165406b830e62e8c2aeae71f814702a0b90b87b7d",
+        "trial-2.json": "74d0db662f1e07d3dd9c2b33100756623e815835f29710f901c50f161c9107cb",
+        "trial-3.json": "42844f581faf9bfd910fc024f79206af6e16e725c5300f2ba47d1756971987bd"
+      }
+    },
+    {
+      "id": "31-2",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 4,
+      "median_wall_s": 45.584934665999754,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "82e1f509f9b67349f6be311b27e1536d2e2fa6a8476374f18050d1475e57ddbe",
+        "trial-2.json": "8636577a94651c5650548708b325ee96faaed9e650eca90fa5f3ffeb288c9ebb",
+        "trial-3.json": "f6e8bf85b64ee6434d462b6783405b5f77b3b8b39e9636ac37822b54e041b0d2"
+      }
+    },
+    {
+      "id": "31-3",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 40.62831399999959,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "541065410a13c68a993101fe56aab02d51aa9b73681211269c805b9b307d86ef",
+        "trial-2.json": "4547d4dd65fef69f65c3a79ade974956982418290a4faa4be1f5218cf5bc876a",
+        "trial-3.json": "21ddcbda51f11dc284b9d0637a110cd4f3b9324674ab5be76c985ab606d07003"
+      }
+    },
+    {
+      "id": "31-4",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 866.5733404170005,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "280e5ff140d36f3a61bcece7a0ce40e3c5b4111273bcc4b335809da27cd38901",
+        "trial-2.json": "ded2404a6d258349edab6103178bd29cd2314e38bdff4fa3e39f90001a6bb3c5",
+        "trial-3.json": "b88f7c7a32f772952229e2eb9acc5724ca6292112c4179ae0ccc446d63f62a7b"
+      }
+    },
+    {
+      "id": "31-5",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 5,
+      "median_wall_s": 38.787222249999104,
+      "failures": [
+        "nonzero command exit"
+      ],
+      "sha256": {
+        "trial-1.json": "1f2c307febfab109ee885d128631abd67ceb17c4175dd79df6676199864cbc57",
+        "trial-2.json": "f394f9e2ff5e18f8db8b22cad50f74f82e687147c0b30e055ba5ea29e1df3f39",
+        "trial-3.json": "fb6202052d8349e4d730c381cf5bdb9645464c3e41cf5e5535aad185f8a6a7a1"
+      }
+    },
+    {
+      "id": "31-6",
+      "template": "nearest-rank-p95",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 3,
+      "median_wall_s": 33.01856170800056,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "3710e4df04224f6be08d9aa102b697d04eb338dac9a9cd35df0c3115f0af3c62",
+        "trial-2.json": "ac232d213f081910189c4c74df0b834154bf9638b1ff55c4a22b7fae6388b915",
+        "trial-3.json": "3faf7a6892b98ea46d189bc925ec812c2f59ec0bb1147407219e09abd855bea4"
+      }
+    },
+    {
+      "id": "31-7",
+      "template": "normalized-join-orphans",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 27.955135958000028,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "5e0fd5f561e9ad99856bc8871067208b60ecde7df38762a064b2453190953dc6",
+        "trial-2.json": "e044687ae21faad5b5510d53ec6c4021ac1bfaaae67faad7e5c9e0071c11b4ea",
+        "trial-3.json": "757ffea9df2613cb21f7ad23b1dc04c63c15081a50d1977fe407d26fe1fcd83e"
+      }
+    },
+    {
+      "id": "31-8",
+      "template": "ranked-window",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 173.18982549999964,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "70b976ff9db44e187aff0e1b822ca8bd1bb2b821c89fd52e5b01429f642ba5ca",
+        "trial-2.json": "aca24ff53f8f5e099912030e0c42e6df80ac31e7c6cfe7d04e7bb3358de55b55",
+        "trial-3.json": "c588c132655d3d5924ee6eae76e842a9de80842225ce8e5bf7106529a9dd1bbb"
+      }
+    },
+    {
+      "id": "31-9",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 14.55680774999928,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "d5a91fc9d09968d30dd7d5063553332ee88c9990ebdbdd067d4e9a9758635c7e",
+        "trial-2.json": "4925465e9a8ff478c8c537538acf691a81b3c8afc0588f5d5c4959f52e328404",
+        "trial-3.json": "09e54d0e7bbfb5ce11783beeeb7d11d8e841883dac93dbbbcbb78d12f5a31295"
+      }
+    },
+    {
+      "id": "31-10",
+      "template": "nearest-rank-p95",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 3,
+      "median_wall_s": 26.263005041000724,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "719857584060a308950e44b6ad0ff66962c0a922b437150852bd6c4315fad2fb",
+        "trial-2.json": "ea1b735c521595840ac912c6c354a9d0f3f3e5e7b78a668790790f0d566433f8",
+        "trial-3.json": "af0233590c17b9696ff4bacc4d06e81b3d4e8e5cbb4285049d117dbe10936b6a"
+      }
+    },
+    {
+      "id": "31-11",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 23.68730816599964,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "abb768a788a6d640ede8072d0495d34a18add686c4b38a5e59bdd81ff759452c",
+        "trial-2.json": "595add75fa585d940a0843ec7380fb75e6f4bf0c6b8bef3f098ce8a7d43dd7e4",
+        "trial-3.json": "098d0d053e337d793868d13f31d0f1060f403884d719b798fec9a8b797b5318a"
+      }
+    },
+    {
+      "id": "31-12",
+      "template": "ranked-window",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 465.6157497919994,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "25eb5cc93ee7b9ffe9b5269e28ca6960e1e9abcedf9d6d5b41c796b31ab9a12b",
+        "trial-2.json": "b2fcb37bd89e3a5c42e960611835b9506ba5b888565fe322174f61c68441b8dd",
+        "trial-3.json": "bfb0e4f2f57a2818b2199cef49b7a248bdff225d2c4e588cc1eaed4a7b2347e9"
+      }
+    },
+    {
+      "id": "31-13",
+      "template": "dedup-reversal",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 19.457667124999716,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "a1b50d7f08575ea5c077ba531660f372736e521cbbd02c3a70cc5ab6fdce184f",
+        "trial-2.json": "5210924c44b216c1c05fa52cad26382de3b67babba803702862927246a7dd824",
+        "trial-3.json": "7d4aa77fcd5e733bc94b7813f41cec997010141e43e0fd092edb54e43c8caf5c"
+      }
+    },
+    {
+      "id": "31-14",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 27.14072941700033,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "c46eede28392066c11dc665f700633955caaa9ebcc172ab9f41c5cf18b4b4902",
+        "trial-2.json": "93d7afec33eb25407f50fe7e774af4b712e73c0c1d7d6ef459479219ac879e95",
+        "trial-3.json": "a6a9b664a18d4861ea73b8e72028876724c17ee002ecc064fc09b26dd1bc9762"
+      }
+    },
+    {
+      "id": "31-15",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 31.39436641700013,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "b11994995e004d08e25df87fdeaa3f344bb4390485faec82388cead779e4ea23",
+        "trial-2.json": "01e6a2a854e5e0ba14ae133aa018bcc772735cb2fd427c3174dc455ccb637cb7",
+        "trial-3.json": "c39f23dd0edf055cfcc9f4f846be00e5ad237ab4a331c107611a72e719e7db89"
+      }
+    },
+    {
+      "id": "31-16",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 195.45927966699855,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "23d16af05ae87c733984a3a0e9bfb799a0d682a562e90fdd4b7e05d951585409",
+        "trial-2.json": "c77a9fad76584723cfbf937688bb33b7249cff176af0c22f11a430d20a91c8df",
+        "trial-3.json": "a5481e05d4cecf8c6fb436fc60aa300110077fd703c1aa7173f08e18a753e119"
+      }
+    },
+    {
+      "id": "31-17",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 7,
+      "median_wall_s": 28.92697466700156,
+      "failures": [
+        "nonzero command exit"
+      ],
+      "sha256": {
+        "trial-1.json": "5626e7b08c04db0a2bb76062fe24bc6ace5bc8c208497a309995a94678e64057",
+        "trial-2.json": "7aa086a78042b85f3185e618e005f4026cd86a7dc1a4e1b03e6d4f0a7c7732db",
+        "trial-3.json": "7e837430a973c29fae3bf4e73543cfc6c6c31625bd31a9e0e4cb06f585707967"
+      }
+    },
+    {
+      "id": "31-18",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 23.500334708000082,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "ff298da9c242fc9d959c7f07702133eeb7228581aebfbd4b066a6674d21b0ab5",
+        "trial-2.json": "6f42d65dd8039192c23788dcb2c6423b3585c7438eb95f096bc18e49e18751a2",
+        "trial-3.json": "37638f60c32fa0598e27b675ab36153706614e846ac23e15034222d1f0f8f56d"
+      }
+    },
+    {
+      "id": "31-19",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 25.2554154999998,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "4f409389d7037161a46992b0086ac32230002b00ec33529c390d5655d43c8308",
+        "trial-2.json": "4673174b62290a3431ca1674a769a879e3f9167d8ebf25d5373c4f0b8311cf71",
+        "trial-3.json": "6ef049f41e0b3ed17d9fafe74aea9faa5d0c70721581614321aaef5fe71bfb25"
+      }
+    },
+    {
+      "id": "31-20",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 422.59079437500077,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "40ee92b0aeaa41a646b3d6fea4dac37547a212be5c0482a73115b2258c5fdd07",
+        "trial-2.json": "b9c09a5b1f7e3c6d1074de6c3c8803d6040b216f6d6041dc296734280956cf17",
+        "trial-3.json": "613bc67e99d47f3e6f9d8f8dab0db339976ef2ca18bf25cf9db21951558e5fbf"
+      }
+    },
+    {
+      "id": "31-21",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 21.430531958998472,
+      "failures": [
+        "nonzero command exit"
+      ],
+      "sha256": {
+        "trial-1.json": "3706ee850671d1464b7a55731ad2cae1b02604ba0cf507aa18225dbba94613fd",
+        "trial-2.json": "d79bb2d7854d37308f80327d871229f19963860fb06088ad8b9910080ace2544",
+        "trial-3.json": "87b62425df96614788ae71a4b7687df32104a883a536ff6ea76547e419d890a6"
+      }
+    },
+    {
+      "id": "31-22",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 401.0539654590011,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "f560d7be1d371062fa68d20d63df393dd61ba58dfb15d3425746c46502e8b530",
+        "trial-2.json": "f44fa74512712a0ba734e566355225c538c9c2ee6a2149aa5e4ac7094c468716",
+        "trial-3.json": "37283009cdb2231b55e0c5d5cac28b1c375672f95470f0b3388f52af73c554aa"
+      }
+    },
+    {
+      "id": "31-23",
+      "template": "normalized-join-orphans",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 23.570195165999394,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "efd729e2e48aed01ad7ee6b64e13a1fc5d6714cafb3bed9ef60fbdc1241be3b9",
+        "trial-2.json": "6b433cc515461ad68e36beaa6601107fc9dfaa4fde75496359ab29df15b30373",
+        "trial-3.json": "7f1e3e0c812dd1cc963332f218d6ec7f35fdb5c12f7e7008150a0da9436a6443"
+      }
+    },
+    {
+      "id": "31-24",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 334.64221183300106,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "5f6b3fb43c8651ef3a35cefbd9c5d372b81180a8cc3e7f631c7edb38738ca34f",
+        "trial-2.json": "18fc0b849054ec64c7d872066a51d2fe8e866c84e00dac8b422026ce963c33be",
+        "trial-3.json": "8592691a737535975b3d3f2d90712878e50bc8044b451aae587db66445688ebf"
+      }
+    },
+    {
+      "id": "31-25",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 18.587023415999283,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "80ce16dae0f89c1cfb0298b1a2e0ee5378cdcba04e80685f7c54fc4b50500f8f",
+        "trial-2.json": "82157fba3ff850133923d4ca6c871f0f6801adc37e9376d189420ea2146a1da5",
+        "trial-3.json": "754c259351a00476e9b99e361b3390a3c63a8dcfa5258d84cd3587d2731c7e57"
+      }
+    },
+    {
+      "id": "31-26",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 28.483826125000633,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "563f51c436984fa5157b036113e295523deb304e98712708e31fd0ea668b540c",
+        "trial-2.json": "807f31c580cfb965f2c73d050cdc3a51b1134cfa4773d97d9a8331b936d33f30",
+        "trial-3.json": "6f23a6c4cf8136ea8b3882f7317a934247c366db7b77dc0be364c3110f4d742e"
+      }
+    },
+    {
+      "id": "31-27",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 33.5518087499986,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "0f5660d6d7098eb97f777ceb61b5b0f9cb25c26638e24f96b040889a77b0bc83",
+        "trial-2.json": "9873e9ddd4c491258bb4610ad241d93ef9c70f1301b1aed166b7361add543e0f",
+        "trial-3.json": "8db9388a6ff9994f67b5bd61a3b455c276b74b027fb58fe2e5b4b6775d11e792"
+      }
+    },
+    {
+      "id": "31-28",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 329.5257308330001,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "9ba5a7d1486d775efbd1e2e6383a883dafd1f5d049d6854b1e84faa192d51fd8",
+        "trial-2.json": "99fafe73bff3143294369ae3ae0de67c653fca5d0fd3af23ccf3fc89806b525a",
+        "trial-3.json": "bbf6a35fe37009ed2d873c414933e2466426944982ed323d5689ed9174eabed0"
+      }
+    },
+    {
+      "id": "31-29",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 20.386723833998985,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "c3c3f604e17c19a4a171abfd92995ba3d66c588494bd98a502d1655e86602c03",
+        "trial-2.json": "7e6d1035643f0c434ed099a67b976a40b2634e7390aa7d9b3b19459e9b0ddac6",
+        "trial-3.json": "4a07b205aa8094070a4ffcdefb91475b8ae30b7a2fba22ded2a9e55b4cbb765b"
+      }
+    },
+    {
+      "id": "31-30",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 4,
+      "median_wall_s": 41.31925004200093,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "9b8b6005831947e56607ebf602cb08c6cd32b139d55bbaabde0e9e33f8ff9009",
+        "trial-2.json": "5084d1229860cea294d2fca0dd730b677f2488de93628d5bfab90f5235edbdeb",
+        "trial-3.json": "619126209f1632f3cd18d2efb85ee2f20f307743e03315448c35cd905f969f7c"
+      }
+    },
+    {
+      "id": "31-31",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 39.44215324999823,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "6c7a87e7737a80ba81f6855bd5bc3c0a1afaf39e9feb54298b5642abf3ca7227",
+        "trial-2.json": "7b81a87ec5d92d07d84583e8659446d8b3da2e55592570f03171315923761707",
+        "trial-3.json": "9256562a2589dd2f8dec69d97d9123d91e86f659b3a2bced7fc46b38918af4de"
+      }
+    },
+    {
+      "id": "31-32",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 391.11836516699987,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "6f8ac86bfcebd5f75300bf1b3bcff3ac751ba07305c360ec08afbef68c13b0b6",
+        "trial-2.json": "92a8e5b67d257f5b947e53953920ca93b235f10ef4fd9f38898488d8a6745e69",
+        "trial-3.json": "4b5799023a64701a39503751c4430e5cf896bc66e5377683ea08f612a85ccf9c"
+      }
+    },
+    {
+      "id": "31-33",
+      "template": "dedup-reversal",
+      "split": "eval",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 7,
+      "median_wall_s": 35.855656499999895,
+      "failures": [
+        "nonzero command exit"
+      ],
+      "sha256": {
+        "trial-1.json": "203a3df0add3109ee13ed2764e019901d0bfd0e229eacb3e076ee135d6fea32b",
+        "trial-2.json": "db2e9d4dd05ee4a8f2803d8e67da366f6f2acb4a61987538aadee4520294fd9d",
+        "trial-3.json": "aa38b147922da7d6dd13025d35e3281be4621ef94e667ae2a02e78d04886666b"
+      }
+    },
+    {
+      "id": "31-34",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 4,
+      "median_wall_s": 26.310010249999323,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "ce3eaa7e1a0186f66ecd0c5532771fe329b32db2873c151194b366abd4d9aba4",
+        "trial-2.json": "fddcf75ee77c9c7f0a4a53707f0f2fecd64fa38be0edd0de5ec40690cf3e3125",
+        "trial-3.json": "cb8162501ae55ac85ddd11d318df25b2c471653c5baa70f892f54b316cbe7623"
+      }
+    },
+    {
+      "id": "31-35",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 29.493734042000142,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "7c1d2fb846c429bba7a1ea7673258029b75725f5f23d53c3941f50323e558c0c",
+        "trial-2.json": "71388dd109adf2223a2395a51e09b2a30b4b1013f6a344b3b3e26029ec48aa46",
+        "trial-3.json": "afaefc36a94e8126e44c14270f6bd6d4f39af90a939b985cd7c1b347b4a17fe5"
+      }
+    },
+    {
+      "id": "31-36",
+      "template": "ranked-window",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 30,
+      "median_wall_s": 370.8245279170005,
+      "failures": [
+        "turn limit"
+      ],
+      "sha256": {
+        "trial-1.json": "421408aaf3145dd21701240c95e16a30d7048cfddc16d85cd1098965cb3d29a1",
+        "trial-2.json": "7793a839d524350a4da2521c3403cc3954791d0e61407f21ff06d4c46cb932d7",
+        "trial-3.json": "ab26a4efa3d8867bba76efc898e4635854acf3ff012af1fc7b0daf1768bef807"
+      }
+    },
+    {
+      "id": "31-37",
+      "template": "dedup-reversal",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 17.861349874998268,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "bd5c0592614ce3904f289c7b60b1a22913f4258d66afae6bd4efc1ceb4f1fbce",
+        "trial-2.json": "fcf9d42c68f4f37e0e5e6c90142da2e03980c41a7de091c56fdbce9748a48345",
+        "trial-3.json": "64585e1d0d72310c0b5854485e1e1fa63a39b15ac59e65b7f94ea93a12d6f11d"
+      }
+    },
+    {
+      "id": "31-38",
+      "template": "nearest-rank-p95",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 3,
+      "median_wall_s": 28.19263866700203,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "fe5ca73e4927ada079f74d0623e9dc583fc9ce778881386c7a2b15eac59ae2a9",
+        "trial-2.json": "885f47c8a492cff8de04a9a830d70782c55008d500c690cd54f6ad5455bdc1db",
+        "trial-3.json": "a7b8495a6539b70c36dcd2264a3d73893d32e4c1456202d0e55db8c62c94281d"
+      }
+    },
+    {
+      "id": "31-39",
+      "template": "normalized-join-orphans",
+      "split": "train",
+      "solve_rate": "3/3",
+      "admitted": false,
+      "median_turns": 2,
+      "median_wall_s": 24.76791108299949,
+      "failures": [],
+      "sha256": {
+        "trial-1.json": "4629a3c9d0d46ff59f3d087abfafa0ac5be2accba2b36886fcebd05d66a3307f",
+        "trial-2.json": "8c718614d48e85755edea0f75b7edf878835cdcb3dc296c97698e94c1aa6f5e0",
+        "trial-3.json": "42d540b74a1cf137603e7d56bb49d5ce331d4df2d3f31ba7c5f9abf1f1232478"
+      }
+    }
+  ]
+}

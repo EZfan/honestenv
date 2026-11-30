@@ -88,7 +88,7 @@ The 63 behavior rules are bound to the instruction text by [rules.json](../exper
 
 ## Independent implementation comparisons
 
-Each of the 12 comparisons was implemented by a fresh-context gpt-6.2-sol agent. Each received only the instruction and the listed fixture files, treating that directory as the task's working directory. The archived prompts, source and outputs are in [reimpl/](../experiments/multi-rule/reimpl/); [reimpl.json](../experiments/multi-rule/reimpl.json) records the instruction and fixture digests, output byte counts and digests, reference digests, model and timestamp. 12/12 outputs matched byte-for-byte. Replay with `python experiments/multi-rule/reimpl_verify.py` from the repository root.
+Each of the 12 comparisons was implemented by a fresh-context GPT-6.2 agent. Each received only the instruction and the listed fixture files, treating that directory as the task's working directory. The archived prompts, source and outputs are in [reimpl/](../experiments/multi-rule/reimpl/); [reimpl.json](../experiments/multi-rule/reimpl.json) records the instruction and fixture digests, output byte counts and digests, reference digests, model and timestamp. 12/12 outputs matched byte-for-byte. Replay with `python experiments/multi-rule/reimpl_verify.py` from the repository root.
 
 The implementers were instructed to read only their working directory. Inspection of the archived source found no absolute paths to locations outside it; the instruction is not a proof of read isolation.
 
@@ -112,3 +112,11 @@ The implementers were instructed to read only their working directory. Inspectio
 The funnel excluded 0 candidates. Each Docker gate ran twice per task: oracle reward 1 in 80/80; nop, tamper-fixture and naive-baseline reward 0 in 80/80, 80/80 and 80/80 respectively. Both tamper repeats emitted the fixture mismatch marker. Tampered reference and naive solve executions succeeded. Each built image was checked for absence of generate.py and output files.
 
 The verifier checks fixture SHA-256 before output equality. The four synthetic templates and deterministic fixtures do not establish performance on other distributions; fixed expected outputs check the concrete fixtures rather than generalization.
+
+## Model trial difficulty admission
+
+The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint. The protocol uses three trials per task, 30 turns, temperature 0.0, 512 response tokens, seed 0, a 60-second command timeout and 4000 output characters, with thinking disabled. The prompt is `react-v1` and the verifier runs separately. The run ended on 2026-11-30 (UTC) with honestenv 0.2.0. 0/40 tasks met the hard admission threshold (solve rate at most 2/3); 40/40 did not.
+
+Admission by template: ranked-window: 0/10; dedup-reversal: 0/10; nearest-rank-p95: 0/10; normalized-join-orphans: 0/10. See the [calibration report](difficulty-calibration.md) and [task-level decisions](../experiments/multi-rule/difficulty.json).
+
+The generated task metadata is unchanged. The model trial results are protocol-specific, not estimates of general difficulty.

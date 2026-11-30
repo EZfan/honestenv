@@ -1,0 +1,74 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "be91c57da8faa4e32626cc28ae21f86ab628b87ba858a703457f20803ffcf039",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "packs/multi_rule_factory/31-2",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 218,
+      "completion_tokens": 298,
+      "latency_s": 27.180861750000986,
+      "finish_reason": "stop",
+      "command": "python3 - <<'EOF'\nimport json, math, re\nfrom collections import defaultdict\n\ndata = defaultdict(list)\nwith open('/app/latency.log') as f:\n    for line in f:\n        line = line.strip()\n        if not line:\n            continue\n        fields = {}\n        for part in line.split():\n            if '=' in part:\n                k, v = part.split('=', 1)\n                fields[k] = v\n        if fields.get('status') == 'client_error':\n            continue\n        svc = fields.get('service')\n        ms = fields.get('ms')\n        if svc is None or ms is None:\n            continue\n        try:\n            ms_int = int(ms)\n        except ValueError:\n            continue\n        data[svc].append(ms_int)\n\nresult = {}\nfor svc, vals in data.items():\n    n = len(vals)\n    if n >= 22:\n        vals.sort()\n        pos = math.ceil(0.95 * n)\n        result[svc] = vals[pos - 1]\n\nresult = {k: result[k] for k in sorted(result.keys())}\nwith open('/app/p95.json', 'w') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 - <<'EOF'\nimport json, math, re\nfrom collections import defaultdict\n\ndata = defaultdict(list)\nwith open('/app/latency.log') as f:\n    for line in f:\n        line = line.strip()\n        if not line:\n            continue\n        fields = {}\n        for part in line.split():\n            if '=' in part:\n                k, v = part.split('=', 1)\n                fields[k] = v\n        if fields.get('status') == 'client_error':\n            continue\n        svc = fields.get('service')\n        ms = fields.get('ms')\n        if svc is None or ms is None:\n            continue\n        try:\n            ms_int = int(ms)\n        except ValueError:\n            continue\n        data[svc].append(ms_int)\n\nresult = {}\nfor svc, vals in data.items():\n    n = len(vals)\n    if n >= 22:\n        vals.sort()\n        pos = math.ceil(0.95 * n)\n        result[svc] = vals[pos - 1]\n\nresult = {k: result[k] for k in sorted(result.keys())}\nwith open('/app/p95.json', 'w') as f:\n    f.write(json.dumps(result, ensure_ascii=True, separators=(',', ':')))\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 822,
+      "completion_tokens": 13,
+      "latency_s": 2.437481625000146,
+      "finish_reason": "stop",
+      "command": "cat /app/p95.json",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ cat /app/p95.json\n{\"boundary-high\":6867,\"s\\u00e9rvice0\":6884,\"s\\u00e9rvice1\":6889,\"s\\u00e9rvice2\":6880,\"s\\u00e9rvice3\":6886,\"s\\u00e9rvice4\":6890,\"s\\u00e9rvice5\":6881,\"s\\u00e9rvice6\":6899,\"s\\u00e9rvice7\":6889}"
+    },
+    {
+      "turn": 3,
+      "prompt_tokens": 986,
+      "completion_tokens": 80,
+      "latency_s": 10.883623959000033,
+      "finish_reason": "stop",
+      "command": "python3 -c \"\nimport json\nwith open('/app/p95.json','rb') as f:\n    raw = f.read()\nprint('ends with newline:', raw.endswith(b'\\n'))\nprint('has whitespace:', any(c in raw for c in b' \\t\\n'))\nprint('valid json:', json.loads(raw))\n\"",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 -c \"\nimport json\nwith open('/app/p95.json','rb') as f:\n    raw = f.read()\nprint('ends with newline:', raw.endswith(b'\\n'))\nprint('has whitespace:', any(c in raw for c in b' \\t\\n'))\nprint('valid json:', json.loads(raw))\n\"\nends with newline: False\nhas whitespace: False\nvalid json: {'boundary-high': 6867, 's\u00e9rvice0': 6884, 's\u00e9rvice1': 6889, 's\u00e9rvice2': 6880, 's\u00e9rvice3': 6886, 's\u00e9rvice4': 6890, 's\u00e9rvice5': 6881, 's\u00e9rvice6': 6899, 's\u00e9rvice7': 6889}\n"
+    },
+    {
+      "turn": 4,
+      "prompt_tokens": 1275,
+      "completion_tokens": 2,
+      "latency_s": 2.1975804590001644,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 3301,
+    "completion": 393
+  },
+  "wall_s": 43.5973840000006,
+  "verify_rc": 0
+}

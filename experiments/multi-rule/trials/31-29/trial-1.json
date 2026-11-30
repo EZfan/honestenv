@@ -1,0 +1,52 @@
+{
+  "config": {
+    "model": "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint",
+    "base_url": "http://127.0.0.1:8770/v1",
+    "trials": 3,
+    "max_turns": 30,
+    "max_tokens": 512,
+    "temperature": 0.0,
+    "seed": 0,
+    "command_timeout": 60,
+    "output_chars": 4000,
+    "task_digest": "0b5f4d6a93685549e17a535504b849e0305827a8f40d502746d7d2498df73db5",
+    "pack_version": null,
+    "prompt_version": "react-v1",
+    "task": "packs/multi_rule_factory/31-29",
+    "agent_user": "agent",
+    "docker_host": "docker.sock"
+  },
+  "status": "complete",
+  "finish": "done",
+  "reward": 1.0,
+  "turns": [
+    {
+      "turn": 1,
+      "prompt_tokens": 210,
+      "completion_tokens": 210,
+      "latency_s": 17.730908958001237,
+      "finish_reason": "stop",
+      "command": "python3 - <<'EOF'\nimport csv, json\nfrom collections import defaultdict\n\nbest = {}\nwith open('/app/events.csv', newline='') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        key = row['key']\n        ver = int(row['version'])\n        if key not in best or ver > best[key][0]:\n            best[key] = (ver, row['status'], int(row['amount_cents']), row['ts'])\n\ndaily = defaultdict(int)\nfor key, (ver, status, amt, ts) in best.items():\n    if status == 'void':\n        continue\n    date = ts[:10]\n    daily[date] += amt\n\nout = {d: daily[d] for d in sorted(daily.keys())}\nwith open('/app/daily.json', 'w') as f:\n    f.write(json.dumps(out, separators=(',', ':')))\nEOF",
+      "rc": 0,
+      "timed_out": false,
+      "output": "$ python3 - <<'EOF'\nimport csv, json\nfrom collections import defaultdict\n\nbest = {}\nwith open('/app/events.csv', newline='') as f:\n    r = csv.DictReader(f)\n    for row in r:\n        key = row['key']\n        ver = int(row['version'])\n        if key not in best or ver > best[key][0]:\n            best[key] = (ver, row['status'], int(row['amount_cents']), row['ts'])\n\ndaily = defaultdict(int)\nfor key, (ver, status, amt, ts) in best.items():\n    if status == 'void':\n        continue\n    date = ts[:10]\n    daily[date] += amt\n\nout = {d: daily[d] for d in sorted(daily.keys())}\nwith open('/app/daily.json', 'w') as f:\n    f.write(json.dumps(out, separators=(',', ':')))\nEOF\n"
+    },
+    {
+      "turn": 2,
+      "prompt_tokens": 638,
+      "completion_tokens": 2,
+      "latency_s": 1.3783660419976513,
+      "finish_reason": "stop",
+      "command": "",
+      "rc": null,
+      "timed_out": false,
+      "output": ""
+    }
+  ],
+  "totokens": {
+    "prompt": 848,
+    "completion": 212
+  },
+  "wall_s": 20.386723833998985,
+  "verify_rc": 0
+}
