@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TASKS = sorted(p for p in (ROOT / 'packs/vertical_sql_pilot').iterdir() if p.is_dir())
 ENV = os.environ.copy()
-ENV.setdefault('DOCKER_HOST', 'unix:///Users/wangcai2/.colima/honestenv/docker.sock')
+ENV['DOCKER_HOST'] = os.environ['DOCKER_HOST']
 
 
 def docker(*args, check=True, capture=False):

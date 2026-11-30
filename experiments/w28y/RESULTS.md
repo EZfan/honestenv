@@ -1,6 +1,6 @@
-# W28 slice 2-Y Docker evidence
+# Docker evidence
 
-Docker host: `unix:///Users/wangcai2/.colima/honestenv/docker.sock`.
+Docker host: `the daemon selected via DOCKER_HOST`.
 
 | Task | Rewards (two runs) | Test exit codes | Case wall (s) |
 |---|---|---|---:|

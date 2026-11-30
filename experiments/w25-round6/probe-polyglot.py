@@ -4,7 +4,10 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     print("upstream/ snapshot missing, see experiments/README.md")
     _w25_sys.exit(2)
 import os,pathlib,subprocess,json
-p=pathlib.Path(__file__).resolve().parent; os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'; task=p/'upstream/tasks/polyglot-rust-c'; out=p/'results/polyglot-rust-c'; out.mkdir(parents=True,exist_ok=True)
+p=pathlib.Path(__file__).resolve().parent
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
+task=p/'upstream/tasks/polyglot-rust-c'; out=p/'results/polyglot-rust-c'; out.mkdir(parents=True,exist_ok=True)
 if subprocess.run(['docker','image','inspect','w25r6-polyglot-rust-c'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode: print('polyglot probe skipped: image unavailable'); raise SystemExit
 cid=subprocess.check_output(['docker','create','--workdir','/app','--entrypoint','/bin/bash','w25r6-polyglot-rust-c','-c','sleep infinity'],text=True).strip()
 def call(args,**kwargs): return subprocess.run(['docker']+args,check=True,**kwargs)

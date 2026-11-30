@@ -4,7 +4,9 @@ if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.ab
     print("upstream/ snapshot missing, see experiments/README.md")
     _w25_sys.exit(2)
 import os,subprocess,pathlib,json
-here=pathlib.Path(__file__).resolve().parent; os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
+here=pathlib.Path(__file__).resolve().parent
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
 assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
 d=here/'upstream/tasks/raman-fitting'; out=here/'results/raman-fitting'; cid=''; result={}
 try:

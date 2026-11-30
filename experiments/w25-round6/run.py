@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import concurrent.futures,os,pathlib,subprocess,json,time
 here=pathlib.Path(__file__).resolve().parent
-os.environ['DOCKER_HOST']='unix:///Users/wangcai2/.colima/honestenv/docker.sock'
+if not os.environ.get('DOCKER_HOST'):
+    raise SystemExit('Set DOCKER_HOST')
 assert subprocess.check_output(['docker','info','--format','{{.Name}}'],text=True).strip()=='colima-honestenv'
 names=['build-cython-ext','db-wal-recovery','gcode-to-text','git-multibranch','nginx-request-logging','polyglot-rust-c','regex-chess','write-compressor']
 def run(args,timeout,log):

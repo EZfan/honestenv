@@ -12,7 +12,7 @@ Passes: 3/3
 
 ```json
 {
-  "model": "/Users/wangcai2/Desktop/research/action manga research/models/Qwen3.8-27B-8bit",
+  "model": "Qwen3.8-27B-8bit",
   "base_url": "http://127.0.0.1:8770/v1",
   "trials": 3,
   "max_turns": 30,
@@ -24,6 +24,6 @@ Passes: 3/3
   "prompt_version": "react-v1",
   "task": "packs/vertical_sql_pilot/bounded-topk",
   "agent_user": "agent",
-  "docker_host": "docker.sock"
+  "docker_host": "local Docker daemon"
 }
 ```

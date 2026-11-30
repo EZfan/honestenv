@@ -2,7 +2,7 @@
 if [ ! -d "$(dirname "$0")/upstream" ]; then echo "upstream/ snapshot missing, see experiments/README.md"; exit 2; fi
 set -euo pipefail
 cd "$(dirname "$0")"
-export DOCKER_HOST=unix:///Users/wangcai2/.colima/honestenv/docker.sock
+export DOCKER_HOST=${DOCKER_HOST:?Set DOCKER_HOST}
 command -v docker >/dev/null
 for task in regex-log sqlite-db-truncate; do
   image="w25r5c-${task}"
