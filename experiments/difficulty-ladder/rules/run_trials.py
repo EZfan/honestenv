@@ -31,6 +31,11 @@ PROBES = {
     'b2': ('Reconcile warehouse movements', 16),
     'b3': ('Resolve layered application profiles', 16),
 }
+UNTESTED_REASONS = {
+    'b2': 'Trial interrupted; transient records were absent after restart.',
+    'b3': 'No complete trial archive was available after restart.',
+}
+
 
 RULE_VARIANTS = {'a1': {'1': ('Normalize member by stripping surrounding whitespace and lowercasing.',
               "row['member'] = row['member'].strip().lower()",
@@ -598,7 +603,8 @@ def summarize():
         measured=summarize_probe(probe)
         lines=len((task/'solution/solve.sh').read_text().splitlines()) if task.exists() else None
         result[probe]={'rung':probe[0].upper(),'task':title,'rules':count,'reference_lines':lines,
-                       'status':'complete' if measured else 'untested',**(measured or {})}
+                       'status':'complete' if measured else 'untested',
+                       **(measured or {'untested_reason':UNTESTED_REASONS.get(probe,'No complete trial archive')})}
     return result
 
 
@@ -612,7 +618,7 @@ def table(summary):
                           ', '.join(f'{k}: {v}' for k,v in row['finish'].items()),
                           f'{row["median_wall_seconds"]:.3f}',row['failure_evidence']])
         else:
-            cells.extend(['untested','—','—','—','—','—'])
+            cells.extend(['untested','—','—','—','—',row['untested_reason']])
         result.append('| '+' | '.join(cells)+' |')
     return '\n'.join(result)
 
@@ -629,10 +635,12 @@ def update_results():
     path.write_text('# Interacting rules: difficulty ladder\n\n'+table(summary)+'\n\n## Conclusion\n'+suffix)
 
 
-def verify():
-    for directory in ('tasks','records'):
-        if {p.name for p in (ROOT/directory).iterdir()} != set(PROBES):
-            raise ValueError(f'{directory}: probe set mismatch')
+def verify(partial=False):
+    if {p.name for p in (ROOT/'tasks').iterdir()} != set(PROBES):
+        raise ValueError('tasks: probe set mismatch')
+    records={p.name for p in (ROOT/'records').iterdir()}
+    if not records <= set(PROBES) or (not partial and records != set(PROBES)):
+        raise ValueError('records: probe set mismatch')
     gates=read_json(ROOT/'gates.json')
     if set(gates)!=set(PROBES):
         raise ValueError('gate probe set mismatch')
@@ -659,8 +667,8 @@ def verify():
     if set(design_rows)!=set(PROBES):
         raise ValueError('design probe set mismatch')
     for probe,row in actual.items():
-        if row['status']!='complete':
-            raise ValueError(f'{probe}: untested')
+        if row['status']!='complete' and (not partial or probe not in UNTESTED_REASONS):
+            raise ValueError(f'{probe}: untested without an allowed partial-study reason')
         list(rules(probe))
         rung,count,edges=design_rows[probe]
         if rung!=row['rung'] or count!=row['rules']:
@@ -680,13 +688,17 @@ def verify():
                         'solution/solve.sh','tests/test.sh','tests/verify.py'}
         if files!=expected_files or sum((task/p).stat().st_size for p in files)>200_000:
             raise ValueError(f'{probe}: task file set or size differs')
-    print(f'Verified {len(actual)} probes and {3*len(actual)} complete records')
+    measured=sum(row['status']=='complete' for row in actual.values())
+    if measured != len(records):
+        raise ValueError('summary and record directory sets differ')
+    print(f'Verified {len(actual)} task packages, {3*measured} complete records, {len(actual)-measured} untested probes')
 
 
 def main():
     parser=argparse.ArgumentParser()
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--verify-only',action='store_true')
+    mode.add_argument('--verify-partial',action='store_true')
     mode.add_argument('--gates',action='store_true')
     mode.add_argument('--record-gates',action='store_true')
     mode.add_argument('--update-results',action='store_true')
@@ -694,8 +706,8 @@ def main():
     parser.add_argument('--rung',choices=('a','b'))
     args=parser.parse_args()
     probes=[p for p in PROBES if not args.rung or p.startswith(args.rung)]
-    if args.verify_only:
-        verify()
+    if args.verify_only or args.verify_partial:
+        verify(partial=args.verify_partial)
     elif args.gates or args.record_gates:
         gate_run(probes,args.record_gates)
     elif args.update_results:

@@ -1,0 +1,94 @@
+[
+  {
+    "probe": "a1",
+    "instruction": {
+      "bytes": 1870,
+      "sha256": "d76304d5292e6e51506dd2775dbbc3d1599fe7f29253cd03dfae0640f5b56388"
+    },
+    "prompt": {
+      "bytes": 2421,
+      "sha256": "815cf17cc90bdd92b4f3dbbbc668ef567e85806efd84fd3301610bf5379fabe4"
+    },
+    "inputs": [
+      {
+        "name": "events.json",
+        "bytes": 1391,
+        "sha256": "8b3d538fb27661e3f5d8702cb9937628b917cd1d2b6a73aca95b70662134e733"
+      },
+      {
+        "name": "requests.json",
+        "bytes": 42283,
+        "sha256": "f1232245252e914cb267ebac61994cb40353e2826b3b78a0553c2b5f05f19b04"
+      }
+    ],
+    "implementation": {
+      "bytes": 1945,
+      "sha256": "704b5c180b87e0d00ea3e1457c31697db6e451e9eb33c83b56612bc820baf61f"
+    },
+    "expected": {
+      "bytes": 1565,
+      "sha256": "69c917c8d40c771dbfa17de7c29bfc8a81819cc8ee50fe12276c22c08640d93e"
+    },
+    "output_name": "allocations.json",
+    "output": {
+      "bytes": 1565,
+      "sha256": "69c917c8d40c771dbfa17de7c29bfc8a81819cc8ee50fe12276c22c08640d93e"
+    },
+    "match": true,
+    "executor": {
+      "tool": "Codex CLI",
+      "context": "fresh",
+      "user_config_ignored": true,
+      "model": "GPT-6.2",
+      "codex_version": "0.172.0",
+      "reasoning_effort": "none"
+    },
+    "timestamp_utc": "2026-11-30T15:39:47.221452+00:00"
+  },
+  {
+    "probe": "b1",
+    "instruction": {
+      "bytes": 3497,
+      "sha256": "3457cccacee2d8669681de94fbf13e4112872096f4ae310d1bb2fecd6f82b584"
+    },
+    "prompt": {
+      "bytes": 4048,
+      "sha256": "120a04225c09a99e4e013d2434c8c2ca21abf82952270ea3b815c0ec6a27d71e"
+    },
+    "inputs": [
+      {
+        "name": "shifts.json",
+        "bytes": 47868,
+        "sha256": "0918af3013a26a7888f6b98ed58be23bc35ed120d4e35aeb6c82a5fc9bff4cde"
+      },
+      {
+        "name": "workers.json",
+        "bytes": 5772,
+        "sha256": "27aac8f2768a9f6e06fb7fedfe5ffa0cf7e3ae3f87b542dc291d56bd4a0d3069"
+      }
+    ],
+    "implementation": {
+      "bytes": 3330,
+      "sha256": "f5d4396668177947b1a9ca310cf5fb2f5d648ddee5d45edc9295389f7bfb9fb4"
+    },
+    "expected": {
+      "bytes": 3926,
+      "sha256": "b300dc5e9120df5e268c1099dee3d06a34293968f1b92a21458cf6ca8671a164"
+    },
+    "output_name": "roster.json",
+    "output": {
+      "bytes": 3926,
+      "sha256": "b300dc5e9120df5e268c1099dee3d06a34293968f1b92a21458cf6ca8671a164"
+    },
+    "match": true,
+    "executor": {
+      "tool": "Codex CLI",
+      "context": "fresh",
+      "user_config_ignored": true,
+      "model": "GPT-6.2",
+      "codex_version": "0.172.0",
+      "reasoning_effort": "none"
+    },
+    "timestamp_utc": "2026-11-30T15:41:00.911576+00:00"
+  }
+]

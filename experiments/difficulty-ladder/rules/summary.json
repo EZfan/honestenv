@@ -85,13 +85,15 @@
     "task": "Reconcile warehouse movements",
     "rules": 16,
     "reference_lines": 94,
-    "status": "untested"
+    "status": "untested",
+    "untested_reason": "Trial interrupted; transient records were absent after restart."
   },
   "b3": {
     "rung": "B",
     "task": "Resolve layered application profiles",
     "rules": 16,
     "reference_lines": 91,
-    "status": "untested"
+    "status": "untested",
+    "untested_reason": "No complete trial archive was available after restart."
   }
 }
