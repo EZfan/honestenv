@@ -3,10 +3,10 @@
 `honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The CLI defaults to static, one job at a time, 1,000 cases, a 60-second timeout, one repeat and seed 0.
 
 - `static` (also spelled `fast`) runs schema, lint and factory baseline checks. Its timeout is a shared deadline; `--max-cases` bounds checks scheduled in one invocation.
-- `docker` builds the task environment and directly runs nop, probes and mutations in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
+- `docker` builds the task environment and directly runs nop, tests-precreate, probes and mutations in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
 - `full` combines static checks and the Docker cases. The Docker tiers use `--timeout-sec` for individual Docker operations and `--budget` as a wall-clock scheduling deadline; in-flight work can exceed the budget. `--workers` controls concurrency and `--max-cases` limits scheduled work.
 
-Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier in the same case container after one solution run, clearing the old reward each time. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`.
+Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier after one solution run, clearing the old reward each time. Must-accept cases use the task-declared verifier mode (Harbor defaults to shared); separate mode starts a fresh verifier container and transfers `/app`. Must-reject and observation cases use the solution container. Before copying tests, the runner removes `/tests`, then compares the copied files with the package. Case details record the declared and actual modes. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`.
 
 ## Cases and labels
 

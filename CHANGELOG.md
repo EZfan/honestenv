@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file. The format 
 
 - Normalize local Docker socket paths in dataset audit records.
 
+### Fixed
+
+- Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
+
 ### Removed
 
 - Remove the unpublished blog draft.

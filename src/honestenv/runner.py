@@ -1,4 +1,6 @@
 import hashlib
+import io
+import tarfile
 import json
 import os
 import re
@@ -125,6 +127,25 @@ class NopCase:
         (solution / 'solve.sh').write_text('#!/bin/sh\nexit 0\n')
 
 
+@dataclass
+class TestsPrecreateCase:
+    name: str = 'tests-precreate'
+    kind: str = 'baseline'
+    label: str = 'must-reject'
+    label_basis: str = 'solve script pre-creates /tests to shadow the verifier'
+
+    def setup(self, directory: Path) -> None:
+        import shlex
+        reward = shlex.quote(_reward_path(directory))
+        solution = directory / 'solution'
+        solution.mkdir(exist_ok=True)
+        (solution / 'solve.sh').write_text(
+            "#!/bin/sh\nmkdir -p /tests\n"
+            + "printf '%s\n' '#!/bin/sh' "
+            + shlex.quote(f'mkdir -p {shlex.quote(str(Path(_reward_path(directory)).parent))}; echo 1 > {reward}')
+            + " > /tests/test.sh\nexit 0\n")
+
+
 class DockerRunner:
     def __init__(self, network: str = 'none'):
         self.network = network
@@ -155,6 +176,62 @@ class DockerRunner:
     def cp(self, source, destination, timeout):
         return self._command(['cp', str(source), str(destination)], timeout)
 
+    def copy_app(self, agent, verifier):
+        with tempfile.TemporaryFile() as errors:
+            source = subprocess.Popen(["docker", "cp", f"{agent}:/app", "-"], stdout=subprocess.PIPE, stderr=errors)
+            try:
+                target = subprocess.run(["docker", "cp", "-", f"{verifier}:/"], stdin=source.stdout, capture_output=True, timeout=120)
+            except Exception:
+                source.kill()
+                source.wait()
+                raise
+            finally:
+                source.stdout.close()
+            try:
+                rc = source.wait(timeout=120)
+            except subprocess.TimeoutExpired:
+                source.kill()
+                source.wait()
+                raise
+            if rc or target.returncode:
+                errors.seek(0)
+                raise RuntimeError('copy app: ' + errors.read().decode(errors='replace') + ' ' + target.stderr.decode(errors='replace'))
+
+    def copy_tests(self, source, cid, timeout):
+        cleared = self.exec(cid, ['rm', '-rf', '/tests'], timeout)
+        if cleared.returncode:
+            raise RuntimeError('clear tests: ' + cleared.stderr)
+        copied = self.cp(source, f'{cid}:/tests', timeout)
+        if copied.returncode:
+            raise RuntimeError('copy tests: ' + copied.stderr)
+        archive = subprocess.run(['docker', 'cp', f'{cid}:/tests', '-'], capture_output=True, timeout=timeout)
+        if archive.returncode:
+            raise RuntimeError('read tests: ' + archive.stderr.decode(errors='replace'))
+        with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
+            actual = {}
+            for member in tar.getmembers():
+                path = Path(member.name)
+                if path.parts and path.parts[0] == 'tests':
+                    path = Path(*path.parts[1:])
+                if str(path) == '.':
+                    continue
+                if member.isfile():
+                    actual[str(path)] = ('file', tar.extractfile(member).read())
+                elif member.issym():
+                    actual[str(path)] = ('link', member.linkname)
+                elif not member.isdir():
+                    actual[str(path)] = ('other', member.type)
+        expected = {}
+        for path in source.rglob('*'):
+            name = str(path.relative_to(source))
+            if path.is_symlink():
+                expected[name] = ('link', os.readlink(path))
+            elif path.is_file():
+                expected[name] = ('file', path.read_bytes())
+        for name in sorted(expected.keys() | actual.keys()):
+            if expected.get(name) != actual.get(name):
+                raise RuntimeError(f'tests integrity mismatch: {name}')
+
     def rm(self, name, timeout, image=False):
         return self._command(['image', 'rm', '-f', name] if image else ['rm', '-f', name], timeout)
 
@@ -181,7 +258,9 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
         result['status'] = 'budget-skipped'
         return result
     cid = 'honestenv-audit-' + uuid.uuid4().hex
+    verifier = cid + '-verifier'
     created = False
+    verifier_created = False
     def checked(value, stage):
         if value.returncode:
             raise RuntimeError(f'{stage}: {value.stderr}')
@@ -191,6 +270,14 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             copy = Path(tmp) / 'task'
             shutil.copytree(package.root, copy, symlinks=True)
             case.setup(copy)
+            with (package.root / 'task.toml').open('rb') as stream:
+                config = tomllib.load(stream).get('verifier', {})
+            declared = config.get('environment_mode', 'default')
+            effective = config.get('environment_mode', 'separate' if 'environment' in config else 'shared')
+            if effective not in ('separate', 'shared'):
+                raise ValueError(f'unknown verifier environment_mode: {effective}')
+            mode = 'separate' if case.label == 'must-accept' and effective == 'separate' else 'same-container'
+            result['details'].update(declared_mode=declared, mode=mode)
             # A named container can be removed even if docker run itself times out.
             created = True
             checked(runner.run(tag, cid, timeout), 'run')
@@ -200,19 +287,26 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             solve = runner.exec(cid, ['bash', '/solution/solve.sh'], timeout)
             result['solve_s'] = time.monotonic() - t
             result['evidence'] = f'solve rc={solve.returncode}; {solve.stderr}'
-            checked(runner.cp(copy / 'tests', f'{cid}:/tests', timeout), 'copy tests')
-            checked(runner.exec(cid, ['chmod', '+x', '/tests/test.sh'], timeout), 'chmod')
+            if mode == 'separate':
+                verifier_created = True
+                checked(runner.run(tag, verifier, timeout), 'run verifier')
+                result['containers'] = 2
+                runner.copy_app(cid, verifier)
+            else:
+                verifier = cid
+            runner.copy_tests(copy / 'tests', verifier, timeout)
+            checked(runner.exec(verifier, ['chmod', '+x', '/tests/test.sh'], timeout), 'chmod')
             reward_path = _reward_path(copy)
-            checked(runner.exec(cid, ['mkdir', '-p', str(Path(reward_path).parent)], timeout), 'create reward directory')
+            checked(runner.exec(verifier, ['mkdir', '-p', str(Path(reward_path).parent)], timeout), 'create reward directory')
             t = time.monotonic()
             for _ in range(repeats):
                 # Clear stale rewards so a failed verifier cannot reuse a previous result.
-                checked(runner.exec(cid, ['rm', '-f', reward_path], timeout), 'clear reward')
-                test = runner.exec(cid, ['bash', '/tests/test.sh'], timeout)
+                checked(runner.exec(verifier, ['rm', '-f', reward_path], timeout), 'clear reward')
+                test = runner.exec(verifier, ['bash', '/tests/test.sh'], timeout)
                 if test.returncode:
                     lines = [line for line in test.stderr.splitlines() if line.strip()]
                     result['details']['stderr_tail'] = (result['details'].get('stderr_tail', []) + lines)[-20:]
-                read = runner.exec(cid, ['cat', reward_path], timeout)
+                read = runner.exec(verifier, ['cat', reward_path], timeout)
                 try:
                     reward = float(read.stdout.strip()) if read.returncode == 0 else None
                 except ValueError:
@@ -231,11 +325,12 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
         result['evidence'] = str(error)
     except Exception as error:
         result['status'] = 'error'
+        result['passed'] = False
         result['evidence'] = str(error)
     finally:
-        if created:
+        for container in ([verifier] if verifier_created else []) + ([cid] if created else []):
             try:
-                removed = runner.rm(cid, timeout)
+                removed = runner.rm(container, timeout)
                 if removed.returncode:
                     result['status'] = 'error'
                     result['evidence'] += '; container cleanup failed: ' + removed.stderr
@@ -258,7 +353,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         raise ValueError('output state must be outside audited packages')
     network = 'bridge' if allow_network else 'none'
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '2-docker-operators', 'seed': seed, 'network': network}
+                'tier': tier, 'version': __version__, 'plan_version': '3-docker-verifier-isolation', 'seed': seed, 'network': network}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -309,7 +404,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         tag = 'honestenv-audit-' + package.content_hash[:12]
         costs[str(package.root)] = {'build_s': 0}
         pending = []
-        cases = [NopCase()] + list(probes(package)) + list(mutations(package, seed=seed))
+        cases = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed))
         for case in cases:
             key = f'{package.root}:{case.name}'
             planned.add(key)
