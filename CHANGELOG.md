@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
-- Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
+- Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66), [#68](https://github.com/EZfan/honestenv/pull/68)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
 
 ### Removed
 
