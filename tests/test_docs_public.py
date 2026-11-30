@@ -96,11 +96,6 @@ LOCAL_PATH_MARKERS = (
 )
 LOCAL_PATH_ALLOWLIST = (
     ("tests/test_docs_public.py", "Contains the marker definitions and test examples."),
-    ("packs/vertical_sql_pilot/bounded-topk/audit/REPLAY.md", "PR #72 revision 0.5.1 rewrites this line; remove this entry after merge."),
-    ("packs/vertical_sql_pilot/dirty-recovery/audit/REPLAY.md", "PR #72 revision 0.5.1 rewrites this line; remove this entry after merge."),
-    ("packs/vertical_sql_pilot/joined-ledger/audit/REPLAY.md", "PR #72 revision 0.5.1 rewrites this line; remove this entry after merge."),
-    ("packs/vertical_sql_pilot/precision-window/audit/REPLAY.md", "PR #72 revision 0.5.1 rewrites this line; remove this entry after merge."),
-    ("packs/vertical_sql_pilot/schema-drift/audit/REPLAY.md", "PR #72 revision 0.5.1 rewrites this line; remove this entry after merge."),
 )
 
 
