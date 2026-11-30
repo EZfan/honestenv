@@ -19,7 +19,7 @@ from honestenv.runner import DockerRunner
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 TMP = Path("/tmp").resolve()
-RAW = TMP / "difficulty-ladder-spec-raw"
+RAW = Path.home() / "difficulty-ladder-raw" / "spec"
 ERRORS = TMP / "difficulty-ladder-spec-errors"
 MODEL_LABEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint"
 URL = "http://127.0.0.1:8770/v1"
@@ -30,6 +30,10 @@ PROBES = {
     "b1": ("B", "Expression language", "language"),
     "b2": ("B", "Pattern matcher", "pattern"),
     "b3": ("B", "Spreadsheet evaluator", "sheet"),
+}
+UNTESTED_REASONS = {
+    "b2": "model run interrupted by host restart; recovery pending",
+    "b3": "model run interrupted by host restart; recovery pending",
 }
 HEADER = ("| Rung | Probe | Task | Lever (reference source lines) | Reference lines | "
           "Solve rate | ≤ 2/3 | Median turns | Finish distribution | Median wall s | Failure evidence |")
@@ -99,11 +103,11 @@ def calculate():
         folder = HERE / "records" / probe
         paths = sorted(folder.glob("trial-*.json"))
         if not paths:
-            reason = gates.get(probe, {}).get("reason", "not yet measured")
+            reason = UNTESTED_REASONS.get(probe, gates.get(probe, {}).get("reason", "not yet measured"))
             row.update(status="untested", reason=reason)
         else:
-            if [p.name for p in paths] != ["trial-1.json", "trial-2.json", "trial-3.json"]:
-                raise ValueError(f"{probe}: incomplete trial set")
+            if len(paths) > 3 or [p.name for p in paths] != [f"trial-{i}.json" for i in range(1, len(paths)+1)]:
+                raise ValueError(f"{probe}: invalid trial sequence")
             trials = [load(p) for p in paths]
             config = trials[0]["config"]
             if config["model"] != MODEL_LABEL or any(t["config"] != config for t in trials):
@@ -118,6 +122,12 @@ def calculate():
                 raise ValueError(f"{probe}: protocol changed")
             if any(t["status"] != "complete" or t["reward"] not in (0.0, 1.0) for t in trials):
                 raise ValueError(f"{probe}: incomplete or invalid trial")
+            if len(paths) != 3:
+                row.update(status="untested", completed_trials=len(paths),
+                           reason=f"{len(paths)}/3 complete; " + UNTESTED_REASONS.get(probe, "measurement pending"),
+                           record_sha256={p.name: digest(p) for p in paths})
+                summary[probe] = row
+                continue
             passed = sum(t["reward"] == 1.0 for t in trials)
             row.update(status="complete", solved=passed, solve_rate=f"{passed}/3",
                        admitted=passed <= 2,
@@ -267,6 +277,37 @@ def wait_loaded(model):
         time.sleep(min(60, max(0, deadline - time.monotonic())))
 
 
+def archive_completed(probe, raw):
+    folder = HERE / "records" / probe
+    changed = False
+    for index in range(1, 4):
+        source = raw / f"trial-{index}.json"
+        if not source.exists():
+            break
+        text = source.read_text()
+        trial = json.loads(text)
+        if trial["status"] != "complete":
+            break
+        old = '"model": ' + json.dumps(trial["config"]["model"])
+        new = '"model": ' + json.dumps(MODEL_LABEL)
+        if text.count(old) != 1:
+            raise ValueError(f"{probe}: ambiguous model field")
+        archived = text.replace(old, new, 1)
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / source.name
+        if target.exists():
+            if target.read_text() != archived:
+                raise ValueError(f"{probe}: archived trial {index} differs from raw source")
+            continue
+        temporary = target.with_suffix(".tmp")
+        temporary.write_text(archived)
+        temporary.replace(target)
+        changed = True
+        print(f"{probe}: archived trial {index}", flush=True)
+    if changed:
+        update_results()
+
+
 def run_trial(probe, model):
     raw = RAW / probe
     raw.mkdir(parents=True, exist_ok=True)
@@ -281,23 +322,13 @@ def run_trial(probe, model):
                    "--out", str(raw), "--trials", "3"]
             proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
             while proc.poll() is None:
+                archive_completed(probe, raw)
                 time.sleep(15)
+            archive_completed(probe, raw)
             if proc.returncode:
                 raise RuntimeError(f"{probe}: trial exited {proc.returncode}")
-    folder = HERE / "records" / probe
-    for index in range(1, 4):
-        source = raw / f"trial-{index}.json"
-        text = source.read_text()
-        trial = json.loads(text)
-        if trial["status"] != "complete":
-            raise ValueError(f"{probe}: incomplete trial {index}")
-        old = '"model": ' + json.dumps(trial["config"]["model"])
-        new = '"model": ' + json.dumps(MODEL_LABEL)
-        if text.count(old) != 1:
-            raise ValueError(f"{probe}: ambiguous model field")
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / source.name).write_text(text.replace(old, new, 1))
-    update_results()
+    if len(list((HERE / "records" / probe).glob("trial-*.json"))) != 3:
+        raise ValueError(f"{probe}: incomplete trial set")
     print(f"{probe}: archived three complete trials", flush=True)
 
 
@@ -309,8 +340,10 @@ def main():
     mode.add_argument("--record-gates", action="store_true")
     parser.add_argument("--model")
     parser.add_argument("--rung", choices=["A", "B"])
+    parser.add_argument("--probe", choices=tuple(PROBES))
     args = parser.parse_args()
-    probes = [p for p, (rung, _, _) in PROBES.items() if args.rung is None or rung == args.rung]
+    probes = [p for p, (rung, _, _) in PROBES.items()
+              if (args.rung is None or rung == args.rung) and (args.probe is None or p == args.probe)]
     if args.verify_only:
         verify_only()
     elif args.gates or args.record_gates:

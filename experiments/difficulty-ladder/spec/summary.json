@@ -84,13 +84,13 @@
     "task": "Pattern matcher",
     "reference_lines": 260,
     "status": "untested",
-    "reason": "not yet measured"
+    "reason": "model run interrupted by host restart; recovery pending"
   },
   "b3": {
     "rung": "B",
     "task": "Spreadsheet evaluator",
     "reference_lines": 301,
     "status": "untested",
-    "reason": "not yet measured"
+    "reason": "model run interrupted by host restart; recovery pending"
   }
 }
