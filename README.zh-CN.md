@@ -89,7 +89,7 @@ flowchart TD
 五个题包共含 175 题，`tasks/` 下另有任务。
 
 - [`packs/vertical_sql_pilot`](packs/vertical_sql_pilot/README.md)：5 题，`audit/` 包含替代解、反例和重放说明。
-- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/w17-pack-quality-card.md)。
+- [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md)：seed 17 生成的 50 题属于 16 个 family，按 family 分为 train 40 题、eval 10 题。重新生成的 300 个任务文件与原文件逐字节一致。详见[质量卡](docs/sql-pack-quality-card.md)。
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/)：40 道多规则任务，详见[质量卡](docs/multi-rule-quality-card.md)。
@@ -146,7 +146,7 @@ honestenv verify-pack dataset
 
 ## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/pilot-model-trials/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。冻结、校验、修订和撤回见[版本治理](docs/pack-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
@@ -221,7 +221,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。
+- 模型 trial（[模型试验结果](experiments/pilot-model-trials/)）和扩展到 100 题以上（[工厂质量卡](docs/factory-scale-quality-card.md)）已完成。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。

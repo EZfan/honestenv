@@ -79,19 +79,19 @@ def verify():
         if statement not in doc:
             errors.append(f'document summary missing: {statement}')
     pilot_count = 0
-    for folder in sorted((ROOT / 'experiments/w16/results').iterdir()):
+    for folder in sorted((ROOT / 'experiments/pilot-model-trials/results').iterdir()):
         records = [json.loads(p.read_text()) for p in sorted(folder.glob('trial-*.json'))]
         pilot_count += len(records)
         if len(records) != 3 or any(r['status'] != 'complete' or not r['config']['model'].endswith('/Qwen3.8-27B-8bit') or r['config']['base_url'] != BASE or r['config']['max_turns'] != 30 or r['config']['temperature'] != 0.0 for r in records) or row(f'packs/vertical_sql_pilot/{folder.name}', records) not in doc:
-            errors.append(f'experiments/w16/results/{folder.name} table differs')
+            errors.append(f'experiments/pilot-model-trials/results/{folder.name} table differs')
         else:
             label = tomllib.loads((ROOT / 'packs/vertical_sql_pilot' / folder.name / 'task.toml').read_text()).get('metadata', {}).get('difficulty', 'not set')
             if f'| packs/vertical_sql_pilot/{folder.name} | {label} | {sum(r["reward"] == 1.0 for r in records)}/3 |' not in doc:
-                errors.append(f'experiments/w16/results/{folder.name} label table differs')
+                errors.append(f'experiments/pilot-model-trials/results/{folder.name} label table differs')
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
-    print(f'Verified {len(paths)} baseline records and {pilot_count} experiments/w16/ records; tables and settings match.')
+    print(f'Verified {len(paths)} baseline records and {pilot_count} experiments/pilot-model-trials/ records; tables and settings match.')
     return 0
 
 
