@@ -20,4 +20,5 @@ htmlcov/
 .DS_Store
 report.json
 /dataset/
-/datasets/
+/datasets/*
+!/datasets/honestenv-sql-vertical/

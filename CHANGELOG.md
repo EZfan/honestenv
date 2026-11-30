@@ -6,15 +6,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Add the dataset publication guide and publication checks.
+- Add the dataset publication guide and publication checks ([#63](https://github.com/EZfan/honestenv/pull/63)).
+- Add a difficulty calibration baseline with trial records, a report, and a verification script covering all built-in tasks and a factory sample ([#65](https://github.com/EZfan/honestenv/pull/65)).
 
 ### Changed
 
-- Normalize local Docker socket paths in dataset audit records.
+- Update difficulty descriptions in the pack and dataset READMEs and two quality cards to reflect observed results ([#67](https://github.com/EZfan/honestenv/pull/67)).
+- Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ### Removed
 
-- Remove the unpublished blog draft.
+- Remove the obsolete dataset card `docs/w27-hf-dataset-card.md` and the unpublished blog draft ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ## [0.2.0] - 2026-11-29
 

@@ -17,4 +17,4 @@ Funnel statistics below are generated from the recorded checkpoint; seconds are 
 
 Docker case duration sums (two verifier repeats per case): oracle 25.494 s; nop 25.504 s.
 
-Limitations: one domain and two templates; fixed examples plus parameter-derived examples; difficulty is uncalibrated; no model matrix. Parameter-derived examples are bundled in the verifier and are not secret from readers of the task directory.
+Limitations: one domain and two templates; fixed examples plus parameter-derived examples; only two sampled tasks per pack were tested with one local model ([calibration report](difficulty-calibration.md)); no model matrix is available; no model matrix. Parameter-derived examples are bundled in the verifier and are not secret from readers of the task directory.

@@ -75,7 +75,7 @@ The source packs record task hashes and revisions in `FREEZE.json`. A retracted 
 
 ## Limitations
 
-The factory uses two SQL templates. Task difficulty is not calibrated. Pilot testing used one model; it does not establish performance across models. The dataset does not establish general software engineering performance.
+The factory uses two SQL templates. Difficulty has been tested with one local model only; see the [calibration report](https://github.com/EZfan/honestenv/blob/main/docs/difficulty-calibration.md). These results do not establish performance across models. The dataset does not establish general software engineering performance.
 
 ## License
 
