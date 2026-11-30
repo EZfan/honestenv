@@ -4,20 +4,20 @@
 
 ## Terminal-Bench 2.1 evidence index
 
-Scope: 89 tasks comprise 16 in rounds 4–6 and 73 assigned to shards 1–5. Assignment does not imply successful dynamic execution: skipped and blocked cases are identified below. Reports preserve original claims; host-specific paths in archived evidence use `<repo>`, `<home>`, `<tmp>` and `<docker-daemon>` placeholders; model paths use `<local-model-dir>`. Upstream snapshots and previous-result backups are excluded from this archive. Two sanitize-git-repo oracle logs have Hugging Face token-shaped strings redacted to satisfy GitHub push protection.
+Scope: 89 tasks comprise 16 in rounds 4–6 and 73 assigned to shards 1–5. Assignment does not imply successful dynamic execution: skipped and blocked cases are identified below. Reports preserve original claims; host-specific paths in archived evidence use `<repo>`, `<home>`, `<tmp>` and `<docker-daemon>` placeholders; model paths use `<local-model-dir>`. Upstream snapshots and previous-result backups are excluded from this archive. Two sanitize-git-repo oracle logs have Hugging Face token-shaped strings redacted to satisfy GitHub push protection. Archived logs and records retain the directory names, image tags and temporary directory prefixes used when they were produced.
 
 | Slice (report) | Tested / assigned | oracle=1 & nop=0 | env-blocked | oracle=0 | Confirmed A | Confirmed B |
 |---|---:|---:|---:|---:|---:|---:|
-| [Shard 1](./w25-tb-shard1/REPORT.md) | 14 / 15 | 11 | 2 | 1 | 5 | 1 |
-| [Shard 2](./w25-tb-shard2/REPORT.md) | 15 / 15 | 12 | 3 | 0 | 3 | 2 |
-| [Shard 3](./w25-tb-shard3/REPORT.md) | 15 / 15 | 9 | 4 | 2 | 4 | 1 |
-| [Shard 4](./w25-tb-shard4/REPORT.md) | 14 / 14 | 9 | 4 | 1 | 1 | 2 |
-| [Shard 5](./w25-tb-shard5/REPORT.md) | 14 / 14 | 11 | 3 | 0 | 4 | 2 |
-| [Round 4](./w25-round4/REPORT.md) | 1 dynamic / 8 static | 1 | 0 | 0 | — | — |
-| [Round 5A](./w25-round5a/REPORT.md) | 2 | 2 | 0 | 0 | — | — |
-| [Round 5B](./w25-round5b/REPORT.md) | 2; 1 skipped | 2 | 0 | 0 | — | — |
-| [Round 5C](./w25-round5c/REPORT.md) | 2 | 2 | 0 | 0 | — | — |
-| [Round 6](./w25-round6/REPORT.md) | 8 | 7 | 0 | 1 | — | — |
+| [Shard 1](./terminal-bench-shard1/REPORT.md) | 14 / 15 | 11 | 2 | 1 | 5 | 1 |
+| [Shard 2](./terminal-bench-shard2/REPORT.md) | 15 / 15 | 12 | 3 | 0 | 3 | 2 |
+| [Shard 3](./terminal-bench-shard3/REPORT.md) | 15 / 15 | 9 | 4 | 2 | 4 | 1 |
+| [Shard 4](./terminal-bench-shard4/REPORT.md) | 14 / 14 | 9 | 4 | 1 | 1 | 2 |
+| [Shard 5](./terminal-bench-shard5/REPORT.md) | 14 / 14 | 11 | 3 | 0 | 4 | 2 |
+| [Round 4](./terminal-bench-round4/REPORT.md) | 1 dynamic / 8 static | 1 | 0 | 0 | — | — |
+| [Round 5A](./terminal-bench-round5a/REPORT.md) | 2 | 2 | 0 | 0 | — | — |
+| [Round 5B](./terminal-bench-round5b/REPORT.md) | 2; 1 skipped | 2 | 0 | 0 | — | — |
+| [Round 5C](./terminal-bench-round5c/REPORT.md) | 2 | 2 | 0 | 0 | — | — |
+| [Round 6](./terminal-bench-round6/REPORT.md) | 8 | 7 | 0 | 1 | — | — |
 
 Round 4 and 5 overlap: together with round 6 they cover 16 distinct assigned tasks, including the skipped filter-js task. Counts are task-level baseline status, except A/B count findings; blocked includes build failures and timeouts, solve/verifier timeouts and dependency failures. Shard 3's two oracle=0 outcomes involved verifier VM timeouts and are shown as oracle=0 rather than counted twice. Shard 5's probe rebuild timeout occurred after a successful baseline. Round 4–6 reports do not use the A/B scheme, so their findings are not assigned grades here.
 
@@ -27,7 +27,7 @@ Only A/B findings whose independent replay matches enter blog posts and issues; 
 
 ## Restoring upstream snapshots
 
-The third-party snapshot is Apache-2.0 licensed and used only for local QA empirical work. Fetch the [harborframework/terminal-bench-2.1 dataset](https://huggingface.co/datasets/harborframework/terminal-bench-2.1/tree/3e235dff6880252a587fa479c09bcb1e16edf2eb) at revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`. Download each required `tasks/<task-name>/...` into the corresponding experiment's `upstream/tasks/<task-name>/`; also fetch `LICENSE` into `upstream/` when listed in the manifest. Verify with `shasum -a 256 -c source-sha256.txt` from the experiment directory when paths begin `upstream/`, or from `upstream/` when they begin `tasks/` or `./`. Round 5B's script requires `UPSTREAM` pointing at the round 4 snapshot's `upstream/tasks`; it has no separate manifest. Restore or link `./w25-round5b/upstream` as well to satisfy its missing-snapshot guard. Shard 3 has no source manifest in its supplied evidence; verify its files against the fixed revision independently. Some historical reports describe snapshots and backups that are intentionally excluded here.
+The third-party snapshot is Apache-2.0 licensed and used only for local QA empirical work. Fetch the [harborframework/terminal-bench-2.1 dataset](https://huggingface.co/datasets/harborframework/terminal-bench-2.1/tree/3e235dff6880252a587fa479c09bcb1e16edf2eb) at revision `3e235dff6880252a587fa479c09bcb1e16edf2eb`. Download each required `tasks/<task-name>/...` into the corresponding experiment's `upstream/tasks/<task-name>/`; also fetch `LICENSE` into `upstream/` when listed in the manifest. Verify with `shasum -a 256 -c source-sha256.txt` from the experiment directory when paths begin `upstream/`, or from `upstream/` when they begin `tasks/` or `./`. Round 5B's script requires `UPSTREAM` pointing at the round 4 snapshot's `upstream/tasks`; it has no separate manifest. Restore or link `./terminal-bench-round5b/upstream` as well to satisfy its missing-snapshot guard. Shard 3 has no source manifest in its supplied evidence; verify its files against the fixed revision independently. Some historical reports describe snapshots and backups that are intentionally excluded here.
 
 ## Independent replay — 2026-11-29 15:12–15:26 (arm64)
 

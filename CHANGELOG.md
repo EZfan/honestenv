@@ -15,8 +15,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
+- Rename archived experiment paths and update references, revise the SQL pilot to 0.5.2, and rebuild its dataset rows ([#76](https://github.com/EZfan/honestenv/pull/76)).
+
 - Normalize public documentation, experiment scripts and evidence files to use generic paths, and add a repository-wide check rejecting machine-specific paths. ([#71](https://github.com/EZfan/honestenv/pull/71))
-- Revise the SQL pilot pack to 0.5.1: remove the five `hard` labels after calibration, generalize replay socket instructions, and rebuild the corresponding dataset rows.
+- Revise the SQL pilot pack to 0.5.1: remove the five `hard` labels after calibration, generalize replay socket instructions, and rebuild the corresponding dataset rows ([#72](https://github.com/EZfan/honestenv/pull/72)).
 - Update difficulty descriptions in the pack and dataset READMEs and two quality cards to reflect observed results ([#67](https://github.com/EZfan/honestenv/pull/67)).
 - Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
@@ -26,7 +28,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Removed
 
-- Remove the obsolete dataset card `docs/w27-hf-dataset-card.md` and the unpublished blog draft ([#63](https://github.com/EZfan/honestenv/pull/63)).
+- Remove the obsolete dataset card and the unpublished blog draft ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ## [0.2.0] - 2026-11-29
 
