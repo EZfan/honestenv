@@ -79,3 +79,41 @@ class DatasetTest(unittest.TestCase):
                 actual = (output / f'{split}.jsonl').read_bytes()
                 self.assertEqual(actual, (ROOT / 'datasets/honestenv-sql-vertical/data' / f'{split}.jsonl').read_bytes())
                 self.assertEqual(len(actual.splitlines()), count)
+
+    def test_publication_text_has_no_internal_markers(self):
+        import re
+        pattern = re.compile(r"\x2fUsers\x2f|\x2fhome\x2f[^/\s]+|\x2fprivate\x2f(?:tmp|var)\x2f|unix:///[^\s]*?/docker\.sock|coli\x6da|(?<![\w])orca(?![\w])|codex|coordinator|(?<![-\w])workers?(?![\w])|\bw-?\d{2}[a-z0-9-]*\b|摸底|任务书|切片|items?\s*\d+", re.I)
+        for path in (ROOT / "datasets/honestenv-sql-vertical/README.md", ROOT / "datasets/honestenv-sql-vertical/build.py", ROOT / "docs/hf-dataset.md"):
+            self.assertIsNone(pattern.search(path.read_text()), str(path))
+        for text in ("w27", "W-27", "w25-round6", "feat-w25-r5b-v2", "Orca", "切片", "item43", "items 43", "worker", "workers"):
+            self.assertIsNotNone(pattern.search(text), text)
+        for text in ("/app", "/tests/test.sh", "/logs/verifier", "workspace", "coworker", "coworkers", "norcal", "owner", "task", "agent", "w3c", "/tmp/build", "PR #57", "test", "solution", "environment", "audit", "train", "eval", "schema", "Docker", "Harbor", "SQL", "fixture", "query", "replay", "dataset", "factory", "pilot"):
+            self.assertIsNone(pattern.search(text), text)
+
+    def test_data_has_no_local_identity(self):
+        import re
+        pattern = re.compile(rb"\x2fUsers\x2f|\x2fhome\x2f[^/\s]+|\x2fprivate\x2f(?:tmp|var)\x2f|unix:///[^\s]*?/docker\.sock|coli\x6da", re.I)
+        for path in (ROOT / "datasets/honestenv-sql-vertical/data").glob("*.jsonl"):
+            for line in path.read_text().splitlines():
+                row = json.loads(line)
+                files = row.pop("files")
+                self.assertIsNone(pattern.search(json.dumps(row).encode()), str(path))
+                for name, value in files.items():
+                    raw = base64.b64decode(value[7:], validate=True) if value.startswith("base64:") else value.encode()
+                    self.assertIsNone(pattern.search(name.encode() + b"\n" + raw), f"{path}: {name}")
+        for text in (b"/app", b"/tests/test.sh", b"/logs/verifier", b"workspace", b"owner", b"task", b"agent", b"w3c", b"/tmp/build", b"PR #57", b"test", b"solution", b"environment", b"audit", b"train", b"eval", b"schema", b"Docker", b"Harbor", b"SQL", b"fixture", b"query", b"replay", b"dataset", b"factory", b"pilot"):
+            self.assertIsNone(pattern.search(text), text)
+        for text in (b"\x2fUsers\x2fexample", b"\x2fhome\x2falice", b"\x2fprivate\x2ftmp\x2fsecret", b"\x2fprivate\x2fvar\x2fsecret", b"unix:///run/docker.sock", b"COLI\x4dA"):
+            self.assertIsNotNone(pattern.search(text), text)
+
+    def test_replay_socket_normalization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "task"
+            (path / "audit").mkdir(parents=True)
+            (path / "instruction.md").write_text("instruction")
+            (path / "task.toml").write_text("configuration")
+            (path / "audit/REPLAY.md").write_text("unix:///home/alice/.docker/run/docker.sock")
+            (path / "audit/other.md").write_text("unix:///run/docker.sock")
+            files = builder.task_row(path, {"split": "train"}, "pilot")["files"]
+            self.assertEqual(files["audit/REPLAY.md"], "<docker-socket>")
+            self.assertEqual(files["audit/other.md"], "unix:///run/docker.sock")

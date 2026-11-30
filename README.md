@@ -90,7 +90,7 @@ The four packs contain 135 tasks, in addition to the tasks under `tasks/`.
 - [`packs/vertical_sql_factory`](packs/vertical_sql_factory/README.md): 50 tasks generated with seed 17, in 16 families, split by family into 40 train and 10 eval. Rematerializing the 300 task files produced byte-identical results. See the [quality card](docs/w17-pack-quality-card.md).
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is prepared under `datasets/honestenv-sql-vertical/` (rebuild with `build.py`); the Hugging Face repository `EZfan/honestenv-sql-vertical` will carry the same files, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/w27-hf-dataset-card.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is prepared under `datasets/honestenv-sql-vertical/` (rebuild with `build.py`); the Hugging Face repository `D11PMINDER/honestenv-sql-vertical` will carry the same files, built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [dataset card](docs/hf-dataset.md).
 
 ## Checkout examples
 
@@ -266,4 +266,4 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 
 [Contributing](CONTRIBUTING.md) | [Changelog](CHANGELOG.md) | [Security](SECURITY.md) | [Code of Conduct](CODE_OF_CONDUCT.md)
 
-[Terminal-Bench 2.1 evidence index](experiments/README.md) | [Hugging Face blog draft](docs/w28-hf-blog-draft.md)
+[Terminal-Bench 2.1 evidence index](experiments/README.md)

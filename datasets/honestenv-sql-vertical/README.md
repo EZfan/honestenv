@@ -1,15 +1,13 @@
 ---
 license: apache-2.0
-language: en
-task_categories:
-  - reinforcement-learning
+language: [en]
+size_categories:
+  - n<1K
 tags:
   - harbor
   - agent-evaluation
   - sql
 pretty_name: honestenv SQL vertical tasks
-size_categories:
-  - n<1K
 configs:
   - config_name: default
     data_files:
@@ -21,15 +19,64 @@ configs:
 
 # honestenv SQL vertical tasks
 
-This is a local preparation, not a published dataset. The factory generated 50 tasks using seed 17 and count 50; five more come from the SQL pilot. See [lineage](../../packs/vertical_sql_factory/lineage.json) and the [quality card](../../docs/w17-pack-quality-card.md). Build locally with `python datasets/honestenv-sql-vertical/build.py`.
+This dataset contains SQL tasks for evaluating agent environments. Each row contains an instruction, task configuration, environment files, tests, a reference solution and, where available, audit records. The files include verifier examples and reference solutions. Readers can inspect them, so the eval split is not a secret test set.
 
-The five pilot tasks are treated as exposed: developed and reviewed inside this project; no separate exposure log exists for the pilot pack. They are all in train. The 10 eval tasks are split by whole family. Before exposure, inspect `exposure_log` using `honestenv lineage`. Difficulty is not calibrated and no model matrix has been run.
+## Dataset contents
 
-Each JSONL row has these fields:
+| Field | Content |
+| --- | --- |
+| `id` | Task directory name. |
+| `source` | Source pack. |
+| `split` | `train` or `eval`. |
+| `family_id` | Factory task family, or null for pilot tasks. |
+| `template` | Factory template identifier, or null for pilot tasks. |
+| `parameters_sha256` | Factory parameter hash, or null for pilot tasks. |
+| `instruction` | Task instruction text. |
+| `task_toml` | Task configuration text. |
+| `files` | Map of relative paths to solution, test, environment and audit files. Binary files use a `base64:` prefix. |
 
-- `id`: task directory name; `source`: source pack; `split`: train or eval.
-- `family_id`, `template`, `parameters_sha256`: factory lineage fields, or null for pilot tasks.
-- `instruction`, `task_toml`: contents of the corresponding task files.
-- `files`: mapping of paths under `solution/`, `tests/`, `environment/`, and `audit/` to file contents. UTF-8 text is stored directly; binary bytes are encoded as `base64:` followed by base64. A dataset reader may add null entries for paths absent from a particular row; omit those when reconstructing.
+Each row contains only the file paths present in its task.
 
-Rows include reference solutions and verifiers, needed for training rewards. Parameter-derived examples in `verify.py` are not secret from anyone who can read the task directory. Treat the eval split accordingly.
+## Source and splits
+
+The train split contains 45 tasks and the eval split contains 10. The `vertical_sql_factory` pack supplied 50 template-generated tasks using seed 17. The factory assigned whole families to splits: 40 tasks to train and 10 to eval. The `vertical_sql_pilot` pack supplied five train tasks. Treat all five pilot tasks as exposed because they were developed and reviewed without a separate exposure log. The factory exposure log is in `packs/vertical_sql_factory/lineage.json` in the source repository; it currently contains `exposure_log: []`.
+
+## Load the data
+
+```python
+from datasets import load_dataset
+
+dataset = load_dataset(
+    "json",
+    data_files={
+        "train": "data/train.jsonl",
+        "eval": "data/eval.jsonl",
+    },
+)
+print({split: len(rows) for split, rows in dataset.items()})
+```
+
+Run this example from the dataset directory. For a downloaded copy, set the paths to its JSONL files.
+
+## Run and verify tasks
+
+Reconstruct a task directory from its `instruction`, `task_toml` and `files` entries. Decode values prefixed with `base64:` before writing binary files. Then run:
+
+```sh
+honestenv check /path/to/task --static-only
+honestenv check /path/to/task
+```
+
+The full check runs the reference solution and an empty agent through Harbor. It requires Docker and Harbor. A static check does not execute either candidate.
+
+## Changes and retractions
+
+The source packs record task hashes and revisions in `FREEZE.json`. A retracted task remains in its source pack but is omitted from a new dataset build. Rebuild with `python datasets/honestenv-sql-vertical/build.py` after recording a retraction. Published revisions may change task counts; retain a revision identifier when reporting results.
+
+## Limitations
+
+The factory uses two SQL templates. Task difficulty is not calibrated. Pilot testing used one model; it does not establish performance across models. The dataset does not establish general software engineering performance.
+
+## License
+
+Apache-2.0.
