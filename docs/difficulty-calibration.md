@@ -169,6 +169,8 @@ From the repository root with the package installed and Docker configured, use t
 python experiments/multi-rule/trials.py --model MODEL_ID --out /tmp/multi-rule-replay --replay
 ```
 
+`honestenv trial --stop-after-identical N` (N ≥ 2) is not used for the archived records. It ends a trial after N consecutive turns with the same command and output and records `finish = "repeated"`; the verifier then runs as after `DONE`. The `max-turns` records described above contain long runs of identical commands, so the flag ends such trials earlier. A model that would have changed course in a later turn can score differently, so records made with the flag are kept apart from full-budget records.
+
 Check the recorded results without the endpoint or Docker:
 
 ```sh
