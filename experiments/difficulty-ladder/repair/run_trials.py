@@ -114,7 +114,7 @@ def check_spec(task, values):
         raise RuntimeError(f"{task.name}: specification and deviation list mismatch")
 
 
-def direct(task, tag, solver):
+def direct(task, tag, solver, smoke=False):
     runner = DockerRunner()
     cid = "repair-gate-" + uuid.uuid4().hex
     verifier = cid + "-verify"
@@ -123,6 +123,8 @@ def direct(task, tag, solver):
         script.write_text(solver)
         try:
             checked(runner.run(tag, cid, 60))
+            if smoke:
+                checked(runner.exec(cid, ["python", "/app/tests/public_smoke.py"], 10))
             checked(runner.cp(script, cid + ":/tmp/solve.sh", 60))
             start = time.monotonic()
             solution = runner.exec(cid, ["timeout", "60", "bash", "/tmp/solve.sh"], 70)
@@ -135,7 +137,9 @@ def direct(task, tag, solver):
             return reward, solution.returncode, round(elapsed, 3)
         finally:
             for name in (verifier, cid):
-                runner.rm(name, 60)
+                result = runner.rm(name, 60)
+                if result.returncode and "No such container" not in result.stderr:
+                    checked(result)
 
 
 def test_gates(probe):
@@ -156,10 +160,11 @@ def test_gates(probe):
         checked(runner.build(task / "environment", tag, 600))
         solver, line, values = repairs(task)
         check_spec(task, values)
-        reward, rc, seconds = direct(task, tag, solver)
+        reward, rc, seconds = direct(task, tag, solver, smoke=True)
         if reward != 1.0 or rc or seconds >= 5:
             raise RuntimeError(f"{probe}: direct oracle {reward}, {rc}, {seconds}")
         variants = {}
+        performance = None
         for name, _, _ in values:
             remaining = [item for item in values if item[0] != name]
             variant = solver.replace(line, "for name, old, new in " + repr(remaining) + ":")
@@ -168,10 +173,17 @@ def test_gates(probe):
                 raise RuntimeError(f"{probe}: {name} variant reward {reward}")
             if name == "performance" and rc != 124:
                 raise RuntimeError(f"{probe}: performance variant {rc}, {duration}")
+            if name != "performance" and rc != 0:
+                raise RuntimeError(f"{probe}: {name} variant did not run: {rc}")
+            if name == "performance":
+                performance = dict(timed_out=True, timeout_s=60, returncode=rc, elapsed_s=duration)
             variants[name] = reward
             print(f"{probe} {name}: {reward}, rc={rc}, {duration}s", flush=True)
-        return dict(oracle=1.0, nop=0.0, naive=0.0, oracle_seconds=seconds,
-                    defect_variants=variants, task_sha256=load(task).content_hash)
+        result = dict(oracle=1.0, nop=0.0, naive=0.0, oracle_seconds=seconds,
+                      defect_variants=variants, task_sha256=load(task).content_hash)
+        if performance:
+            result["performance_variant"] = performance
+        return result
     finally:
         checked(runner.rm(tag, 60, image=True))
 
@@ -188,6 +200,9 @@ def gates(probes, record=False):
             expected = previous[probe].copy()
             expected.pop("oracle_seconds")
             actual.pop("oracle_seconds")
+            for entry in (expected, actual):
+                if "performance_variant" in entry:
+                    entry["performance_variant"].pop("elapsed_s")
             if expected != actual:
                 raise RuntimeError(f"{probe}: gate mismatch")
     print("Gates verified:", ", ".join(probes), flush=True)
