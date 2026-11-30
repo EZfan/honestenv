@@ -6,9 +6,9 @@ Seed 31, 40 requested candidates. Each Docker gate ran two verifier repeats.
 | --- | ---: | ---: | --- | ---: |
 | generate | 40 | 40 | `{}` | 0.000 |
 | deduplicate | 40 | 40 | `{}` | 0.003 |
-| materialize | 40 | 40 | `{}` | 14.488 |
-| static | 40 | 40 | `{}` | 17.681 |
-| docker | 40 | 40 | `{}` | 110.547 |
+| materialize | 40 | 40 | `{}` | 15.026 |
+| static | 40 | 40 | `{}` | 16.866 |
+| docker | 40 | 40 | `{}` | 109.438 |
 | stability | 40 | 40 | `{}` | 0.000 |
 | split | 40 | 40 | `{}` | 0.001 |
 

@@ -854,43 +854,43 @@
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 0.0031630369994672947
+      "seconds": 0.003190913999787881
     },
     "docker": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 110.54659778900077
+      "seconds": 109.43785691599896
     },
     "generate": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 7.411998922179919e-06
+      "seconds": 6.623998160648625e-06
     },
     "materialize": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 14.487996248001764
+      "seconds": 15.0263817940031
     },
     "split": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 0.0008803360051388154
+      "seconds": 0.0008273760031443089
     },
     "stability": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 8.912199882615823e-05
+      "seconds": 7.966900011524558e-05
     },
     "static": {
       "excluded": {},
       "input": 40,
       "passed": 40,
-      "seconds": 17.680915170000844
+      "seconds": 16.865799583002627
     }
   },
   "unique_expected_outputs": {
