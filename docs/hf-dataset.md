@@ -13,8 +13,10 @@ Authenticate with an account that can create repositories in the `D11PMINDER` na
 
 ```sh
 rm -rf datasets/honestenv-sql-vertical/__pycache__
-hf upload D11PMINDER/honestenv-sql-vertical datasets/honestenv-sql-vertical . --repo-type dataset --private --exclude "__pycache__"
+hf upload D11PMINDER/honestenv-sql-vertical datasets/honestenv-sql-vertical . --repo-type dataset --private --exclude "*.pyc"
 ```
+
+The `*.pyc` pattern excludes bytecode at any depth in the upload directory.
 
 In huggingface_hub 2.5.0, `--private` applies when the repository does not exist and is ignored for an existing repository (`hf upload --help`). Review the uploaded files and splits before changing visibility:
 

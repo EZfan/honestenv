@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 MODEL = 'Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint'
 BASE = 'http://127.0.0.1:8770/v1'
-TASKS = [(f'tasks/{p.name}', 3) for p in sorted((ROOT / 'tasks').iterdir()) if (p / 'task.toml').exists()]
+TASKS = [('tasks/bind-config', 3), ('tasks/cut-field', 3), ('tasks/date-shift', 3), ('tasks/invoice-cents', 3), ('tasks/job-order', 3), ('tasks/quoted-csv', 3), ('tasks/record-sort', 3), ('tasks/reservation-window', 3), ('tasks/text-normalize', 3), ('tasks/version-compare', 3)]
 TASKS += [(f'packs/{pack}/{item}', 2) for pack, item in [
     ('vertical_sql_factory', '17-0'), ('vertical_sql_factory', '17-2'),
     ('text_log_factory', '23-0'), ('text_log_factory', '23-3'),
@@ -52,6 +52,8 @@ def verify():
     expected = {HERE / 'results' / item['directory'] / f'trial-{i}.json' for item in manifest['completed'] for i in range(1, item['trials'] + 1)}
     if set(paths) != expected:
         errors.append(f'record files: found {len(paths)}, expected {len(expected)}')
+    all_records = []
+    reliable = 0
     for item in manifest['completed']:
         records = []
         for i in range(1, item['trials'] + 1):
@@ -60,6 +62,7 @@ def verify():
                 continue
             record = json.loads(path.read_text())
             records.append(record)
+            all_records.append(record)
             config = record['config']
             if record['status'] != 'complete' or any(config.get(k) != v for k, v in {'model': MODEL, 'base_url': BASE, 'max_turns': 30, 'max_tokens': 512, 'temperature': 0.0, 'seed': 0, 'command_timeout': 60, 'output_chars': 4000}.items()):
                 errors.append(f'invalid status or config: {path}')
@@ -68,18 +71,25 @@ def verify():
         if len(records) == item['trials']:
             label = tomllib.loads((ROOT / item['task'] / 'task.toml').read_text()).get('metadata', {}).get('difficulty', 'not set')
             solved = sum(r['reward'] == 1.0 for r in records)
+            reliable += item['task'].startswith('tasks/') and len(records) == 3 and solved == 3
             if f"| {item['task']} | {label} | {solved}/{len(records)} |" not in doc:
                 errors.append(f'document label table differs: {item["task"]}')
+    builtins = sum(task.startswith('tasks/') for task, _ in TASKS)
+    for statement in (f'{len(paths)}/{sum(count for _, count in TASKS)} new trials were completed', f'({reliable}/{builtins})', f'{sum(r["wall_s"] for r in all_records) / 3600:.2f} hours', 'Thinking is disabled'):
+        if statement not in doc:
+            errors.append(f'document summary missing: {statement}')
+    pilot_count = 0
     for folder in sorted((ROOT / 'experiments/w16/results').iterdir()):
         records = [json.loads(p.read_text()) for p in sorted(folder.glob('trial-*.json'))]
+        pilot_count += len(records)
         if len(records) != 3 or any(r['status'] != 'complete' or not r['config']['model'].endswith('/Qwen3.8-27B-8bit') or r['config']['base_url'] != BASE or r['config']['max_turns'] != 30 or r['config']['temperature'] != 0.0 for r in records) or row(f'packs/vertical_sql_pilot/{folder.name}', records) not in doc:
-            errors.append(f'W16 table differs: {folder.name}')
+            errors.append(f'experiments/w16/results/{folder.name} table differs')
         elif f'| packs/vertical_sql_pilot/{folder.name} | hard | {sum(r["reward"] == 1.0 for r in records)}/3 |' not in doc:
-            errors.append(f'W16 label table differs: {folder.name}')
+            errors.append(f'experiments/w16/results/{folder.name} label table differs')
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
-    print(f'Verified {len(paths)} baseline records and 15 W16 records; tables and settings match.')
+    print(f'Verified {len(paths)} baseline records and {pilot_count} experiments/w16/ records; tables and settings match.')
     return 0
 
 
