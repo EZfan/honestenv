@@ -75,9 +75,9 @@ def table(rows):
     return '\n'.join(lines)
 
 
-def protocol(date, version):
+def protocol(date_utc, version):
     return dict(SETTINGS, model=MODEL, endpoint='local OpenAI-compatible endpoint',
-                thinking=False, date_utc=date, honestenv_version=version,
+                thinking=False, date_utc=date_utc, honestenv_version=version,
                 lineage_created_at=LINEAGE['created_at'])
 
 
@@ -95,7 +95,8 @@ def verify():
     if data['tasks'] != rows:
         observed = {row['id']: row for row in data['tasks']}
         different = [row['id'] for row in rows if observed.get(row['id']) != row]
-        raise ValueError(f"difficulty.json task summaries differ: {different}; expected {len(rows)} rows, found {len(data['tasks'])}")
+        detail = f"; expected {len(rows)} rows, found {len(data['tasks'])}" if len(data['tasks']) != len(rows) else ""
+        raise ValueError(f"difficulty.json task summaries differ: {different}{detail}")
     for path in (HERE / 'RESULTS.md', ROOT / 'docs/difficulty-calibration.md'):
         if table(rows) not in path.read_text():
             raise ValueError(f'{path}: table differs from trial records')

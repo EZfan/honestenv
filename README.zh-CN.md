@@ -146,7 +146,7 @@ honestenv verify-pack dataset
 
 ## CLI 参考
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。难度标签仅由该协议赋予。多规则试验在模型服务两次中断后续跑（UTC+8，14:09/14:14、14:54/14:57，中断/重启），模型、参数及种子未变，前 10 条记录产生于前缀缓存开启前。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` 运行模型试验并记录题目摘要与题包版本。[模型试验结果](experiments/w16/)显示，本地 Qwen3.8-27B-8bit 在 5 题上 15/15 通过。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。冻结、校验、修订和撤回见[版本治理](docs/w24-versioning.md)。
 
 <details>
 <summary>命令及清单详情</summary>
@@ -221,7 +221,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 <details>
 <summary>已知限制与计划阶段</summary>
 
-- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。难度标签仅由该协议赋予。
+- 模型 trial（[模型试验结果](experiments/w16/)）和扩展到 100 题以上（[工厂质量卡](docs/w23-scale-quality-card.md)）已完成。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
 - 探针和变异是确定性候选，并非对抗搜索；Docker 审计直接执行 Docker，不是 Harbor trial。
 - 从测试提取字面量采用保守规则，可能无法生成候选。

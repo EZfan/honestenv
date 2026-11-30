@@ -144,7 +144,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 
 ## CLI reference
 
-`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Difficulty labels are assigned only under this protocol. The multi-rule run resumed after two service interruptions (14:09/14:14 and 14:54/14:57, UTC+8, interruption/restart); the model, parameters and seed were unchanged, and its first ten records predate prefix caching. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
+`honestenv trial <task-dir> --base-url <url> --model <model> --out <dir>` runs model trials and records task digest and pack version. The [model trial results](experiments/w16/) show that local Qwen3.8-27B-8bit passed 15/15 trials across five tasks. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol. See [pack versioning](docs/w24-versioning.md) for freeze, verification, revision and retraction.
 
 <details>
 <summary>Command and manifest details</summary>
@@ -243,7 +243,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 <details>
 <summary>Known limitations and planned stages</summary>
 
-- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Difficulty labels are assigned only under this protocol.
+- Model trials ([model trial results](experiments/w16/)) and expansion to 100+ tasks ([factory quality card](docs/w23-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
 - Probes and mutations are deterministic candidates, not adversarial search; Docker audit runs Docker directly rather than a Harbor trial.
 - Literal extraction from tests is conservative and may derive no candidate.

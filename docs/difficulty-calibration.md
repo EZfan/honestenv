@@ -105,9 +105,9 @@ provider-specific differences. Record the actual endpoint and model used; public
 
 ## Second round: multi-rule pack
 
-The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint. The protocol uses three trials per task, 30 turns, temperature 0.0, 512 response tokens, seed 0, a 60-second command timeout and 4000 output characters, with thinking disabled. The prompt is `react-v1` and the verifier runs separately. The run ended on 2026-11-30 (UTC) with honestenv 0.2.0. 0/40 tasks met the hard admission threshold (solve rate at most 2/3); 40/40 did not.
+The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint. The protocol uses three trials per task, 30 turns, temperature 0.0, 512 response tokens, seed 0, a 60-second command timeout and 4000 output characters. The prompt is `react-v1` and the verifier runs separately. The run ended on 2026-11-30 (UTC) with honestenv 0.2.0. 0/40 tasks met the hard admission threshold (solve rate at most 2/3); 40/40 did not.
 
-The first ten records (all three trials of 31-1, 31-2 and 31-3, and trial 1 of 31-5) were produced before prefix caching was enabled. The service was interrupted at 14:09 and 14:54, and restarted at 14:14 and 14:57 local time (UTC+8), respectively; subsequent trial records come from the restarted processes. The model, trial parameters and seed were unchanged. Failed infrastructure records are excluded; completed records were reused on resumption. The trial subprocesses bypass the system proxy for loopback requests.
+The operator reported that thinking was disabled and that the first ten records (all three trials of 31-1, 31-2 and 31-3, and trial 1 of 31-5) predate prefix caching. The operator reported service interruptions at 14:09 and 14:54 and restarts at 14:14 and 14:57 local time (UTC+8), respectively, with subsequent records from the restarted processes and no change to the model, trial parameters or seed. The archived records do not establish the service timeline or server-side settings. Failed infrastructure records are excluded; completed records were reused on resumption. The trial subprocesses bypass the system proxy for loopback requests.
 
 Difficulty metadata records only what this protocol admits: a task is labelled hard only when its solve rate is at most 2/3; tasks solved 3/3 carry no difficulty label. The 40 task.toml files are factory outputs and are unchanged; admission decisions are recorded in [difficulty.json](../experiments/multi-rule/difficulty.json) and summarized in the [pack README](../packs/multi_rule_factory/README.md).
 
@@ -161,7 +161,7 @@ Difficulty metadata records only what this protocol admits: a task is labelled h
 | nearest-rank-p95 | 0/10 | 10/10 |
 | normalized-join-orphans | 0/10 | 10/10 |
 
-Repeated trajectories at temperature 0 can be identical. These results are conditional on one model, one prompt and one verifier. The ten ranked-window (T0) tasks have the same numerical answer structure (only the department names differ), so they are not independent samples. Reaching the turn limit can coexist with passing the verifier.
+Repeated trajectories at temperature 0 can be identical. These results are conditional on one model, one prompt and one verifier. Eight ranked-window (T0) tasks have identical numerical outputs apart from department names; the other two (31-24 and 31-28) have ten CSV lines including the header and an additional sales value. The ten tasks should not be treated as independent samples. Of the 120 records, 33 ended with `finish = max-turns` and `reward = 1.0`: all three trials of 31-0, 31-4, 31-8, 31-12, 31-16, 31-20, 31-24, 31-28, 31-32, 31-36 and 31-22. The logged output matched the expected bytes by turn 3 for the ranked-window tasks and by turn 2 for 31-22. Subsequent commands repeatedly inspected inputs or outputs until the turn limit; 12 of these trials also rewrote the output file.
 
 From the repository root with the package installed and Docker configured, use the advertised model identifier and an output directory outside the repository to replay the trials without replacing the archived records:
 

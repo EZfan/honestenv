@@ -115,7 +115,7 @@ The verifier checks fixture SHA-256 before output equality. The four synthetic t
 
 ## Model trial difficulty admission
 
-The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint. The protocol uses three trials per task, 30 turns, temperature 0.0, 512 response tokens, seed 0, a 60-second command timeout and 4000 output characters, with thinking disabled. The prompt is `react-v1` and the verifier runs separately. The run ended on 2026-11-30 (UTC) with honestenv 0.2.0. 0/40 tasks met the hard admission threshold (solve rate at most 2/3); 40/40 did not.
+The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint. The protocol uses three trials per task, 30 turns, temperature 0.0, 512 response tokens, seed 0, a 60-second command timeout and 4000 output characters. The operator reported that thinking was disabled. The prompt is `react-v1` and the verifier runs separately. The run ended on 2026-11-30 (UTC) with honestenv 0.2.0. 0/40 tasks met the hard admission threshold (solve rate at most 2/3); 40/40 did not.
 
 Admission by template: ranked-window: 0/10; dedup-reversal: 0/10; nearest-rank-p95: 0/10; normalized-join-orphans: 0/10. See the [calibration report](difficulty-calibration.md) and [task-level decisions](../experiments/multi-rule/difficulty.json).
 
