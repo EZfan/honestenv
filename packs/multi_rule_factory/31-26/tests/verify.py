@@ -1,6 +1,6 @@
 import hashlib, sys
 from pathlib import Path
-FIXTURES = {'/app/latency.log': 'b85890daedaeb9090aa0c9c5c89d7f7356cd3749303367bde46aa09106172436'}
+FIXTURES = {'/app/latency.log': '0f28e2d6991657db74cf03585367a3cf8f5840d70103f0f0e902b127e7ebaab6'}
 for path, digest in FIXTURES.items():
     if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
         print('FIXTURE_MISMATCH ' + path, file=sys.stderr)

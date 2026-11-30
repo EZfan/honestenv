@@ -1,9 +1,9 @@
 import hashlib, sys
 from pathlib import Path
-FIXTURES = {'/app/company.db': '4e2661015695b49ef84cf0b9038a1269622b078ada4300ad590a68d909692938'}
+FIXTURES = {'/app/company.db': '893c160e417f041574f2e4a4d752e0bcb20a25e7ebfe247a56b98a95ecdcf2dd'}
 for path, digest in FIXTURES.items():
     if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
         print('FIXTURE_MISMATCH ' + path, file=sys.stderr)
         raise SystemExit(1)
 import base64
-assert Path(sys.argv[1]).read_bytes() == base64.b64decode(b'ZGVwYXJ0bWVudCxyYW5rLGVtcGxveWVlX2lkLHNhbGVzCmRlcHQwLDEsNSw5OS45OQpkZXB0MSwxLDYsOTkuOTkKZGVwdDIsMSw3LDk5Ljk5CmRlcHQzLDEsOCw5OS45OQo=')
+assert Path(sys.argv[1]).read_bytes() == base64.b64decode(b'ZGVwYXJ0bWVudCxyYW5rLGVtcGxveWVlX2lkLHNhbGVzCmRlcHQwLDEsMSw3MTk3MDE1NjI1MDkuNTcKZGVwdDEsMSwyLDcxOTcwMTU2MjUwOS41NwpkZXB0MiwxLDMsNzE5NzAxNTYyNTA5LjU3Cg==')

@@ -140,3 +140,22 @@ class MultiRuleTests(unittest.TestCase):
                 docker.assert_called_once()
                 self.assertIsNotNone(state['items'][0]['reason'])
                 self.assertFalse(state['items'][0]['stages']['docker']['passed'])
+
+    def test_funnel_rejects_nondispositive_rule(self):
+        original = factory.materialize
+        def fake_materialize(spec, path):
+            result = original(spec, path)
+            decisive = path.parent / '.decisive' / (path.name + '.json')
+            data = json.loads(decisive.read_text())
+            expected = b'fixture output'
+            variant = b'fixture output'
+            data['minimum'] = variant != expected
+            decisive.write_text(json.dumps(data))
+            return result
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), \
+             patch.object(factory, 'materialize', side_effect=fake_materialize), \
+             patch.object(factory, '_docker_gates') as docker:
+            state = factory.funnel(31, 1, Path(tmp) / 'tasks', Path(tmp) / 'checkpoint', source='multi-rule-v1')
+        self.assertEqual(state['items'][0]['reason'], 'trap_not_decisive:0:minimum')
+        docker.assert_not_called()

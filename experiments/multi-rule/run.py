@@ -68,6 +68,8 @@ def run(seed, count, workdir):
     accepted = [item for item in state['items'] if not item['reason'] and item['stages'].get('split', {}).get('passed')]
     cases = ('oracle', 'nop', 'tamper-fixture', 'naive-baseline')
     summary = {'source': SOURCE, 'seed': seed, 'count': count, 'stages': state['stages'],
+               'decisiveness': {item['spec']['id']: {'template': item['spec']['structure'].split('-', 1)[0],
+                   'rules': item['stages'].get('static', {}).get('data', {})} for item in state['items']},
                'rewards': {case: dict(Counter(str(r) for item in state['items'] if 'docker' in item['stages']
                                                for r in item['stages']['docker']['data'].get(case, {}).get('rewards', []))) for case in cases},
                'excluded': dict(Counter(item['reason'] for item in state['items'] if item['reason']))}

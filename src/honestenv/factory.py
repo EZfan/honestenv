@@ -227,6 +227,8 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
     config = {'seed': seed, 'count': count, 'workdir': str(root), 'keep_images': keep_images, 'version': 1}
     if source != 'parameterized-sql-v1':
         config['source'] = source
+    if source == 'multi-rule-v1':
+        config['version'] = 2
     if path.exists():
         state = json.loads(path.read_text())
         if state['config'] != config:
@@ -264,6 +266,12 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                     report = check_task(root / spec['id'], static_only=True)
                     if not report.passed:
                         reason = 'static_failed:' + ','.join(g.name for g in report.gates if not g.passed)
+                    elif source == 'multi-rule-v1':
+                        data = json.loads((root / '.decisive' / (spec['id'] + '.json')).read_text())
+                        for rule, decisive in data.items():
+                            if not decisive:
+                                reason = f'trap_not_decisive:{spec["structure"].split("-", 1)[0]}:{rule}'
+                                break
                 elif stage == 'docker':
                     data = _docker_gates(root / spec['id'], keep_images=keep_images)
                     checks = [('oracle', 1), ('nop', 0)]
@@ -460,14 +468,17 @@ rows = []
 for i in range({size}):
     d = i % 4
     n = i // 4
-    sales = 1000 + n if n < {k} - 1 else (99.9949 if n == {k} - 1 else 99.9941 if n == {k} else 50 + rng.randrange(10000) / 10000)
-    day = '2024-01-01' if n == {k} else '2024-01-02'
-    if n == {k} + 1: sales, day = 9999, '2024-12-31'
+    sales = 800000000000 + n if n < {k} - 1 else (719701562509.565 if n == {k} - 1 else 719701562509.574 if n == {k} else 1 + rng.randrange(1000) / 10000)
+    day = '2024-01-01' if n == {k} - 1 else '2024-01-02'
+    if n == {k} + 1 or (d == 3 and n >= {minimum} - 1): sales, day = 999999999999, '2024-12-31'
     rows.append((i + 1, 'employee' + str(i + 1), 'dept' + str(d), sales, day))
 db.executemany('INSERT INTO employees VALUES (?,?,?,?,?)', rows)
 db.commit()
 assert len(rows) == {size} and {size} // 4 >= {minimum}
-assert round(rows[4 * ({k} - 1)][3], 2) == round(rows[4 * {k}][3], 2)
+assert sum(r[2] == 'dept3' and r[4] < '2024-12-01' for r in rows) < {minimum}
+assert all(sum(r[2] == 'dept' + str(d) and r[4] < '2024-12-01' for r in rows) >= {minimum} for d in range(3))
+assert round(rows[4 * ({k} - 1)][3], 2) != 719701562509.57
+assert db.execute('SELECT ROUND(?, 2)', (rows[4 * ({k} - 1)][3],)).fetchone()[0] != 719701562509.57
 assert rows[4 * ({k} + 1)][3] > rows[0][3] and rows[4 * ({k} + 1)][4] == '2024-12-31'
 db.close()
 # SQLite versions may leave different unused bytes in the root interior page
@@ -541,11 +552,21 @@ for i in range({size}):
     else: service = 'service' + str((i - (2 * {threshold} - 1)) % 8)
     ms = (i * 37) % 997 + 1
     status = 'client_error' if i >= 2 * {threshold} - 1 and i % 11 == 0 else 'ok'
+    if i == 2 * {threshold} - 1: service, ms, status = 'boundary-high', 999999, 'client_error'
     fields = ['service=' + service, 'ms=' + str(ms), 'status=' + status, 'ts=2024-01-01T00:00:00Z']
     rng.shuffle(fields); rows.append(('  ' if i % 2 else ' ').join(fields))
 (root / 'latency.log').write_text('\\n'.join(rows) + '\\n')
 assert len(rows) == {size} and sum('service=boundary-low' in r for r in rows) == {threshold} - 1
-assert sum('service=boundary-high' in r for r in rows) == {threshold}
+assert sum('service=boundary-high' in r and 'status=ok' in r for r in rows) == {threshold}
+assert sum('service=boundary-high' in r and 'status=client_error' in r and 'ms=999999' in r for r in rows) == 1
+from math import ceil
+parsed = [dict(field.split('=', 1) for field in row.split()) for row in rows]
+low = [r for r in parsed if r['service'] == 'boundary-low' and r['status'] != 'client_error']
+high = [r for r in parsed if r['service'] == 'boundary-high']
+assert len(low) == {threshold} - 1 and len(high) == {threshold} + 1
+kept = sorted(int(r['ms']) for r in high if r['status'] != 'client_error')
+all_values = sorted(int(r['ms']) for r in high)
+assert kept[ceil(.95 * len(kept)) - 1] != all_values[ceil(.95 * len(all_values)) - 1]
 '''
         desc = f"Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields. ms is a positive integer and ts is UTC. Exclude status=client_error. For each service with at least {threshold} remaining records sort integer ms values ascending and take the value at 1-based position ceil(0.95*n) (nearest-rank P95). Omit services with fewer records. Write /app/p95.json as a UTF-8 JSON object from service to integer ms, keys sorted ascending, no whitespace or trailing newline; write {{}} if none qualify."
         program = f'''import json
@@ -590,6 +611,34 @@ with open('/app/report.json', 'w') as f: json.dump(result, f, ensure_ascii=True,
         fixture_names, output = ['orders.csv', 'customers.csv'], '/app/report.json'
     if template in (1, 2, 3):
         desc += " JSON strings use Python json.dumps escaping with ensure_ascii=True and separators=(',', ':')."
+    if template == 0:
+        variants = {
+            'window': program.replace('if date.fromisoformat(day) < cutoff:', 'if True:'),
+            'minimum': program.replace(f'if len(group) >= {minimum}:', 'if True:'),
+            'half-up': program.replace("Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)", "Decimal(str(round(sales, 2)))"),
+            'sqlite-round': program.replace("Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)", "Decimal(str(db.execute('SELECT ROUND(?, 2)', (sales,)).fetchone()[0]))"),
+            'tie-order': program.replace('(-x[1], x[2], x[0])', '(-x[1], -date.fromisoformat(x[2]).toordinal(), x[0])'),
+        }
+    elif template == 1:
+        variants = {
+            'numeric-version': naive,
+            'discard-void': program.replace("if r['status'] != 'void':", 'if True:'),
+            'zero-date': program.replace("with open('/app/daily.json'", "totals = {k: v for k, v in totals.items() if v}\nwith open('/app/daily.json'"),
+        }
+    elif template == 2:
+        variants = {
+            'client-error': program.replace("if r['status'] != 'client_error':", 'if True:'),
+            'threshold': program.replace(f'if len(v) >= {threshold}', 'if len(v) >= 1'),
+            'nearest-rank': naive,
+        }
+    else:
+        variants = {
+            'strip': program.replace('.strip().casefold()', '.casefold()'),
+            'casefold': program.replace('.strip().casefold()', '.strip()'),
+            'orphan-count': program.replace('orphans += 1', 'orphans += 2'),
+            'orphan-keys': program.replace('orphan_keys.add(key)', 'orphan_keys.add(key + "!")'),
+            'sorting': program.replace('for r in sorted(regions)', 'for r in sorted(regions, reverse=True)'),
+        }
     with tempfile.TemporaryDirectory(prefix='honestenv-multi-fixture-') as tmp:
         target = Path(tmp)
         script = target / 'generate.py'
@@ -600,6 +649,14 @@ with open('/app/report.json', 'w') as f: json.dump(result, f, ensure_ascii=True,
         solution_path.write_text(program.replace('/app/', str(target) + '/'))
         subprocess.run([sys.executable, str(solution_path)], check=True, capture_output=True, text=True)
         expected = (target / Path(output).name).read_bytes()
+        decisive = {}
+        for rule, variant in variants.items():
+            (target / Path(output).name).unlink()
+            subprocess.run([sys.executable, '-c', variant.replace('/app/', str(target) + '/')], check=True, capture_output=True, text=True)
+            decisive[rule] = (target / Path(output).name).read_bytes() != expected
+    decisive_path = root.parent / '.decisive' / (root.name + '.json')
+    decisive_path.parent.mkdir(parents=True, exist_ok=True)
+    decisive_path.write_text(json.dumps(decisive, sort_keys=True) + '\n')
     import base64
     integrity = f'''import hashlib, sys
 from pathlib import Path

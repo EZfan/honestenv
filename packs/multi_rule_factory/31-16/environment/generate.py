@@ -9,14 +9,17 @@ rows = []
 for i in range(2537):
     d = i % 4
     n = i // 4
-    sales = 1000 + n if n < 1 - 1 else (99.9949 if n == 1 - 1 else 99.9941 if n == 1 else 50 + rng.randrange(10000) / 10000)
-    day = '2024-01-01' if n == 1 else '2024-01-02'
-    if n == 1 + 1: sales, day = 9999, '2024-12-31'
+    sales = 800000000000 + n if n < 1 - 1 else (719701562509.565 if n == 1 - 1 else 719701562509.574 if n == 1 else 1 + rng.randrange(1000) / 10000)
+    day = '2024-01-01' if n == 1 - 1 else '2024-01-02'
+    if n == 1 + 1 or (d == 3 and n >= 4 - 1): sales, day = 999999999999, '2024-12-31'
     rows.append((i + 1, 'employee' + str(i + 1), 'dept' + str(d), sales, day))
 db.executemany('INSERT INTO employees VALUES (?,?,?,?,?)', rows)
 db.commit()
 assert len(rows) == 2537 and 2537 // 4 >= 4
-assert round(rows[4 * (1 - 1)][3], 2) == round(rows[4 * 1][3], 2)
+assert sum(r[2] == 'dept3' and r[4] < '2024-12-01' for r in rows) < 4
+assert all(sum(r[2] == 'dept' + str(d) and r[4] < '2024-12-01' for r in rows) >= 4 for d in range(3))
+assert round(rows[4 * (1 - 1)][3], 2) != 719701562509.57
+assert db.execute('SELECT ROUND(?, 2)', (rows[4 * (1 - 1)][3],)).fetchone()[0] != 719701562509.57
 assert rows[4 * (1 + 1)][3] > rows[0][3] and rows[4 * (1 + 1)][4] == '2024-12-31'
 db.close()
 # SQLite versions may leave different unused bytes in the root interior page
