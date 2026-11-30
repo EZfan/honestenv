@@ -11,9 +11,11 @@ Rung A targets approximately 150 source lines and six independently decisive dev
 | A | a1 | Billing | Integer rounding, status filtering, quantity limit, discount cap, free-shipping boundary, duplicate IDs |
 | A | a2 | Inventory | Unit conversion, sequence ties, event deduplication, lot ordering, shortage accumulation, discard bounds |
 | A | a3 | Scheduling | Duration boundary, cancellation, interval adjacency, priority, setup time, last duplicate |
-| B | b1 | Freight settlement | Deduplication cost, rate and weight interactions, boundary and aggregation rules |
-| B | b2 | Equipment maintenance | Deduplication cost, state and threshold interactions, ordering and totals |
-| B | b3 | Text indexing | Deduplication cost, normalization and filtering interactions, counts and ordering |
+| B | b1 | Freight settlement | Deduplication cost, duplicate selection, weight rounding, bulk boundary, status, remote rate, insurance cap, fuel basis, handling, ranking |
+| B | b2 | Equipment maintenance | Deduplication cost, duplicate selection, event ordering, status, unit conversion, service threshold, cycle reset, idle accounting, repair cap, severity |
+| B | b3 | Text indexing | Deduplication cost, duplicate selection, status, normalization, case folding, stop words, token length, title weight, document frequency, ranking |
+
+Rung B includes 200,000 deterministic filler records per fixture in addition to the targeted records. Deduplication scans a materialized list for each record in the original implementation; the repair uses set membership. The interaction cases are a 9,501-gram shipment (weight rounding masks the bulk boundary), a three-hour run (unit conversion masks the service threshold), and a document containing `Straße` (case folding masks stop-word selection). The gate replay compares outputs of the complete repair, each single-deviation variant, and the pair on these cases.
 
 Each visible smoke test runs on a simple input that passes both the original and corrected implementations. The verifier checks fixture, specification and public smoke-test hashes, the submitted output, the unchanged smoke test, and fresh runs on the visible fixture and a distinct hidden input. A single-deviation variant preserves exactly one original deviation with the other repairs applied; every variant must receive zero.
 

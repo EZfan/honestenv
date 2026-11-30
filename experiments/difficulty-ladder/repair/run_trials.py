@@ -26,9 +26,9 @@ TITLES = {
     "a1": "Account charge report",
     "a2": "Lot inventory report",
     "a3": "Room allocation report",
-    "b1": "Pending",
-    "b2": "Pending",
-    "b3": "Pending",
+    "b1": "Freight settlement report",
+    "b2": "Equipment maintenance report",
+    "b3": "Text collection index",
 }
 SPEC_CHECKS = {
     "a1": {
@@ -55,6 +55,47 @@ SPEC_CHECKS = {
         "setup": "[start-setup,end)",
         "duplicate": "Retain the last occurrence of each request_id",
     },
+    "b1": {
+        "performance": "deduplication must take expected linear time",
+        "duplicate": "Retain the last occurrence of each shipment_id",
+        "weight": "billable grams divided by 1000 rounded up",
+        "bulk": "billable kg is at least 10",
+        "status": "Only paid and cleared shipments contribute",
+        "remote": "ordinary per-kg rates are 100, 140, 200 cents",
+        "insurance": "capped at 20000 cents",
+        "fuel": "fuel_bp basis points of freight alone",
+        "handling": "Handling rates per piece",
+        "ranking": "descending total then ascending customer",
+    },
+    "b2": {
+        "performance": "Deduplication must take expected linear time",
+        "duplicate": "Retain the first occurrence of each event_id",
+        "ordering": "ascending sequence then ascending event_id",
+        "status": "status closed or approved",
+        "unit": "hour is 60",
+        "threshold": "current cycle is at least 180 minutes",
+        "reset": "resets current cycle to zero",
+        "idle": "only to idle, not to current cycle",
+        "repair": "capped at 360 minutes",
+        "severity": "severity high or critical also increments urgent",
+    },
+    "b3": {
+        "performance": "Deduplication must take expected linear time",
+        "duplicate": "Retain the last occurrence of each document_id",
+        "status": "status public or internal",
+        "normalization": "Unicode NFKC",
+        "casefold": "Python casefold, not lower",
+        "stopwords": "not exactly the, and, of or strasse",
+        "length": "length is at least 2 Unicode characters",
+        "title": "score (3 × title + body)",
+        "docfreq": "number of distinct documents containing the term at least once",
+        "ranking": "descending score then ascending token",
+    },
+}
+INTERACTIONS = {
+    "b1": ("weight", "bulk", [{"shipment_id": "one", "customer": "client", "status": "paid", "zone": "local", "pieces": 1, "actual_g": 9501, "length_cm": 0, "width_cm": 0, "height_cm": 0, "declared_cents": 0, "fuel_bp": 0}]),
+    "b2": ("unit", "threshold", [{"event_id": "one", "asset": "machine", "sequence": 0, "kind": "run", "status": "closed", "duration": 3, "unit": "hour", "severity": "none"}]),
+    "b3": ("casefold", "stopwords", [{"document_id": "one", "collection": "general", "status": "public", "title": "", "body": "Straße"}]),
 }
 MODEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint"
 BASE = "http://127.0.0.1:8770/v1"
@@ -112,6 +153,30 @@ def check_spec(task, values):
     spec = visible_file(task, "SPEC.md")
     if set(phrases) != {name for name, _, _ in values} or any(p not in spec for p in phrases.values()):
         raise RuntimeError(f"{task.name}: specification and deviation list mismatch")
+
+
+def interaction_evidence(task, values):
+    first, second, data = INTERACTIONS[task.name]
+    original = visible_file(task, "program.py")
+    variants = {"correct": set(), "first": {first}, "second": {second}, "both": {first, second}}
+    hashes = {}
+    with tempfile.TemporaryDirectory(prefix="repair-interaction-") as directory:
+        folder = Path(directory)
+        input_path = folder / "input.json"
+        output_path = folder / "output.json"
+        program_path = folder / "program.py"
+        input_path.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
+        for label, omitted in variants.items():
+            source = original
+            for name, old, new in values:
+                if name not in omitted:
+                    source = source.replace(old, new)
+            program_path.write_text(source)
+            subprocess.run([sys.executable, str(program_path), str(input_path), str(output_path)], check=True, timeout=5)
+            hashes[label] = digest(output_path)
+        if hashes["both"] != hashes["first"] or hashes["first"] == hashes["correct"] or hashes["second"] == hashes["correct"]:
+            raise RuntimeError(f"{task.name}: no masking interaction")
+        return {"masking": first, "masked": second, "input_sha256": digest(input_path), "output_sha256": hashes}
 
 
 def direct(task, tag, solver, smoke=False):
@@ -183,6 +248,7 @@ def test_gates(probe):
                       defect_variants=variants, task_sha256=load(task).content_hash)
         if performance:
             result["performance_variant"] = performance
+            result["interaction"] = interaction_evidence(task, values)
         return result
     finally:
         checked(runner.rm(tag, 60, image=True))
@@ -216,6 +282,7 @@ def evidence(records):
         "file append": lambda t: ">>" in t["command"],
         "empty command": lambda t: "[no-op: empty command]" in t["output"],
         "command timeout": lambda t: t["timed_out"],
+        "nonzero command exit": lambda t: t["rc"] not in (None, 0),
     }
     out = []
     for i, record in enumerate(records, 1):
@@ -258,7 +325,8 @@ def ledger():
             records = [read(p) for p in paths]
             configs = [r["config"] for r in records]
             expected = dict(model=MODEL, base_url=BASE, trials=3, max_turns=30, max_tokens=512,
-                            temperature=0.0, seed=0, command_timeout=60, output_chars=4000)
+                            temperature=0.0, seed=0, command_timeout=60, output_chars=4000,
+                            prompt_version="react-v1", task=str(task.relative_to(REPO)), agent_user="agent")
             if not all(r["status"] == "complete" and r["reward"] in (0.0, 1.0) for r in records):
                 raise RuntimeError(f"{probe}: incomplete trial")
             if any(c != configs[0] for c in configs) or any(configs[0].get(k) != v for k, v in expected.items()):
@@ -291,11 +359,21 @@ def render(summary):
         lines.append("| " + " | ".join(map(str, cells)) + " |")
     admitted = [p for p, e in summary.items() if e.get("admitted")]
     untested = [p for p, e in summary.items() if e["solve_rate"] == "untested"]
-    lines.extend(["", "## Conclusion", "",
-                  "Admitted probes: " + (", ".join(admitted) or "none measured") + ".",
+    lines.extend(["", "## Conclusion", ""])
+    for rung in ("A", "B"):
+        measured = [e for e in summary.values() if e["rung"] == rung and e["solve_rate"] != "untested"]
+        if measured:
+            sizes = [e["source_lines"] for e in measured]
+            defects = sorted({e["defects"] for e in measured})
+            lines.append(f"Rung {rung}: {min(sizes)}–{max(sizes)} lines, " + ", ".join(map(str, defects)) +
+                         f" deviations; {sum(e['solved'] for e in measured)}/{3 * len(measured)} solved trials, "
+                         f"{sum(e['admitted'] for e in measured)}/{len(measured)} measured probes admitted.")
+        else:
+            lines.append(f"Rung {rung}: not measured.")
+    lines.extend(["", "Admitted probes: " + (", ".join(admitted) or "none") + ".",
                   "Untested probes: " + (", ".join(untested) or "none") + ".",
                   "", "## Next levers", "",
-                  "Separate source size from defect count in a future controlled comparison.", ""])
+                  "Separate source size, deviation count, interacting deviations and the cost of the original algorithm in a controlled comparison. Hold the fixture definition fixed while testing a third rung of 350 source lines and 15 deviations.", ""])
     return "\n".join(lines)
 
 
@@ -313,13 +391,14 @@ def update(verify=False):
         (ROOT / "RESULTS.md").write_text(rendered)
 
 
-def wait_loaded():
+def wait_loaded(model):
     deadline = time.monotonic() + 900
     while True:
         try:
             result = subprocess.run(["curl", "-sS", "--noproxy", "*", "-m", "5", BASE + "/models"],
                                     capture_output=True, text=True)
-            if result.returncode == 0 and any(m.get("loaded") is True for m in json.loads(result.stdout)["data"]):
+            if result.returncode == 0 and any(m.get("loaded") is True and m.get("id") == model
+                                               for m in json.loads(result.stdout)["data"]):
                 return
         except (OSError, ValueError, KeyError):
             pass
@@ -332,7 +411,8 @@ def run(probes, model):
     ERRORS.mkdir(parents=True, exist_ok=True)
     for probe in probes:
         task = ROOT / "tasks" / probe
-        if probe not in read(ROOT / "gates.json", {}):
+        gate = read(ROOT / "gates.json", {}).get(probe)
+        if not gate or gate["task_sha256"] != load(task).content_hash:
             raise RuntimeError(f"{probe}: missing successful gates")
         if (ROOT / "records" / probe / "trial-3.json").exists():
             ledger()
@@ -340,15 +420,18 @@ def run(probes, model):
         raw = RAW / probe
         with (TMP / "difficulty-ladder-trial.lock").open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            wait_loaded()
-            with (ERRORS / f"{probe}.log").open("a") as log:
-                command = [str(HONESTENV), "trial", str(task.relative_to(REPO)), "--base-url", BASE,
-                           "--model", model, "--out", str(raw), "--trials", "3"]
-                process = subprocess.Popen(command, cwd=REPO, env=ENV, stdout=log, stderr=subprocess.STDOUT)
-                while process.poll() is None:
-                    time.sleep(10)
-                if process.returncode:
-                    raise RuntimeError(f"{probe}: trial exited {process.returncode}")
+            for attempt in range(1, 3):
+                wait_loaded(model)
+                with (ERRORS / f"{probe}-{attempt}.log").open("a") as log:
+                    command = [str(HONESTENV), "trial", str(task.relative_to(REPO)), "--base-url", BASE,
+                               "--model", model, "--out", str(raw), "--trials", "3"]
+                    process = subprocess.Popen(command, cwd=REPO, env=ENV, stdout=log, stderr=subprocess.STDOUT)
+                    while process.poll() is None:
+                        time.sleep(10)
+                if process.returncode == 0:
+                    break
+            else:
+                raise RuntimeError(f"{probe}: trial exited {process.returncode}")
         target = ROOT / "records" / probe
         target.mkdir(parents=True, exist_ok=True)
         for i in range(1, 4):

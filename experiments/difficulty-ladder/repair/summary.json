@@ -71,19 +71,31 @@
   "b1": {
     "probe": "b1",
     "rung": "B",
-    "task": "Pending",
+    "task": "Freight settlement report",
+    "source_lines": 271,
+    "defects": 10,
+    "diff_lines": 20,
+    "reference_lines": 13,
     "solve_rate": "untested"
   },
   "b2": {
     "probe": "b2",
     "rung": "B",
-    "task": "Pending",
+    "task": "Equipment maintenance report",
+    "source_lines": 254,
+    "defects": 10,
+    "diff_lines": 19,
+    "reference_lines": 13,
     "solve_rate": "untested"
   },
   "b3": {
     "probe": "b3",
     "rung": "B",
-    "task": "Pending",
+    "task": "Text collection index",
+    "source_lines": 245,
+    "defects": 10,
+    "diff_lines": 16,
+    "reference_lines": 13,
     "solve_rate": "untested"
   }
 }
