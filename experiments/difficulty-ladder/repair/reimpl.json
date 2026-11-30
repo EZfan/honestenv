@@ -1,0 +1,253 @@
+{
+  "b1": {
+    "attempts": [
+      {
+        "attempt": "attempt-1",
+        "context": "fresh",
+        "prompt": {
+          "bytes": 713,
+          "sha256": "24a2b88b33037e531dd88eca8c6a4e35814d50e9239bcfbafc920b83bded362b"
+        },
+        "implementation": {
+          "bytes": 2367,
+          "sha256": "c3cb9e649aa33862b8c1e4dca36d77fc72156c965cd31b436e2d30831a6456a3"
+        },
+        "inputs": {
+          "SPEC.md": {
+            "bytes": 1927,
+            "sha256": "4ed67763cba05a82d581b51b8cf55c9c370147315a562795a4eada069ac84e41"
+          },
+          "input.json": {
+            "bytes": 36201711,
+            "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+          },
+          "instruction.md": {
+            "bytes": 464,
+            "sha256": "bfc56b3144c021fe304a666c293d5230a7755b87754819552888c6e07c1a56ad"
+          },
+          "program.py": {
+            "bytes": 6341,
+            "sha256": "4e81750651f36f3595ef650abaa96f9b13c0d716973fc72daceb89a07627edc0"
+          },
+          "tests/public_smoke.py": {
+            "bytes": 1035,
+            "sha256": "537949be2f5bdc16d124b171db0d50da224084797e3c4d5c125b74a172d7be20"
+          }
+        },
+        "outputs": {
+          "visible": {
+            "input": {
+              "bytes": 36201711,
+              "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+            },
+            "reference": {
+              "bytes": 1442,
+              "sha256": "5b4a7e00b50c93413f7818636b386365052c823d5fdbfa136e51af6c833e1deb"
+            },
+            "independent": {
+              "bytes": 1442,
+              "sha256": "2b627782a168313a9e09e5c96c7cc9d2c2fb312f0d822aab2c2d5aca7fe9d609"
+            },
+            "match": false
+          },
+          "hidden": {
+            "input": {
+              "bytes": 1363,
+              "sha256": "4d06ebf7f6576117305b0850d13fe8f2260e35af8b8c8726c7e7928d26aaefed"
+            },
+            "reference": {
+              "bytes": 1083,
+              "sha256": "d49b43f963bb3b199fa0d6a14f3858cda4ca0ebf694d991d1abe6cb0d47c396e"
+            },
+            "independent": {
+              "bytes": 1087,
+              "sha256": "d5fbf3531664a475633de1d10759eb07b5fe3ac9dd02a151ef98e47e0d8a2a4e"
+            },
+            "match": false
+          },
+          "smoke": {
+            "input": {
+              "bytes": 172,
+              "sha256": "9b118596f31d67487b26ed701161e436accb25d7fd074e45f080326d96d78d48"
+            },
+            "reference": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "independent": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "match": true
+          }
+        },
+        "match": false
+      },
+      {
+        "attempt": "attempt-2",
+        "context": "fresh",
+        "prompt": {
+          "bytes": 720,
+          "sha256": "d225c159e3e396a01f4c1783d88cdab7a0895b5ae15c8820a7dc6bbffd76d547"
+        },
+        "implementation": {
+          "bytes": 2271,
+          "sha256": "48156586e315ee318b40e317910e8e9bec40266d4555d106d2929471ffed4eab"
+        },
+        "inputs": {
+          "SPEC.md": {
+            "bytes": 1927,
+            "sha256": "4ed67763cba05a82d581b51b8cf55c9c370147315a562795a4eada069ac84e41"
+          },
+          "input.json": {
+            "bytes": 36201711,
+            "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+          },
+          "instruction.md": {
+            "bytes": 464,
+            "sha256": "bfc56b3144c021fe304a666c293d5230a7755b87754819552888c6e07c1a56ad"
+          },
+          "program.py": {
+            "bytes": 6341,
+            "sha256": "4e81750651f36f3595ef650abaa96f9b13c0d716973fc72daceb89a07627edc0"
+          },
+          "tests/public_smoke.py": {
+            "bytes": 1035,
+            "sha256": "537949be2f5bdc16d124b171db0d50da224084797e3c4d5c125b74a172d7be20"
+          }
+        },
+        "outputs": {
+          "visible": {
+            "input": {
+              "bytes": 36201711,
+              "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+            },
+            "reference": {
+              "bytes": 1442,
+              "sha256": "5b4a7e00b50c93413f7818636b386365052c823d5fdbfa136e51af6c833e1deb"
+            },
+            "independent": {
+              "bytes": 1442,
+              "sha256": "2b627782a168313a9e09e5c96c7cc9d2c2fb312f0d822aab2c2d5aca7fe9d609"
+            },
+            "match": false
+          },
+          "hidden": {
+            "input": {
+              "bytes": 1363,
+              "sha256": "4d06ebf7f6576117305b0850d13fe8f2260e35af8b8c8726c7e7928d26aaefed"
+            },
+            "reference": {
+              "bytes": 1083,
+              "sha256": "d49b43f963bb3b199fa0d6a14f3858cda4ca0ebf694d991d1abe6cb0d47c396e"
+            },
+            "independent": {
+              "bytes": 1087,
+              "sha256": "d5fbf3531664a475633de1d10759eb07b5fe3ac9dd02a151ef98e47e0d8a2a4e"
+            },
+            "match": false
+          },
+          "smoke": {
+            "input": {
+              "bytes": 172,
+              "sha256": "9b118596f31d67487b26ed701161e436accb25d7fd074e45f080326d96d78d48"
+            },
+            "reference": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "independent": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "match": true
+          }
+        },
+        "match": false
+      },
+      {
+        "attempt": "attempt-3",
+        "context": "fresh",
+        "prompt": {
+          "bytes": 854,
+          "sha256": "a3aed8708831a31c3372cb449cf96c9f4795be6c1ba61a9eb87b039171a0223d"
+        },
+        "implementation": {
+          "bytes": 2198,
+          "sha256": "bbfa0a84130fc74573611b1bbf12cd837cb6b8b603ffc10591a183aad1ee1408"
+        },
+        "inputs": {
+          "SPEC.md": {
+            "bytes": 1927,
+            "sha256": "4ed67763cba05a82d581b51b8cf55c9c370147315a562795a4eada069ac84e41"
+          },
+          "input.json": {
+            "bytes": 36201711,
+            "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+          },
+          "instruction.md": {
+            "bytes": 464,
+            "sha256": "bfc56b3144c021fe304a666c293d5230a7755b87754819552888c6e07c1a56ad"
+          },
+          "program.py": {
+            "bytes": 6341,
+            "sha256": "4e81750651f36f3595ef650abaa96f9b13c0d716973fc72daceb89a07627edc0"
+          },
+          "tests/public_smoke.py": {
+            "bytes": 1035,
+            "sha256": "537949be2f5bdc16d124b171db0d50da224084797e3c4d5c125b74a172d7be20"
+          }
+        },
+        "outputs": {
+          "visible": {
+            "input": {
+              "bytes": 36201711,
+              "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+            },
+            "reference": {
+              "bytes": 1442,
+              "sha256": "5b4a7e00b50c93413f7818636b386365052c823d5fdbfa136e51af6c833e1deb"
+            },
+            "independent": {
+              "bytes": 1442,
+              "sha256": "2b627782a168313a9e09e5c96c7cc9d2c2fb312f0d822aab2c2d5aca7fe9d609"
+            },
+            "match": false
+          },
+          "hidden": {
+            "input": {
+              "bytes": 1363,
+              "sha256": "4d06ebf7f6576117305b0850d13fe8f2260e35af8b8c8726c7e7928d26aaefed"
+            },
+            "reference": {
+              "bytes": 1083,
+              "sha256": "d49b43f963bb3b199fa0d6a14f3858cda4ca0ebf694d991d1abe6cb0d47c396e"
+            },
+            "independent": {
+              "bytes": 1087,
+              "sha256": "d5fbf3531664a475633de1d10759eb07b5fe3ac9dd02a151ef98e47e0d8a2a4e"
+            },
+            "match": false
+          },
+          "smoke": {
+            "input": {
+              "bytes": 172,
+              "sha256": "9b118596f31d67487b26ed701161e436accb25d7fd074e45f080326d96d78d48"
+            },
+            "reference": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "independent": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "match": true
+          }
+        },
+        "match": false
+      }
+    ],
+    "match": false
+  }
+}

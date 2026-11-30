@@ -17,6 +17,11 @@ Rung B: 254–271 lines, 10 deviations; 3/6 solved trials, 1/2 measured probes a
 Admitted probes: b1.
 Untested probes: b3.
 
+## Independent implementation comparison
+
+b1: 0/3 independent implementations matched the visible, hidden and smoke outputs.
+The independent implementations applied the 20,000-cent cap to the insurance charge rather than the declared value. The reference applies it to the declared value before multiplying by the basis-point rate. The insurance sentence in the specification does not distinguish these readings explicitly. The probe meets the numerical admission criterion but fails independent implementation agreement; its difficulty is unconfirmed. The task was not changed after measurement.
+
 ## Next levers
 
 Separate source size, deviation count, interacting deviations and the cost of the original algorithm in a controlled comparison. Hold the fixture definition fixed while testing a third rung of 350 source lines and 15 deviations.

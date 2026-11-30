@@ -371,8 +371,16 @@ def render(summary):
         else:
             lines.append(f"Rung {rung}: not measured.")
     lines.extend(["", "Admitted probes: " + (", ".join(admitted) or "none") + ".",
-                  "Untested probes: " + (", ".join(untested) or "none") + ".",
-                  "", "## Next levers", "",
+                  "Untested probes: " + (", ".join(untested) or "none") + "."])
+    comparison = read(ROOT / "reimpl.json", {})
+    if comparison:
+        lines.extend(["", "## Independent implementation comparison", ""])
+        for probe, result in sorted(comparison.items()):
+            attempts = result["attempts"]
+            lines.append(f"{probe}: {sum(a['match'] for a in attempts)}/{len(attempts)} independent implementations matched the visible, hidden and smoke outputs.")
+        if "b1" in comparison and not comparison["b1"]["match"]:
+            lines.append("The independent implementations applied the 20,000-cent cap to the insurance charge rather than the declared value. The reference applies it to the declared value before multiplying by the basis-point rate. The insurance sentence in the specification does not distinguish these readings explicitly. The probe meets the numerical admission criterion but fails independent implementation agreement; its difficulty is unconfirmed. The task was not changed after measurement.")
+    lines.extend(["", "## Next levers", "",
                   "Separate source size, deviation count, interacting deviations and the cost of the original algorithm in a controlled comparison. Hold the fixture definition fixed while testing a third rung of 350 source lines and 15 deviations.", ""])
     return "\n".join(lines)
 
