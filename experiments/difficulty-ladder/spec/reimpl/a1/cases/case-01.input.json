@@ -1,0 +1,1 @@
+{"limit":10,"program":[["PUSH",4],["DUP"],["MUL"],["OUT"],["HALT"]]}

@@ -13,6 +13,10 @@
 
 All three A probes and B1 are below the admission threshold. All nine A trials exhausted the budget without executing a command; every reply was truncated. Each B1 trial read the visible fixtures in turn 1 and was truncated in turns 2–30. These failures do not establish that required file assembly caused the failure: no source-writing command was executed. B2 and B3 are not yet measured.
 
+## Independent implementation check
+
+Four fresh-context workers received only their probe specification and visible input/output bytes. Their archived source was run without editing against all registered cases, including those not included in the prompt. Matches: A1 10/10, A2 5/5, A3 5/5, B1 16/16 (36/36 total). The exact prompts, implementations, input and output bytes are in `reimpl/`; `reimpl.json` records the SHA-256 digests and matching outcomes. Replay with `python experiments/difficulty-ladder/spec/reimpl/replay.py --verify-only`.
+
 ## Next levers
 
-To be determined after the registered trials.
+Before testing longer implementations, run a separate control with 40–60 reference lines and a shorter specification, recording whether the model executes its first command. Compare against 80–100 lines with the same task family and matched specification length. Keep the reply budget fixed and record the server-side reasoning configuration; the current trial records do not identify that configuration. A file-writing mechanism cannot be inferred from a run in which the model never writes a file.

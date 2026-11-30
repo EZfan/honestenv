@@ -1,0 +1,1 @@
+{"bookings":{"p":{"priority":-1,"qty":8,"warehouse":"X"}},"capacity":{"X":10},"free":{"X":2},"results":[{"ok":false,"reason":"missing"},{"ok":false,"reason":"warehouse"},{"ok":false,"reason":"space"},{"ok":true},{"ok":true},{"ok":false,"reason":"priority"},{"ok":true},{"ok":true},{"ok":false,"reason":"exists"},{"ok":false,"reason":"warehouse"},{"ok":false,"reason":"warehouse"}]}

@@ -1,0 +1,1 @@
+{"source":"let count=3; repeat count {set count=count-1; if count==1 {let j=5;} else {print count;}} print j;"}
