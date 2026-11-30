@@ -1,0 +1,56 @@
+{
+  "a1": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.04573004100166145
+  },
+  "a2": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.06219408399920212
+  },
+  "a3": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.05329162500129314
+  },
+  "b1": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.05317570799525129
+  },
+  "b2": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.05907520800246857
+  },
+  "b3": {
+    "reference_rc": 0,
+    "oracle": 1.0,
+    "nop": 0.0,
+    "naive_rc": 1,
+    "naive": 0.0,
+    "fresh_oracle": 1.0,
+    "oracle_wall_s": 0.05210979199910071
+  }
+}
