@@ -4,29 +4,50 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+MULTI_RULE_DOCUMENTS = (
+    "packs/multi_rule_factory/README.md",
+    "experiments/multi-rule/summary.json", "experiments/multi-rule/run.py",
+    "experiments/multi-rule/reimpl.json", "experiments/multi-rule/reimpl_verify.py",
+    "experiments/multi-rule/rules.json",
+    *(str(p.relative_to(ROOT)) for p in sorted((ROOT / "packs/multi_rule_factory").glob("*/instruction.md"))),
+)
 DOCUMENTS = (
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
     "docs/factory-openenv-preview.md", "docs/w17-pack-quality-card.md",
     "docs/w23-scale-quality-card.md", "docs/multi-rule-quality-card.md",
     "experiments/multi-rule/RESULTS.md", "packs/README.md",
+    *MULTI_RULE_DOCUMENTS,
 )
 PATTERN = re.compile(
     r"(?<![\w/])W-?\d{2}\b|(?<![-\w])workers?(?![\w])|"
     r"(?<![\w])coordinators?(?![\w])|协调者|"
     r"(?<![\w|])owners?(?![\w|])|Codex|/Users/|/private/tmp|colima|"
+    r"\bsubagent\b|"
+    r"/private/var/folders|"
+    r"unix://[^\s]+\.sock|"
+    r"wangcai2|"
     r"摸底|任务书|切片|派发|合入|验收|老板|orca|\bitem\s+\d+\b|~/",
     re.IGNORECASE,
 )
+
+
+def internal_markers(text):
+    return [(i, line) for i, line in enumerate(text.splitlines(), 1) if PATTERN.search(line)]
 
 
 class PublicDocsTest(unittest.TestCase):
     def test_public_docs_have_no_internal_markers(self):
         for name in DOCUMENTS:
             with self.subTest(document=name):
-                matches = [(i, line) for i, line in enumerate(
-                    (ROOT / name).read_text(encoding="utf-8").splitlines(), 1
-                ) if PATTERN.search(line)]
+                matches = internal_markers((ROOT / name).read_text(encoding="utf-8"))
                 self.assertEqual(matches, [])
+
+    def test_multi_rule_scan_rejects_injected_internal_path(self):
+        self.assertEqual(sum(name.endswith('/instruction.md') for name in MULTI_RULE_DOCUMENTS), 40)
+        for name in MULTI_RULE_DOCUMENTS:
+            with self.subTest(document=name):
+                text = (ROOT / name).read_text(encoding="utf-8")
+                self.assertTrue(internal_markers(text + "\n/Users/alice"))
 
     def test_legitimate_examples_do_not_match(self):
         examples = (
@@ -49,7 +70,7 @@ class PublicDocsTest(unittest.TestCase):
                 self.assertIsNone(PATTERN.search(example))
 
     def test_internal_examples_match(self):
-        for example in ("W23", "worker", "协调者", "owner", "Codex",
+        for example in ("wangcai2", "unix:///x/docker.sock", "/private/var/folders/x", "subagent", "W23", "worker", "协调者", "owner", "Codex",
                         "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书",
                         "The workers finished the audit.", "The coordinator approved it.",
                         "The owners reviewed it.", "See W-23 for details.",

@@ -80,6 +80,86 @@ class MultiRuleTests(unittest.TestCase):
                         check = subprocess.run([sys.executable, '-c', verify, str(app / output)], capture_output=True)
                         self.assertNotEqual(check.returncode, 0)
 
+    def test_rule_inventory_binds_all_instruction_clauses_and_outputs(self):
+        repo = Path(__file__).resolve().parents[1]
+        inventory = json.loads((repo / 'experiments/multi-rule/rules.json').read_text())
+        pack = repo / 'packs/multi_rule_factory'
+        original = factory._multi_rule_variants
+        hashes = set()
+        with tempfile.TemporaryDirectory() as tmp:
+            for spec in factory.generate(31, 40, 'multi-rule-v1'):
+                template = spec['structure'][0]
+                clauses = inventory[template]
+                self.assertTrue(all(c['kind'] in ('rule', 'edge-case', 'input', 'non-rule') for c in clauses))
+                names = {c['name'] for c in clauses if c['kind'] == 'rule'}
+                self.assertEqual(len(names), sum(c['kind'] == 'rule' for c in clauses))
+                with patch.object(factory, '_multi_rule_variants', wraps=original) as called:
+                    task = factory.materialize(spec, Path(tmp) / spec['id'])
+                variants = original(*called.call_args.args)
+                self.assertEqual(set(variants), names)
+                instruction = (task / 'instruction.md').read_text()
+                self.assertEqual(instruction, (pack / spec['id'] / 'instruction.md').read_text())
+                expected = ' '.join(c['clause'] for c in clauses)
+                for key, value in spec['parameters'].items():
+                    expected = expected.replace(f'<{key}>', str(value))
+                self.assertEqual(instruction, '# Data processing\n\n' + expected + '\n')
+                for phrase, _ in variants.values():
+                    self.assertIn(phrase, instruction)
+                decisive = json.loads((Path(tmp) / '.decisive' / (spec['id'] + '.json')).read_text())
+                self.assertEqual(decisive, dict.fromkeys(names, True))
+                evidence = json.loads((Path(tmp) / '.rule-evidence' / (spec['id'] + '.json')).read_text())
+                self.assertNotIn(evidence['expected_sha256'], hashes)
+                hashes.add(evidence['expected_sha256'])
+
+    def test_failed_variant_process_is_not_decisive(self):
+        original = factory._multi_rule_variants
+        for code, rc in [('raise RuntimeError("failed")', 1), ('import sys; sys.exit(3)', 3), ('pass', 0)]:
+            def variants(*args):
+                value = original(*args)
+                phrase, _ = value['minimum']
+                value['minimum'] = (phrase, code)
+                return value
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmp, \
+                    patch.object(factory, '_multi_rule_variants', side_effect=variants), \
+                    patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), \
+                    patch.object(factory, '_docker_gates') as docker:
+                checkpoint = Path(tmp) / 'checkpoint.json'
+                state = factory.funnel(31, 1, Path(tmp) / 'tasks', checkpoint, source='multi-rule-v1')
+                self.assertEqual(state['items'][0]['reason'], 'trap_not_decisive:0:minimum')
+                saved = json.loads(checkpoint.read_text())
+                failure = saved['items'][0]['stages']['static']['data']['failures']['minimum']
+                self.assertEqual(failure['returncode'], rc)
+                self.assertFalse(failure['output_present'])
+                if rc == 1:
+                    self.assertIn('RuntimeError: failed', failure['stderr'])
+                docker.assert_not_called()
+
+    def test_old_multi_rule_checkpoint_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            checkpoint = root / 'checkpoint.json'
+            for version in (1, 2):
+                checkpoint.write_text(json.dumps({'config': {'seed': 31, 'count': 40,
+                    'workdir': str(root), 'keep_images': False, 'version': version, 'source': 'multi-rule-v1'}}))
+                with self.assertRaisesRegex(ValueError, 'checkpoint configuration mismatch'):
+                    factory.funnel(31, 40, root, checkpoint, source='multi-rule-v1')
+
+    def test_duplicate_expected_output_is_rejected(self):
+        original = factory.materialize
+        def fake_materialize(spec, path):
+            root = original(spec, path)
+            evidence = path.parent / '.rule-evidence' / (path.name + '.json')
+            data = json.loads(evidence.read_text())
+            data['expected_sha256'] = hashlib.sha256(b'duplicate').hexdigest()
+            evidence.write_text(json.dumps(data))
+            return root
+        with tempfile.TemporaryDirectory() as tmp, \
+                patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), \
+                patch.object(factory, 'materialize', side_effect=fake_materialize), \
+                patch.object(factory, '_docker_gates', side_effect=RuntimeError('not exercised')):
+            state = factory.funnel(31, 2, Path(tmp) / 'tasks', Path(tmp) / 'checkpoint', source='multi-rule-v1')
+        self.assertEqual(state['items'][1]['reason'], 'duplicate_expected_output:31-0:31-1')
+
     def test_naive_case_is_run_by_docker_gate(self):
         import shutil
         with tempfile.TemporaryDirectory() as tmp:

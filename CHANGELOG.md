@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Add the multi-rule factory source with a fail-closed fixture-integrity gate and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
+- Add the multi-rule factory source and 40-task pack (`packs/multi_rule_factory`), with rule decisiveness and fixture integrity checks and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
 
 ## [0.2.0] - 2026-11-29
 

@@ -24,11 +24,12 @@ def verify():
     if not result['ok'] or manifest['generator'] != SOURCE:
         raise ValueError(f'invalid lineage: {result}')
     tasks = manifest['tasks']
-    if len(tasks) < 34:
+    if len(tasks) != manifest['count_requested']:
         raise ValueError(f'only {len(tasks)} tasks')
     specs = {s['id']: s for s in factory.generate(manifest['seed'], manifest['count_requested'], SOURCE)}
     if {p.name for p in PACK.iterdir() if p.is_dir()} != {t['id'] for t in tasks}:
         raise ValueError('task directories do not match lineage')
+    expected_outputs = set()
     with tempfile.TemporaryDirectory(prefix='multi-rule-verify-') as tmp:
         for task in tasks:
             spec = specs[task['id']]
@@ -41,6 +42,13 @@ def verify():
             generated_files = {p.relative_to(generated) for p in generated.rglob('*') if p.is_file()}
             if original_files != generated_files or any((original / p).read_bytes() != (generated / p).read_bytes() for p in original_files):
                 raise ValueError(f'task differs for {task["id"]}')
+            decisive = json.loads((Path(tmp) / '.decisive' / (task['id'] + '.json')).read_text())
+            if not all(decisive.values()):
+                raise ValueError(f'rule not decisive for {task["id"]}')
+            digest = json.loads((Path(tmp) / '.rule-evidence' / (task['id'] + '.json')).read_text())['expected_sha256']
+            if digest in expected_outputs:
+                raise ValueError(f'duplicate expected output for {task["id"]}')
+            expected_outputs.add(digest)
     print(f'{SOURCE}: lineage OK; {len(tasks)} tasks byte-identical')
 
 
@@ -58,7 +66,15 @@ def run(seed, count, workdir):
     def build(self, context, tag, timeout):
         for attempt in range(3):
             result = original_build(self, context, tag, timeout)
-            if (result.returncode == 0 or attempt == 2 or not any(
+            if result.returncode == 0:
+                audit = subprocess.run(['docker', 'run', '--rm', '--network', 'none', tag, 'sh', '-c',
+                                        'find / -name generate.py -not -path "/proc/*" && '
+                                        r'find /app -type f \( -name top.csv -o -name daily.json -o -name p95.json -o -name report.json \)'],
+                                       capture_output=True, text=True, timeout=timeout)
+                if audit.returncode or audit.stdout.strip():
+                    raise RuntimeError(f'image contains unexpected files: {audit.stdout} {audit.stderr}')
+                return result
+            if (attempt == 2 or not any(
                     x in result.stderr for x in ('failed to resolve reference', 'manifest verification failed'))):
                 return result
         return result
@@ -70,9 +86,19 @@ def run(seed, count, workdir):
     summary = {'source': SOURCE, 'seed': seed, 'count': count, 'stages': state['stages'],
                'decisiveness': {item['spec']['id']: {'template': item['spec']['structure'].split('-', 1)[0],
                    'rules': item['stages'].get('static', {}).get('data', {})} for item in state['items']},
+               'unique_expected_outputs': {},
                'rewards': {case: dict(Counter(str(r) for item in state['items'] if 'docker' in item['stages']
                                                for r in item['stages']['docker']['data'].get(case, {}).get('rewards', []))) for case in cases},
                'excluded': dict(Counter(item['reason'] for item in state['items'] if item['reason']))}
+    outputs = {}
+    for item in accepted:
+        spec = item['spec']
+        template = spec['structure'].split('-', 1)[0]
+        split = item['stages']['split']['data']['split']
+        digest = json.loads((work / '.rule-evidence' / (spec['id'] + '.json')).read_text())['expected_sha256']
+        outputs.setdefault(template, {}).setdefault(split, set()).add(digest)
+    summary['unique_expected_outputs'] = {template: {split: len(values) for split, values in splits.items()}
+                                         for template, splits in outputs.items()}
     (ROOT / 'experiments/multi-rule/summary.json').write_text(json.dumps(summary, indent=2, sort_keys=True) + '\n')
     print(json.dumps(summary, indent=2), flush=True)
     if len(accepted) < 34:

@@ -10,17 +10,20 @@ for i in range(2792):
     d = i % 4
     n = i // 4
     sales = 800000000000 + n if n < 2 - 1 else (719701562509.565 if n == 2 - 1 else 719701562509.574 if n == 2 else 1 + rng.randrange(1000) / 10000)
-    day = '2024-01-01' if n == 2 - 1 else '2024-01-02'
-    if n == 2 + 1 or (d == 3 and n >= 7 - 1): sales, day = 999999999999, '2024-12-31'
-    rows.append((i + 1, 'employee' + str(i + 1), 'dept' + str(d), sales, day))
+    day = '2024-01-01' if n == 2 - 1 or (n == 2 and d == 0) else '2024-01-02'
+    if n == 2 + 1 and d != 2:
+        sales, day = 999999999999, ('2024-12-31' if d != 0 else (date(2024,12,31)-timedelta(days=5)).isoformat())
+    if d == 3 and n >= 7 - 1: sales, day = 999999999999, '2024-12-31'
+    department = 'dépt,1068715450' if d == 0 else 'dept' + str(d)
+    rows.append((i + 1, 'employee' + str(i + 1), department, sales, day))
 db.executemany('INSERT INTO employees VALUES (?,?,?,?,?)', rows)
 db.commit()
 assert len(rows) == 2792 and 2792 // 4 >= 7
 assert sum(r[2] == 'dept3' and r[4] < '2024-12-01' for r in rows) < 7
-assert all(sum(r[2] == 'dept' + str(d) and r[4] < '2024-12-01' for r in rows) >= 7 for d in range(3))
+assert all(sum(r[2] == dept and r[4] < '2024-12-01' for r in rows) >= 7 for dept in ('dépt,1068715450', 'dept1', 'dept2'))
 assert round(rows[4 * (2 - 1)][3], 2) != 719701562509.57
 assert db.execute('SELECT ROUND(?, 2)', (rows[4 * (2 - 1)][3],)).fetchone()[0] != 719701562509.57
-assert rows[4 * (2 + 1)][3] > rows[0][3] and rows[4 * (2 + 1)][4] == '2024-12-31'
+assert rows[4 * (2 + 1)][3] > rows[0][3] and rows[4 * (2 + 1)][4] == (date(2024,12,31)-timedelta(days=5)).isoformat()
 db.close()
 # SQLite versions may leave different unused bytes in the root interior page
 # and record their library version in the header. Canonicalize only those bytes.

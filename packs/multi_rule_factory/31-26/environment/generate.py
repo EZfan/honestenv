@@ -7,8 +7,8 @@ rows = []
 for i in range(2639):
     if i < 18 - 1: service = 'boundary-low'
     elif i < 2 * 18 - 1: service = 'boundary-high'
-    else: service = 'service' + str((i - (2 * 18 - 1)) % 8)
-    ms = (i * 37) % 997 + 1
+    else: service = 'sérvice' + str((i - (2 * 18 - 1)) % 8)
+    ms = (i * 37) % 997 + 1 + 1759365633 % 10000
     status = 'client_error' if i >= 2 * 18 - 1 and i % 11 == 0 else 'ok'
     if i == 2 * 18 - 1: service, ms, status = 'boundary-high', 999999, 'client_error'
     fields = ['service=' + service, 'ms=' + str(ms), 'status=' + status, 'ts=2024-01-01T00:00:00Z']

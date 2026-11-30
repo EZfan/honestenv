@@ -1,6 +1,6 @@
 import hashlib, sys
 from pathlib import Path
-FIXTURES = {'/app/events.csv': '180c6f590a4a4eb64bd473a0d0aa9e54c54dab6b8eb839a7226b966fea95127b'}
+FIXTURES = {'/app/events.csv': '1f148124a3275cf038333afc0b0ad2df3c5fd7baeadf783564ee45b4978476fe'}
 for path, digest in FIXTURES.items():
     if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
         print('FIXTURE_MISMATCH ' + path, file=sys.stderr)

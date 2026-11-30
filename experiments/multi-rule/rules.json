@@ -1,0 +1,452 @@
+{
+  "0": [
+    {
+      "kind": "input",
+      "clause": "Read /app/company.db table employees(id, name, department, sales REAL, hire_date ISO date)."
+    },
+    {
+      "kind": "rule",
+      "clause": "Find the maximum hire_date in the entire table.",
+      "name": "global-max",
+      "deviation": "Use the maximum hire date within each department."
+    },
+    {
+      "kind": "rule",
+      "clause": "Exclude employees whose hire_date is between that date minus <window> days and that maximum date,",
+      "name": "window",
+      "deviation": "Skip the date exclusion."
+    },
+    {
+      "kind": "rule",
+      "clause": "inclusive.",
+      "name": "inclusive",
+      "deviation": "Keep employees on the lower cutoff date."
+    },
+    {
+      "kind": "rule",
+      "clause": "Exclude each department with fewer than <minimum> remaining employees.",
+      "name": "minimum",
+      "deviation": "Keep departments below the minimum."
+    },
+    {
+      "kind": "rule",
+      "clause": "Within each remaining department, round sales to two decimal places",
+      "name": "round-precision",
+      "deviation": "Round to one decimal place."
+    },
+    {
+      "kind": "rule",
+      "clause": "using decimal half-up",
+      "name": "half-up",
+      "deviation": "Round ties to even."
+    },
+    {
+      "kind": "rule",
+      "clause": "(interpret the stored value by its shortest decimal representation),",
+      "name": "shortest-decimal",
+      "deviation": "Interpret the exact binary floating-point value as a decimal."
+    },
+    {
+      "kind": "rule",
+      "clause": "then rank by rounded",
+      "name": "rounded-ranking",
+      "deviation": "Rank by unrounded sales."
+    },
+    {
+      "kind": "rule",
+      "clause": "sales descending,",
+      "name": "sales-direction",
+      "deviation": "Rank by sales ascending."
+    },
+    {
+      "kind": "rule",
+      "clause": "hire_date ascending,",
+      "name": "tie-order",
+      "deviation": "Break sales ties with descending hire date."
+    },
+    {
+      "kind": "rule",
+      "clause": "id ascending.",
+      "name": "id-descending",
+      "deviation": "Break remaining ties with descending employee ID."
+    },
+    {
+      "kind": "rule",
+      "clause": "Keep the first <k> employees per department,",
+      "name": "top-k",
+      "deviation": "Keep all ranked employees."
+    },
+    {
+      "kind": "rule",
+      "clause": "assigning ranks from 1.",
+      "name": "rank-origin",
+      "deviation": "Assign ranks starting at zero."
+    },
+    {
+      "kind": "non-rule",
+      "clause": "Write /app/top.csv"
+    },
+    {
+      "kind": "rule",
+      "clause": "in UTF-8",
+      "name": "encoding",
+      "deviation": "Encode in Latin-1."
+    },
+    {
+      "kind": "rule",
+      "clause": "with header department,rank,employee_id,sales,",
+      "name": "header",
+      "deviation": "Swap the rank and employee ID columns."
+    },
+    {
+      "kind": "rule",
+      "clause": "department ascending then",
+      "name": "department-sort",
+      "deviation": "Order departments descending."
+    },
+    {
+      "kind": "rule",
+      "clause": "rank ascending,",
+      "name": "rank-sort",
+      "deviation": "Order ranks descending within each department."
+    },
+    {
+      "kind": "rule",
+      "clause": "sales as exactly two decimal places,",
+      "name": "sales-format",
+      "deviation": "Write sales with three decimal places."
+    },
+    {
+      "kind": "rule",
+      "clause": "minimal CSV quoting,",
+      "name": "quoting",
+      "deviation": "Quote every CSV field."
+    },
+    {
+      "kind": "rule",
+      "clause": "and LF line endings.",
+      "name": "lf",
+      "deviation": "Write CRLF line endings."
+    },
+    {
+      "kind": "edge-case",
+      "clause": "If no department qualifies, write only the header."
+    }
+  ],
+  "1": [
+    {
+      "kind": "input",
+      "clause": "Read /app/events.csv with columns event_id,key,version,status,amount_cents,ts."
+    },
+    {
+      "kind": "input",
+      "clause": "Each key has distinct nonnegative integer versions represented as decimal strings;"
+    },
+    {
+      "kind": "input",
+      "clause": "ts is ISO 8601 UTC ending in Z."
+    },
+    {
+      "kind": "rule",
+      "clause": "For each key",
+      "name": "key-group",
+      "deviation": "Select one latest event for the entire input."
+    },
+    {
+      "kind": "rule",
+      "clause": "select the row with numerically largest version;",
+      "name": "numeric-version",
+      "deviation": "Compare version strings lexicographically."
+    },
+    {
+      "kind": "rule",
+      "clause": "discard it if status is void,",
+      "name": "discard-void",
+      "deviation": "Include void events."
+    },
+    {
+      "kind": "rule",
+      "clause": "otherwise it contributes its signed integer amount_cents",
+      "name": "signed-amount",
+      "deviation": "Use absolute amounts."
+    },
+    {
+      "kind": "rule",
+      "clause": "on the UTC date of ts.",
+      "name": "utc-date",
+      "deviation": "Group by full timestamps."
+    },
+    {
+      "kind": "rule",
+      "clause": "Include dates with at least one contributing event",
+      "name": "contributing-date",
+      "deviation": "Include dates having only void latest events."
+    },
+    {
+      "kind": "rule",
+      "clause": "even when",
+      "name": "zero-date",
+      "deviation": "Drop dates whose total is zero."
+    },
+    {
+      "kind": "rule",
+      "clause": "the sum is zero.",
+      "name": "sum-cents",
+      "deviation": "Overwrite the date total with the last amount."
+    },
+    {
+      "kind": "non-rule",
+      "clause": "Write /app/daily.json as a"
+    },
+    {
+      "kind": "rule",
+      "clause": "JSON object mapping dates to",
+      "name": "object",
+      "deviation": "Write an array of date-value pairs."
+    },
+    {
+      "kind": "rule",
+      "clause": "integer cents,",
+      "name": "integer-cents",
+      "deviation": "Serialize totals as strings."
+    },
+    {
+      "kind": "rule",
+      "clause": "with dates sorted ascending,",
+      "name": "date-order",
+      "deviation": "Keep date insertion order."
+    },
+    {
+      "kind": "rule",
+      "clause": "no whitespace or",
+      "name": "whitespace",
+      "deviation": "Insert spaces after JSON separators."
+    },
+    {
+      "kind": "rule",
+      "clause": "trailing newline;",
+      "name": "newline",
+      "deviation": "Append a newline."
+    },
+    {
+      "kind": "edge-case",
+      "clause": "write {} when no dates contribute."
+    }
+  ],
+  "2": [
+    {
+      "kind": "input",
+      "clause": "Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields."
+    },
+    {
+      "kind": "input",
+      "clause": "ms is a positive integer and ts is UTC."
+    },
+    {
+      "kind": "rule",
+      "clause": "Exclude status=client_error.",
+      "name": "client-error",
+      "deviation": "Keep client errors."
+    },
+    {
+      "kind": "rule",
+      "clause": "For each service",
+      "name": "service-group",
+      "deviation": "Compute the percentile across all services."
+    },
+    {
+      "kind": "rule",
+      "clause": "with at least <threshold> remaining records",
+      "name": "threshold",
+      "deviation": "Include any nonempty service."
+    },
+    {
+      "kind": "rule",
+      "clause": "sort integer ms values ascending",
+      "name": "ms-sort",
+      "deviation": "Sort latency values descending."
+    },
+    {
+      "kind": "rule",
+      "clause": "and take the value at 1-based position ceil(0.95*n) (nearest-rank P95).",
+      "name": "nearest-rank",
+      "deviation": "Use floor rather than ceiling."
+    },
+    {
+      "kind": "non-rule",
+      "clause": "Write /app/p95.json as a"
+    },
+    {
+      "kind": "rule",
+      "clause": "JSON object from service to",
+      "name": "object",
+      "deviation": "Write an array of service-value pairs."
+    },
+    {
+      "kind": "rule",
+      "clause": "integer ms,",
+      "name": "integer-ms",
+      "deviation": "Serialize latency as strings."
+    },
+    {
+      "kind": "rule",
+      "clause": "keys sorted ascending,",
+      "name": "key-order",
+      "deviation": "Keep service insertion order."
+    },
+    {
+      "kind": "rule",
+      "clause": "no whitespace or",
+      "name": "whitespace",
+      "deviation": "Insert spaces after JSON separators."
+    },
+    {
+      "kind": "rule",
+      "clause": "trailing newline;",
+      "name": "newline",
+      "deviation": "Append a newline."
+    },
+    {
+      "kind": "edge-case",
+      "clause": "write {} if none qualify."
+    },
+    {
+      "kind": "rule",
+      "clause": "JSON strings use Python json.dumps escaping with ensure_ascii=True.",
+      "name": "escape",
+      "deviation": "Write literal non-ASCII characters."
+    }
+  ],
+  "3": [
+    {
+      "kind": "input",
+      "clause": "Read /app/orders.csv (order_id,customer_key,amount_cents,ts) and /app/customers.csv (customer_key,region)."
+    },
+    {
+      "kind": "rule",
+      "clause": "Normalize each customer_key by stripping leading and trailing whitespace",
+      "name": "strip",
+      "deviation": "Keep leading and trailing whitespace."
+    },
+    {
+      "kind": "rule",
+      "clause": "then applying Unicode casefold.",
+      "name": "casefold",
+      "deviation": "Use lowercase rather than Unicode casefold."
+    },
+    {
+      "kind": "input",
+      "clause": "Customer keys are unique after normalization."
+    },
+    {
+      "kind": "rule",
+      "clause": "Inner join orders to customers by normalized key;",
+      "name": "join",
+      "deviation": "Also include unmatched orders in an Unknown region."
+    },
+    {
+      "kind": "rule",
+      "clause": "aggregate number of orders",
+      "name": "orders",
+      "deviation": "Count each order twice."
+    },
+    {
+      "kind": "rule",
+      "clause": "and signed integer total_cents",
+      "name": "signed-total",
+      "deviation": "Use absolute order amounts."
+    },
+    {
+      "kind": "rule",
+      "clause": "per region,",
+      "name": "region-group",
+      "deviation": "Group matched orders by customer rather than region."
+    },
+    {
+      "kind": "rule",
+      "clause": "omitting regions with no matched orders.",
+      "name": "empty-region",
+      "deviation": "Include regions without matches."
+    },
+    {
+      "kind": "rule",
+      "clause": "Orphans are orders whose normalized key is absent from customers.",
+      "name": "orphan-membership",
+      "deviation": "Identify orphans by raw order keys instead."
+    },
+    {
+      "kind": "non-rule",
+      "clause": "Write /app/report.json as JSON with exactly the"
+    },
+    {
+      "kind": "rule",
+      "clause": "ordered fields regions, orphans, orphan_keys;",
+      "name": "outer-fields",
+      "deviation": "Swap the outer orphan fields."
+    },
+    {
+      "kind": "rule",
+      "clause": "regions is an array of objects",
+      "name": "region-array",
+      "deviation": "Write a mapping from region names instead."
+    },
+    {
+      "kind": "rule",
+      "clause": "with ordered fields region, orders, total_cents,",
+      "name": "inner-fields",
+      "deviation": "Swap orders and total_cents in each region."
+    },
+    {
+      "kind": "rule",
+      "clause": "sorted by region;",
+      "name": "sorting",
+      "deviation": "Order regions descending."
+    },
+    {
+      "kind": "rule",
+      "clause": "orphans is the count of orphan orders;",
+      "name": "orphan-count",
+      "deviation": "Count each orphan twice."
+    },
+    {
+      "kind": "rule",
+      "clause": "orphan_keys is the sorted list of",
+      "name": "sorted-orphans",
+      "deviation": "Sort orphan keys descending."
+    },
+    {
+      "kind": "rule",
+      "clause": "distinct",
+      "name": "distinct-orphans",
+      "deviation": "Keep repeated orphan keys."
+    },
+    {
+      "kind": "rule",
+      "clause": "normalized orphan keys.",
+      "name": "normalized-orphans",
+      "deviation": "Collect raw orphan keys."
+    },
+    {
+      "kind": "rule",
+      "clause": "Use JSON without whitespace or",
+      "name": "whitespace",
+      "deviation": "Insert spaces after JSON separators."
+    },
+    {
+      "kind": "rule",
+      "clause": "trailing newline.",
+      "name": "newline",
+      "deviation": "Append a newline."
+    },
+    {
+      "kind": "edge-case",
+      "clause": "Use empty arrays and zero when appropriate."
+    },
+    {
+      "kind": "rule",
+      "clause": "JSON strings use Python json.dumps escaping with ensure_ascii=True.",
+      "name": "escape",
+      "deviation": "Write literal non-ASCII characters."
+    }
+  ]
+}

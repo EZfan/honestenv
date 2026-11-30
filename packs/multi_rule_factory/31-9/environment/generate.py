@@ -9,6 +9,7 @@ for i in range(2499):
     version = '9' if i % 2 == 0 else '10'
     rows.append([i + 1, key, version, 'void' if i % 6 == 3 else 'ok', (i % 101) - 50, '2024-01-' + str(5 + (i // 2) % 14).zfill(2) + 'T12:00:00Z'])
 rows[1][3:] = ['ok', 0, '2024-02-01T12:00:00Z']
+rows[2][-1] = rows[3][-1] = '2024-02-02T12:00:00Z'
 with (root / 'events.csv').open('w', newline='') as f:
     w = csv.writer(f, lineterminator='\n'); w.writerow(['event_id','key','version','status','amount_cents','ts']); w.writerows(rows)
 assert len(rows) == 2499 and rows[0][2] == '9' and rows[1][2] == '10' and max('9','10') != str(max(9,10))

@@ -15,6 +15,6 @@ with open('/app/top.csv', 'w', newline='') as f:
     w = csv.writer(f, lineterminator='\n'); w.writerow(['department','rank','employee_id','sales'])
     for department, group in sorted(groups.items()):
         if len(group) >= 3:
-            for rank, (ident, sales, day) in enumerate(sorted(group, key=lambda x: (-x[1], x[2], x[0]))[:1], 1):
+            for rank, (ident, sales, day) in enumerate(sorted(group, key=lambda x: (-x[1], x[2], x[0]))[:2], 1):
                 w.writerow([department, rank, ident, format(sales, '.2f')])
 PYCODE

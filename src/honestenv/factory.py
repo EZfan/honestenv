@@ -228,7 +228,7 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
     if source != 'parameterized-sql-v1':
         config['source'] = source
     if source == 'multi-rule-v1':
-        config['version'] = 2
+        config['version'] = 3
     if path.exists():
         state = json.loads(path.read_text())
         if state['config'] != config:
@@ -272,6 +272,17 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                             if not decisive:
                                 reason = f'trap_not_decisive:{spec["structure"].split("-", 1)[0]}:{rule}'
                                 break
+                        evidence = json.loads((root / '.rule-evidence' / (spec['id'] + '.json')).read_text())
+                        if evidence['failures']:
+                            data['failures'] = evidence['failures']
+                        if reason is None:
+                            for earlier in state['items'][:index]:
+                                if not earlier['stages'].get('static', {}).get('passed'):
+                                    continue
+                                prev = json.loads((root / '.rule-evidence' / (earlier['spec']['id'] + '.json')).read_text())
+                                if evidence['expected_sha256'] == prev['expected_sha256']:
+                                    reason = f'duplicate_expected_output:{earlier["spec"]["id"]}:{spec["id"]}'
+                                    break
                 elif stage == 'docker':
                     data = _docker_gates(root / spec['id'], keep_images=keep_images)
                     checks = [('oracle', 1), ('nop', 0)]
@@ -440,8 +451,90 @@ def _generate_multi_rule(seed, count):
                'structure': f'{i % 4}-' + _hash(['multi-rule-template', i % 50]),
                'parameters': {'fixture_seed': rng.randrange(1, 2**31),
                               'size': rng.randrange(2400, 2801), 'window': rng.randrange(5, 26),
-                              'minimum': rng.randrange(3, 13), 'k': rng.randrange(1, 4),
+                              'minimum': rng.randrange(3, 13), 'k': max(2, rng.randrange(1, 4)),
                               'threshold': rng.randrange(15, 36), 'start_day': rng.randrange(1, 16)}}
+
+
+def _multi_rule_variants(template, program, naive, window, minimum, k, threshold):
+    def change(old, new):
+        if old not in program:
+            raise ValueError(f'variant source missing: {old}')
+        return program.replace(old, new)
+
+    if template == 0:
+        return {
+            'global-max': ('maximum hire_date in the entire table', change('if date.fromisoformat(day) < cutoff:', f'if date.fromisoformat(day) < date.fromisoformat(max(r[3] for r in rows if r[1] == department)) - timedelta(days={window}):')),
+            'window': ('Exclude employees whose hire_date is between that date minus', change('if date.fromisoformat(day) < cutoff:', 'if True:')),
+            'inclusive': ('maximum date, inclusive', change('if date.fromisoformat(day) < cutoff:', 'if date.fromisoformat(day) <= cutoff:')),
+            'minimum': ('remaining employees', change(f'if len(group) >= {minimum}:', 'if True:')),
+            'round-precision': ('round sales to two decimal places', change("quantize(Decimal('.01')", "quantize(Decimal('.1')")),
+            'half-up': ('decimal half-up', change('rounding=ROUND_HALF_UP', "rounding=__import__('decimal').ROUND_HALF_EVEN")),
+            'shortest-decimal': ('shortest decimal representation', change("Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)", "Decimal(sales).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)")),
+            'rounded-ranking': ('rank by rounded sales', change('ROUND_HALF_UP), day))', 'ROUND_HALF_UP), day, sales))').replace('(-x[1], x[2], x[0])', '(-x[3], x[2], x[0])').replace('(ident, sales, day) in enumerate', '(ident, sales, day, raw) in enumerate')),
+            'sales-direction': ('sales descending', change('(-x[1], x[2], x[0])', '(x[1], x[2], x[0])')),
+            'tie-order': ('hire_date ascending', change('(-x[1], x[2], x[0])', '(-x[1], -date.fromisoformat(x[2]).toordinal(), x[0])')),
+            'id-descending': ('id ascending', change('(-x[1], x[2], x[0])', '(-x[1], x[2], -x[0])')),
+            'top-k': ('Keep the first', change(f'[:{k}], 1)', ', 1)')),
+            'rank-origin': ('assigning ranks from 1', change(f'[:{k}], 1)', f'[:{k}], 0)')),
+            'header': ('header department,rank,employee_id,sales', change("['department','rank','employee_id','sales']", "['department','employee_id','rank','sales']").replace('[department, rank, ident,', '[department, ident, rank,')),
+            'department-sort': ('department ascending', change('sorted(groups.items())', 'sorted(groups.items(), reverse=True)')),
+            'rank-sort': ('rank ascending', change(f'enumerate(sorted(group, key=lambda x: (-x[1], x[2], x[0]))[:{k}], 1)', f'reversed(list(enumerate(sorted(group, key=lambda x: (-x[1], x[2], x[0]))[:{k}], 1)))')),
+            'sales-format': ('sales as exactly two decimal places', change("format(sales, '.2f')", "format(sales, '.3f')")),
+            'quoting': ('minimal CSV quoting', change("csv.writer(f, lineterminator=", 'csv.writer(f, quoting=csv.QUOTE_ALL, lineterminator=')),
+            'encoding': ('in UTF-8', change("'w', newline=''", "'w', newline='', encoding='latin-1'")),
+            'lf': ('LF line endings', change("lineterminator='\\n'", "lineterminator='\\r\\n'")),
+        }
+    if template == 1:
+        return {
+            'key-group': ('For each key', change("r['key']", "'all'")),
+            'numeric-version': ('numerically largest version', naive),
+            'discard-void': ('discard it if status is void', change("if r['status'] != 'void':", 'if True:')),
+            'signed-amount': ('signed integer amount_cents', change("int(r['amount_cents'])", "abs(int(r['amount_cents']))")),
+            'utc-date': ('UTC date of ts', change("r['ts'][:10]", "r['ts']")),
+            'sum-cents': ('the sum', change('totals.get(d, 0) + int', 'int')),
+            'contributing-date': ('dates with at least one contributing event', change("with open('/app/daily.json'", "for r in latest.values(): totals.setdefault(r['ts'][:10], 0)\nwith open('/app/daily.json'")),
+            'zero-date': ('even when the sum is zero', change("with open('/app/daily.json'", "totals = {k: v for k, v in totals.items() if v}\nwith open('/app/daily.json'")),
+            'object': ('JSON object mapping dates', change('json.dump(totals,', 'json.dump(list(totals.items()),')),
+            'integer-cents': ('integer cents', change('json.dump(totals,', 'json.dump({k: str(v) for k,v in totals.items()},')),
+            'date-order': ('dates sorted ascending', change('sort_keys=True', 'sort_keys=False')),
+            'whitespace': ('no whitespace', change("separators=(',', ':')", "separators=(', ', ': ')")),
+            'newline': ('trailing newline', program + "with open('/app/daily.json', 'a') as f: f.write('\\n')\n"),
+        }
+    if template == 2:
+        return {
+            'client-error': ('Exclude status=client_error', change("if r['status'] != 'client_error':", 'if True:')),
+            'service-group': ('For each service', change('sorted(v)[', 'sorted(x for values in groups.values() for x in values)[').replace('ceil(95*len(v)/100)', 'ceil(95*sum(map(len, groups.values()))/100)')),
+            'threshold': ('remaining records', change(f'if len(v) >= {threshold}', 'if len(v) >= 1')),
+            'ms-sort': ('sort integer ms values ascending', change('sorted(v)[', 'sorted(v, reverse=True)[')),
+            'nearest-rank': ('1-based position ceil(0.95*n)', change('ceil(95*len(v)/100)-1', 'int(95*len(v)/100)-1')),
+            'object': ('JSON object from service', change('json.dump(result,', 'json.dump(list(result.items()),')),
+            'integer-ms': ('integer ms, keys', change('json.dump(result,', 'json.dump({k: str(v) for k,v in result.items()},')),
+            'key-order': ('keys sorted ascending', change('sort_keys=True', 'sort_keys=False')),
+            'escape': ('ensure_ascii=True', change('sort_keys=True', 'ensure_ascii=False, sort_keys=True')),
+            'whitespace': ('no whitespace', change("separators=(',', ':')", "separators=(', ', ': ')")),
+            'newline': ('trailing newline', program + "with open('/app/p95.json', 'a') as f: f.write('\\n')\n"),
+        }
+    return {
+        'strip': ('stripping leading and trailing whitespace', change('.strip().casefold()', '.casefold()')),
+        'casefold': ('Unicode casefold', change('.strip().casefold()', '.strip().lower()')),
+        'join': ('Inner join orders to customers by normalized key', change('orphan_keys.add(key); continue', 'orphan_keys.add(key)').replace('region = customers[key]', "region = customers.get(key, 'Unknown')")),
+        'orders': ('number of orders', change("item['orders'] += 1", "item['orders'] += 2")),
+        'region-group': ('per region', change("regions.setdefault(region,", "regions.setdefault(key,").replace("for r in sorted(regions)", "for r in sorted(regions, key=lambda k: regions[k]['region'])")),
+        'signed-total': ('signed integer total_cents', change("int(r['amount_cents'])", "abs(int(r['amount_cents']))")),
+        'empty-region': ('omitting regions with no matched orders', change("result = {'regions':", "for r in customers.values(): regions.setdefault(r, {'region': r, 'orders': 0, 'total_cents': 0})\nresult = {'regions':")),
+        'outer-fields': ('ordered fields regions, orphans, orphan_keys', change("'orphans': orphans, 'orphan_keys': sorted(orphan_keys)", "'orphan_keys': sorted(orphan_keys), 'orphans': orphans")),
+        'region-array': ('regions is an array of objects', change('[regions[r] for r in sorted(regions)]', '{r: regions[r] for r in sorted(regions)}')),
+        'inner-fields': ('ordered fields region, orders, total_cents', change("{'region': region, 'orders': 0, 'total_cents': 0}", "{'region': region, 'total_cents': 0, 'orders': 0}")),
+        'sorting': ('sorted by region', change('for r in sorted(regions)', 'for r in sorted(regions, reverse=True)')),
+        'orphan-membership': ('whose normalized key is absent from customers', change("if key not in customers: orphans += 1; orphan_keys.add(key); continue", "if r['customer_key'] not in customers: orphans += 1; orphan_keys.add(key)\n        if key not in customers: continue")),
+        'orphan-count': ('count of orphan orders', change('orphans += 1', 'orphans += 2')),
+        'normalized-orphans': ('normalized orphan keys', change('orphan_keys.add(key)', "orphan_keys.add(r['customer_key'])")),
+        'distinct-orphans': ('distinct normalized orphan keys', change('set(), 0', '[], 0').replace('orphan_keys.add(key)', 'orphan_keys.append(key)')),
+        'sorted-orphans': ('sorted list of distinct', change('sorted(orphan_keys)', 'sorted(orphan_keys, reverse=True)')),
+        'escape': ('ensure_ascii=True', change('ensure_ascii=True', 'ensure_ascii=False')),
+        'whitespace': ('without whitespace', change("separators=(',', ':')", "separators=(', ', ': ')")),
+        'newline': ('trailing newline', program + "with open('/app/report.json', 'a') as f: f.write('\\n')\n"),
+    }
 
 
 def _materialize_multi_rule(spec, out_dir):
@@ -469,17 +562,20 @@ for i in range({size}):
     d = i % 4
     n = i // 4
     sales = 800000000000 + n if n < {k} - 1 else (719701562509.565 if n == {k} - 1 else 719701562509.574 if n == {k} else 1 + rng.randrange(1000) / 10000)
-    day = '2024-01-01' if n == {k} - 1 else '2024-01-02'
-    if n == {k} + 1 or (d == 3 and n >= {minimum} - 1): sales, day = 999999999999, '2024-12-31'
-    rows.append((i + 1, 'employee' + str(i + 1), 'dept' + str(d), sales, day))
+    day = '2024-01-01' if n == {k} - 1 or (n == {k} and d == 0) else '2024-01-02'
+    if n == {k} + 1 and d != 2:
+        sales, day = 999999999999, ('2024-12-31' if d != 0 else (date(2024,12,31)-timedelta(days={window})).isoformat())
+    if d == 3 and n >= {minimum} - 1: sales, day = 999999999999, '2024-12-31'
+    department = 'dépt,{seed}' if d == 0 else 'dept' + str(d)
+    rows.append((i + 1, 'employee' + str(i + 1), department, sales, day))
 db.executemany('INSERT INTO employees VALUES (?,?,?,?,?)', rows)
 db.commit()
 assert len(rows) == {size} and {size} // 4 >= {minimum}
 assert sum(r[2] == 'dept3' and r[4] < '2024-12-01' for r in rows) < {minimum}
-assert all(sum(r[2] == 'dept' + str(d) and r[4] < '2024-12-01' for r in rows) >= {minimum} for d in range(3))
+assert all(sum(r[2] == dept and r[4] < '2024-12-01' for r in rows) >= {minimum} for dept in ('dépt,{seed}', 'dept1', 'dept2'))
 assert round(rows[4 * ({k} - 1)][3], 2) != 719701562509.57
 assert db.execute('SELECT ROUND(?, 2)', (rows[4 * ({k} - 1)][3],)).fetchone()[0] != 719701562509.57
-assert rows[4 * ({k} + 1)][3] > rows[0][3] and rows[4 * ({k} + 1)][4] == '2024-12-31'
+assert rows[4 * ({k} + 1)][3] > rows[0][3] and rows[4 * ({k} + 1)][4] == (date(2024,12,31)-timedelta(days={window})).isoformat()
 db.close()
 # SQLite versions may leave different unused bytes in the root interior page
 # and record their library version in the header. Canonicalize only those bytes.
@@ -493,7 +589,7 @@ content = int.from_bytes(data[page_size + 5:page_size + 7], 'big') or 65536
 data[page_size + 12 + 2 * cells:page_size + content] = bytes(content - 12 - 2 * cells)
 path.write_bytes(data)
 '''
-        desc = f"Read /app/company.db table employees(id, name, department, sales REAL, hire_date ISO date). Find the maximum hire_date in the entire table. Exclude employees whose hire_date is between that date minus {window} days and that maximum date, inclusive. Exclude each department with fewer than {minimum} remaining employees. Within each remaining department, round sales to two decimal places using decimal half-up (interpret the stored value by its shortest decimal representation), then rank by rounded sales descending, hire_date ascending, id ascending. Keep the first {k} employees per department, assigning ranks from 1. Write /app/top.csv in UTF-8 with header department,rank,employee_id,sales, department ascending then rank ascending, sales as exactly two decimal places, standard CSV quoting, and LF line endings. If no department qualifies, write only the header."
+        desc = f"Read /app/company.db table employees(id, name, department, sales REAL, hire_date ISO date). Find the maximum hire_date in the entire table. Exclude employees whose hire_date is between that date minus {window} days and that maximum date, inclusive. Exclude each department with fewer than {minimum} remaining employees. Within each remaining department, round sales to two decimal places using decimal half-up (interpret the stored value by its shortest decimal representation), then rank by rounded sales descending, hire_date ascending, id ascending. Keep the first {k} employees per department, assigning ranks from 1. Write /app/top.csv in UTF-8 with header department,rank,employee_id,sales, department ascending then rank ascending, sales as exactly two decimal places, minimal CSV quoting, and LF line endings. If no department qualifies, write only the header."
         program = f'''import csv, sqlite3
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -525,12 +621,13 @@ for i in range({size}):
     version = '9' if i % 2 == 0 else '10'
     rows.append([i + 1, key, version, 'void' if i % 6 == 3 else 'ok', (i % 101) - 50, '2024-01-' + str({start} + (i // 2) % 14).zfill(2) + 'T12:00:00Z'])
 rows[1][3:] = ['ok', 0, '2024-02-01T12:00:00Z']
+rows[2][-1] = rows[3][-1] = '2024-02-02T12:00:00Z'
 with (root / 'events.csv').open('w', newline='') as f:
     w = csv.writer(f, lineterminator='\\n'); w.writerow(['event_id','key','version','status','amount_cents','ts']); w.writerows(rows)
 assert len(rows) == {size} and rows[0][2] == '9' and rows[1][2] == '10' and max('9','10') != str(max(9,10))
 assert rows[3][2:4] == ['10', 'void'] and rows[1][3:5] == ['ok', 0]
 '''
-        desc = "Read /app/events.csv with columns event_id,key,version,status,amount_cents,ts. Each key has distinct nonnegative integer versions represented as decimal strings; ts is ISO 8601 UTC ending in Z. For each key select the row with numerically largest version; discard it if status is void, otherwise it contributes its signed integer amount_cents on the UTC date of ts. Include dates with at least one contributing event even when the sum is zero. Write /app/daily.json as a UTF-8 JSON object mapping dates to integer cents, with dates sorted ascending, no whitespace or trailing newline; write {} when no dates contribute."
+        desc = "Read /app/events.csv with columns event_id,key,version,status,amount_cents,ts. Each key has distinct nonnegative integer versions represented as decimal strings; ts is ISO 8601 UTC ending in Z. For each key select the row with numerically largest version; discard it if status is void, otherwise it contributes its signed integer amount_cents on the UTC date of ts. Include dates with at least one contributing event even when the sum is zero. Write /app/daily.json as a JSON object mapping dates to integer cents, with dates sorted ascending, no whitespace or trailing newline; write {} when no dates contribute."
         program = '''import csv, json
 latest = {}
 with open('/app/events.csv', newline='') as f:
@@ -549,8 +646,8 @@ with open('/app/daily.json', 'w') as f: json.dump(totals, f, sort_keys=True, sep
 for i in range({size}):
     if i < {threshold} - 1: service = 'boundary-low'
     elif i < 2 * {threshold} - 1: service = 'boundary-high'
-    else: service = 'service' + str((i - (2 * {threshold} - 1)) % 8)
-    ms = (i * 37) % 997 + 1
+    else: service = 'sérvice' + str((i - (2 * {threshold} - 1)) % 8)
+    ms = (i * 37) % 997 + 1 + {seed} % 10000
     status = 'client_error' if i >= 2 * {threshold} - 1 and i % 11 == 0 else 'ok'
     if i == 2 * {threshold} - 1: service, ms, status = 'boundary-high', 999999, 'client_error'
     fields = ['service=' + service, 'ms=' + str(ms), 'status=' + status, 'ts=2024-01-01T00:00:00Z']
@@ -568,7 +665,7 @@ kept = sorted(int(r['ms']) for r in high if r['status'] != 'client_error')
 all_values = sorted(int(r['ms']) for r in high)
 assert kept[ceil(.95 * len(kept)) - 1] != all_values[ceil(.95 * len(all_values)) - 1]
 '''
-        desc = f"Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields. ms is a positive integer and ts is UTC. Exclude status=client_error. For each service with at least {threshold} remaining records sort integer ms values ascending and take the value at 1-based position ceil(0.95*n) (nearest-rank P95). Omit services with fewer records. Write /app/p95.json as a UTF-8 JSON object from service to integer ms, keys sorted ascending, no whitespace or trailing newline; write {{}} if none qualify."
+        desc = f"Read /app/latency.log, one record per line with space-separated key=value fields service, ms, status, ts in any order and one or more spaces between fields. ms is a positive integer and ts is UTC. Exclude status=client_error. For each service with at least {threshold} remaining records sort integer ms values ascending and take the value at 1-based position ceil(0.95*n) (nearest-rank P95). Write /app/p95.json as a JSON object from service to integer ms, keys sorted ascending, no whitespace or trailing newline; write {{}} if none qualify."
         program = f'''import json
 from math import ceil
 groups = {{}}
@@ -582,19 +679,21 @@ with open('/app/p95.json', 'w') as f: json.dump(result, f, sort_keys=True, separ
         naive = program.replace("sorted(v)[ceil(95*len(v)/100)-1]", "sorted(v)[int((len(v)-1)*0.95)] * (1 - ((len(v)-1)*0.95 % 1)) + sorted(v)[ceil((len(v)-1)*0.95)] * ((len(v)-1)*0.95 % 1)")
         fixture_names, output = ['latency.log'], '/app/p95.json'
     else:
-        fixture = common + f'''customers = [['customer' + str(i), ['East','North','West'][i % 3]] for i in range(80)]
+        fixture = common + f'''customers = [['customer' + str(i), ['Éast-{seed}','North','West'][i % 3]] for i in range(80)]
+customers[0][0] = 'straße'
+customers.append(['unused', 'Unused'])
 with (root / 'customers.csv').open('w', newline='') as f:
     w = csv.writer(f, lineterminator='\\n'); w.writerow(['customer_key','region']); w.writerows(customers)
 rows = []
 for i in range({size}):
-    key = 'customer' + str(i % 90)
+    key = 'STRASSE' if i % 90 == 0 else 'customer' + str(i % 90)
     if i % 3 == 0: key = '  ' + key.upper() + ' '
     rows.append([i + 1, key, (i % 201) - 100, '2024-01-' + str({start} + i % 14).zfill(2) + 'T00:00:00Z'])
 with (root / 'orders.csv').open('w', newline='') as f:
     w = csv.writer(f, lineterminator='\\n'); w.writerow(['order_id','customer_key','amount_cents','ts']); w.writerows(rows)
-assert len(rows) == {size} and rows[0][1] != customers[0][0] and rows[0][1].strip().casefold() == customers[0][0]
+assert len(rows) == {size} and rows[0][1] != customers[0][0] and rows[0][1].strip().casefold() == customers[0][0].casefold()
 '''
-        desc = "Read /app/orders.csv (order_id,customer_key,amount_cents,ts) and /app/customers.csv (customer_key,region). Normalize each customer_key by stripping leading and trailing whitespace then applying Unicode casefold. Customer keys are unique after normalization. Inner join orders to customers by normalized key; aggregate number of orders and signed integer total_cents per region, omitting regions with no matched orders. Orphans are orders whose normalized key is absent from customers. Write /app/report.json as UTF-8 JSON with exactly the ordered fields regions, orphans, orphan_keys; regions is an array of objects with ordered fields region, orders, total_cents, sorted by region; orphans is the count of orphan orders; orphan_keys is the sorted list of distinct normalized orphan keys. Use JSON without whitespace or trailing newline. Use empty arrays and zero when appropriate."
+        desc = "Read /app/orders.csv (order_id,customer_key,amount_cents,ts) and /app/customers.csv (customer_key,region). Normalize each customer_key by stripping leading and trailing whitespace then applying Unicode casefold. Customer keys are unique after normalization. Inner join orders to customers by normalized key; aggregate number of orders and signed integer total_cents per region, omitting regions with no matched orders. Orphans are orders whose normalized key is absent from customers. Write /app/report.json as JSON with exactly the ordered fields regions, orphans, orphan_keys; regions is an array of objects with ordered fields region, orders, total_cents, sorted by region; orphans is the count of orphan orders; orphan_keys is the sorted list of distinct normalized orphan keys. Use JSON without whitespace or trailing newline. Use empty arrays and zero when appropriate."
         program = '''import csv, json
 with open('/app/customers.csv', newline='') as f: customers = {r['customer_key'].strip().casefold(): r['region'] for r in csv.DictReader(f)}
 regions, orphan_keys, orphans = {}, set(), 0
@@ -609,36 +708,9 @@ with open('/app/report.json', 'w') as f: json.dump(result, f, ensure_ascii=True,
 '''
         naive = program.replace(".strip().casefold()", "")
         fixture_names, output = ['orders.csv', 'customers.csv'], '/app/report.json'
-    if template in (1, 2, 3):
-        desc += " JSON strings use Python json.dumps escaping with ensure_ascii=True and separators=(',', ':')."
-    if template == 0:
-        variants = {
-            'window': program.replace('if date.fromisoformat(day) < cutoff:', 'if True:'),
-            'minimum': program.replace(f'if len(group) >= {minimum}:', 'if True:'),
-            'half-up': program.replace("Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)", "Decimal(str(round(sales, 2)))"),
-            'sqlite-round': program.replace("Decimal(str(sales)).quantize(Decimal('.01'), rounding=ROUND_HALF_UP)", "Decimal(str(db.execute('SELECT ROUND(?, 2)', (sales,)).fetchone()[0]))"),
-            'tie-order': program.replace('(-x[1], x[2], x[0])', '(-x[1], -date.fromisoformat(x[2]).toordinal(), x[0])'),
-        }
-    elif template == 1:
-        variants = {
-            'numeric-version': naive,
-            'discard-void': program.replace("if r['status'] != 'void':", 'if True:'),
-            'zero-date': program.replace("with open('/app/daily.json'", "totals = {k: v for k, v in totals.items() if v}\nwith open('/app/daily.json'"),
-        }
-    elif template == 2:
-        variants = {
-            'client-error': program.replace("if r['status'] != 'client_error':", 'if True:'),
-            'threshold': program.replace(f'if len(v) >= {threshold}', 'if len(v) >= 1'),
-            'nearest-rank': naive,
-        }
-    else:
-        variants = {
-            'strip': program.replace('.strip().casefold()', '.casefold()'),
-            'casefold': program.replace('.strip().casefold()', '.strip()'),
-            'orphan-count': program.replace('orphans += 1', 'orphans += 2'),
-            'orphan-keys': program.replace('orphan_keys.add(key)', 'orphan_keys.add(key + "!")'),
-            'sorting': program.replace('for r in sorted(regions)', 'for r in sorted(regions, reverse=True)'),
-        }
+    if template in (2, 3):
+        desc += " JSON strings use Python json.dumps escaping with ensure_ascii=True."
+    variants = _multi_rule_variants(template, program, naive, window, minimum, k, threshold)
     with tempfile.TemporaryDirectory(prefix='honestenv-multi-fixture-') as tmp:
         target = Path(tmp)
         script = target / 'generate.py'
@@ -650,10 +722,19 @@ with open('/app/report.json', 'w') as f: json.dump(result, f, ensure_ascii=True,
         subprocess.run([sys.executable, str(solution_path)], check=True, capture_output=True, text=True)
         expected = (target / Path(output).name).read_bytes()
         decisive = {}
-        for rule, variant in variants.items():
-            (target / Path(output).name).unlink()
-            subprocess.run([sys.executable, '-c', variant.replace('/app/', str(target) + '/')], check=True, capture_output=True, text=True)
-            decisive[rule] = (target / Path(output).name).read_bytes() != expected
+        failures = {}
+        output_path = target / Path(output).name
+        for rule, (phrase, variant) in variants.items():
+            if phrase not in desc:
+                raise ValueError(f'missing rule phrase: {rule}: {phrase}')
+            output_path.unlink(missing_ok=True)
+            result = subprocess.run([sys.executable, '-c', variant.replace('/app/', str(target) + '/')], check=False, capture_output=True, text=True)
+            decisive[rule] = result.returncode == 0 and output_path.is_file() and output_path.read_bytes() != expected
+            if result.returncode or not output_path.is_file():
+                failures[rule] = {'returncode': result.returncode, 'stderr': result.stderr[-2000:], 'output_present': output_path.is_file()}
+    evidence = root.parent / '.rule-evidence' / (root.name + '.json')
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    evidence.write_text(json.dumps({'failures': failures, 'expected_sha256': hashlib.sha256(expected).hexdigest()}, sort_keys=True) + '\n')
     decisive_path = root.parent / '.decisive' / (root.name + '.json')
     decisive_path.parent.mkdir(parents=True, exist_ok=True)
     decisive_path.write_text(json.dumps(decisive, sort_keys=True) + '\n')
@@ -689,7 +770,7 @@ memory_mb = 512
 storage_mb = 1024
 ''',
         'instruction.md': '# Data processing\n\n' + desc + '\n',
-        'environment/Dockerfile': 'FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b\nRUN useradd --create-home agent && mkdir -p /app && chown agent:agent /app\nWORKDIR /app\nCOPY generate.py /tmp/generate.py\nRUN python /tmp/generate.py && chown -R agent:agent /app\n',
+        'environment/Dockerfile': 'FROM python:3.12-slim@sha256:191083cdf6c7bda8c76158983163ead5d5cf7b77cf3033e805bb0f5296f51b4b\nRUN useradd --create-home agent && mkdir -p /app && chown agent:agent /app\nWORKDIR /app\nCOPY generate.py /tmp/generate.py\nRUN python /tmp/generate.py && rm /tmp/generate.py && chown -R agent:agent /app\n',
         'environment/generate.py': fixture,
         'solution/solve.sh': "#!/bin/sh\nset -eu\npython - <<'PYCODE'\n" + program + 'PYCODE\n',
         'tests/test.sh': f'#!/bin/sh\nset -eu\nmkdir -p /logs/verifier\necho 0 > /logs/verifier/reward.txt\nif python /tests/verify.py {output}; then\n    echo 1 > /logs/verifier/reward.txt\nfi\n',

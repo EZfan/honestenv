@@ -1,9 +1,9 @@
 import hashlib, sys
 from pathlib import Path
-FIXTURES = {'/app/orders.csv': '03138e7974b3cf9a6369dd2ae9ef3c823fa362a70fa837c8e3be83c2bf27eeea', '/app/customers.csv': '3263a59902dc80989140bbe2cbf3bd709a6d703e93b91d7a76f838f41cd27a2b'}
+FIXTURES = {'/app/orders.csv': '78c09c80a693356cc60f220ca796e170ee7cb8a18ea9dfc400aad607f1bfda93', '/app/customers.csv': '2e2e952a6961619871429ff788cf5ec5a6fb64252d54588c5f550938f70d44fa'}
 for path, digest in FIXTURES.items():
     if hashlib.sha256(Path(path).read_bytes()).hexdigest() != digest:
         print('FIXTURE_MISMATCH ' + path, file=sys.stderr)
         raise SystemExit(1)
 import base64
-assert Path(sys.argv[1]).read_bytes() == base64.b64decode(b'eyJyZWdpb25zIjpbeyJyZWdpb24iOiJFYXN0Iiwib3JkZXJzIjo3NzAsInRvdGFsX2NlbnRzIjotMTc0Mn0seyJyZWdpb24iOiJOb3J0aCIsIm9yZGVycyI6NzcwLCJ0b3RhbF9jZW50cyI6LTk3Mn0seyJyZWdpb24iOiJXZXN0Iiwib3JkZXJzIjo3NDEsInRvdGFsX2NlbnRzIjotMTQ0fV0sIm9ycGhhbnMiOjI4MCwib3JwaGFuX2tleXMiOlsiY3VzdG9tZXI4MCIsImN1c3RvbWVyODEiLCJjdXN0b21lcjgyIiwiY3VzdG9tZXI4MyIsImN1c3RvbWVyODQiLCJjdXN0b21lcjg1IiwiY3VzdG9tZXI4NiIsImN1c3RvbWVyODciLCJjdXN0b21lcjg4IiwiY3VzdG9tZXI4OSJdfQ==')
+assert Path(sys.argv[1]).read_bytes() == base64.b64decode(b'eyJyZWdpb25zIjpbeyJyZWdpb24iOiJOb3J0aCIsIm9yZGVycyI6NzcwLCJ0b3RhbF9jZW50cyI6LTk3Mn0seyJyZWdpb24iOiJXZXN0Iiwib3JkZXJzIjo3NDEsInRvdGFsX2NlbnRzIjotMTQ0fSx7InJlZ2lvbiI6Ilx1MDBjOWFzdC0xMzk3NDkxOTc5Iiwib3JkZXJzIjo3NzAsInRvdGFsX2NlbnRzIjotMTc0Mn1dLCJvcnBoYW5zIjoyODAsIm9ycGhhbl9rZXlzIjpbImN1c3RvbWVyODAiLCJjdXN0b21lcjgxIiwiY3VzdG9tZXI4MiIsImN1c3RvbWVyODMiLCJjdXN0b21lcjg0IiwiY3VzdG9tZXI4NSIsImN1c3RvbWVyODYiLCJjdXN0b21lcjg3IiwiY3VzdG9tZXI4OCIsImN1c3RvbWVyODkiXX0=')
