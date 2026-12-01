@@ -1,0 +1,1 @@
+{"cells":{"AA1":4,"AB2":-1,"C1":"=SUM(AB2:Z1)","C2":"=COUNT(Z1:AB2,9)","C3":"=MIN(AA2:Z1)","C4":"=MAX(Z1:AB2)","C5":"=AVG(AB2:Z1)","Z1":3,"Z2":7},"queries":["C1","C2","C3","C4","C5"]}

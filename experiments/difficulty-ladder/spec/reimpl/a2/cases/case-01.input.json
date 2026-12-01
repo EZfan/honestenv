@@ -1,0 +1,1 @@
+{"capacity":{"A":10,"B":7},"events":[{"id":"box","op":"add","priority":2,"qty":6,"warehouse":"A"},{"op":"query","warehouse":"A"},{"id":"box","new":"bag","op":"split","qty":2},{"id":"bag","op":"move","warehouse":"B"}]}

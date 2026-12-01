@@ -1,0 +1,1 @@
+{"pattern":"(.{0,3}?)(.{1,})$","queries":[{"mode":"search","text":"abcdef"},{"mode":"search","text":"a\nbc"},{"mode":"full","text":""}]}

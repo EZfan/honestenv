@@ -1,0 +1,1 @@
+{"bookings":{"b":{"priority":3,"qty":4,"warehouse":"W"}},"capacity":{"V":5,"W":7},"free":{"V":5,"W":3},"results":[{"ok":true},{"ok":true},{"ok":true},{"evicted":["b","a"],"ok":true},{"ok":true},{"ok":true},{"ok":false,"reason":"missing"},{"ok":false,"reason":"space"},{"ok":true}]}

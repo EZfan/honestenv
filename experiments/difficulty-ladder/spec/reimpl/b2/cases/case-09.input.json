@@ -1,0 +1,1 @@
+{"pattern":"\\[([A-Z]{2})\\]\\.\\n","queries":[{"mode":"search","text":"x[AB].\n"},{"mode":"full","text":"[ZZ].\n"},{"mode":"full","text":"[xy].\n"}]}

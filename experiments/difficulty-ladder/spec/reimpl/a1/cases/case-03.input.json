@@ -1,0 +1,1 @@
+{"limit":30,"program":[["PUSH",-7],["PUSH",3],["DIV"],["PUSH",-7],["PUSH",3],["MOD"],["OVER"],["ROT"],["SWAP"],["NEG"],["MIN"],["MAX"],["PUSH",3],["EQ"],["PUSH",2],["LT"],["LOAD","new"],["POP"],["HALT"]]}

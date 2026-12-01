@@ -1,0 +1,1 @@
+{"source":"let _a1=0004; # comment\n print 1+2*3; print -7/3; print -7%3; print !(1<2); print 1<2<1; print (8-3)-2; print abs(-5)+min(4,6)+max(7,2); print clamp(4,9,3); print 0&&missing; print 1||missing; print 1&&2; print 0||0; assert 3!=4;"}

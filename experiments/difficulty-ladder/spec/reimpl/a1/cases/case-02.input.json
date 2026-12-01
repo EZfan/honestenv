@@ -1,0 +1,1 @@
+{"limit":100,"program":[["PUSH",5],["STORE","i"],["LOAD","i"],["JZ",12],["LOAD","i"],["OUT"],["LOAD","i"],["PUSH",1],["SUB"],["STORE","i"],["JMP",2],["UNKNOWN"],["HALT"]]}
