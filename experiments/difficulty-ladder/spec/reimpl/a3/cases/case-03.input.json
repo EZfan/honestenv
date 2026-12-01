@@ -1,0 +1,1 @@
+{"commands":[{"op":"stamp","rows":["abc","d.e"],"x":1,"y":1},{"dx":3,"dy":2,"h":2,"op":"rotate","w":3,"x":1,"y":1},{"dx":1,"dy":2,"h":4,"op":"copy","w":5,"x":0,"y":0},{"axis":"x","h":4,"op":"mirror","w":5,"x":-2,"y":2},{"op":"save"},{"dx":-1,"dy":1,"op":"shift"},{"h":4,"op":"clip","w":3,"x":2,"y":0},{"c":"F","op":"flood","x":2,"y":0}],"height":6,"width":6}

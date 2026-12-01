@@ -1,0 +1,1 @@
+{"commands":[{"op":"restore"},{"op":"save"},{"h":2,"op":"clip","w":2,"x":10,"y":10},{"c":"X","op":"point","x":0,"y":0},{"op":"resetclip"},{"c":"x","op":"line","x1":0,"x2":0,"y1":2,"y2":0},{"c":"y","h":3,"op":"border","w":1,"x":1,"y":0},{"c":"x","op":"flood","x":0,"y":1},{"dx":3,"dy":-2,"op":"shift"},{"op":"restore"}],"height":3,"width":2}

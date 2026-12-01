@@ -1,0 +1,1 @@
+{"pattern":"([a-c][^x-z]\\d{1,2}?)(\\w*)$","queries":[{"mode":"full","text":"b-45k"},{"mode":"search","text":"zza 3xx"},{"mode":"full","text":"az4"}]}

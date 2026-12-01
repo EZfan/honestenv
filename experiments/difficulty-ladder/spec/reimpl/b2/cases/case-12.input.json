@@ -1,0 +1,1 @@
+{"pattern":"a|ab","queries":[{"mode":"full","text":"ab"},{"mode":"search","text":"ab"}]}

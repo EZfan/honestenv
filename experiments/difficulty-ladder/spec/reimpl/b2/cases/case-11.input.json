@@ -1,0 +1,1 @@
+{"pattern":"(a){0}(b){1,2}","queries":[{"mode":"full","text":"bb"},{"mode":"search","text":"abba"},{"mode":"search","text":"a"}]}
