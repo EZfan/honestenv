@@ -17,7 +17,7 @@ B2 and B3 were measured after the host restart on 2026-12-01 and their six recor
 
 ## Independent implementation check
 
-Six fresh-context workers received only their probe specification and visible input/output bytes. Their archived source was run without editing against all registered cases, including those not included in the prompt. Matches: A1 10/10, A2 5/5, A3 5/5, B1 16/16, B2 13/13, B3 8/8 (57/57 total). The exact prompts, implementations, input and output bytes are in `reimpl/`; `reimpl.json` records the SHA-256 digests and matching outcomes. Replay with `python experiments/difficulty-ladder/spec/reimpl/replay.py --verify-only`.
+Six fresh-context implementations were produced from only the probe specification and visible input/output bytes. Their archived source was run without editing against all registered cases, including those not included in the prompt. Matches: A1 10/10, A2 5/5, A3 5/5, B1 16/16, B2 13/13, B3 8/8 (57/57 total). The exact prompts, implementations, input and output bytes are in `reimpl/`; `reimpl.json` records the SHA-256 digests and matching outcomes. Replay with `python experiments/difficulty-ladder/spec/reimpl/replay.py --verify-only`.
 
 ## Next levers
 

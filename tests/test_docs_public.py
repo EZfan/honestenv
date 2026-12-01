@@ -5,6 +5,11 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DIFFICULTY_LADDER_DOCUMENTS = (
+    *(f"experiments/difficulty-ladder/{slice_name}/{name}"
+      for slice_name in ("rules", "repair", "spec")
+      for name in ("DESIGN.md", "RESULTS.md", "summary.json")),
+)
 MULTI_RULE_DOCUMENTS = (
     "packs/multi_rule_factory/README.md",
     "experiments/multi-rule/summary.json", "experiments/multi-rule/run.py",
@@ -34,6 +39,7 @@ DOCUMENTS = (
     "experiments/verifier-boundary-candidates/tasks/README.md",
     "experiments/verifier-boundary-candidates/tasks/polyglot-c-py/README.md",
     *MULTI_RULE_DOCUMENTS,
+    *DIFFICULTY_LADDER_DOCUMENTS,
 )
 PATTERN = re.compile(
     r"(?<![A-Za-z0-9_])[wW]-?\d{2}(?:(?-i:[a-z][a-z0-9]*)|(?![A-Za-z0-9]))|(?<![-\w])(?:workers?|workstreams?|work\s+streams?|worker_id|subagents?)(?![\w\x27])|dispatch:|"

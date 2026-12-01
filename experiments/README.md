@@ -1,6 +1,9 @@
 # Experiment evidence index
 
 - [Multi-rule factory results](multi-rule/RESULTS.md): 40-task deterministic pack, rule decisiveness, fixture integrity and independent implementation comparisons.
+- [Interacting rules ladder](difficulty-ladder/rules/RESULTS.md): a1, b1, b2 and b3 solved 0/3 and were admitted; a2 and a3 solved 3/3, and four independent implementations matched byte for byte.
+- [Repair ladder](difficulty-ladder/repair/RESULTS.md): b3 solved 2/3 and was admitted; a1, a2, a3, b1 and b2 solved 3/3, and statement-only confirmations for b1 and b3 matched byte for byte.
+- [Specification ladder](difficulty-ladder/spec/RESULTS.md): all six probes solved 0/3 and were admitted, and 57 independent implementation cases matched byte for byte.
 
 ## Terminal-Bench 2.1 evidence index
 
