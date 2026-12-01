@@ -5,17 +5,17 @@
 | A | a1 | Account charge report | 151 / 6 / 12 | 13 | 3/3 | False | 9 | done: 3 | 55.899 | None |
 | A | a2 | Lot inventory report | 151 / 6 / 12 | 13 | 3/3 | False | 10 | done: 3 | 82.279 | None |
 | A | a3 | Room allocation report | 154 / 6 / 12 | 13 | 3/3 | False | 9 | done: 3 | 53.229 | None |
-| B | b1 | Freight settlement report | 271 / 10 / 20 | 13 | untested | - | - | - | - | 2/3 complete; incomplete trial group |
+| B | b1 | Freight settlement report | 271 / 10 / 20 | 13 | 3/3 | False | 11 | done: 3 | 72.36 | None |
 | B | b2 | Equipment maintenance report | 254 / 10 / 19 | 13 | 3/3 | False | 16 | done: 3 | 140.717 | None |
 | B | b3 | Text collection index | 245 / 10 / 16 | 13 | 2/3 | True | 30 | max-turns: 3 | 449.548 | trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3; command timeout 16; nonzero command exit 13,16; output generation timed out at turn 16; no successful generation; max-turns at turn 30; trial 2: output generation succeeded at turn 26; final reward 1.0; last reply truncated; max-turns at turn 30; trial 3: output generation succeeded at turn 27; final reward 1.0; last command passed smoke test; max-turns at turn 30 |
 
 ## Conclusion
 
 Rung A: 151–154 lines, 6 deviations; 9/9 solved trials, 0/3 measured probes admitted.
-Rung B: 245–254 lines, 10 deviations; 5/6 solved trials, 1/2 measured probes admitted.
+Rung B: 245–271 lines, 10 deviations; 8/9 solved trials, 1/3 measured probes admitted.
 
 Admitted probes: b3.
-Untested probes: b1.
+Untested probes: none.
 
 ## Independent implementation comparison
 

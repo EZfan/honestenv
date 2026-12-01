@@ -78,11 +78,18 @@
     "reference_lines": 13,
     "records_sha256": {
       "trial-1.json": "d30c3e5c49676a339f0725b55ff957838630dbef00df2df9ec84cc0159c6d8ee",
-      "trial-2.json": "26c9774a493784434a6e823e700a24fa469eaf414de96467359abd12bed6af65"
+      "trial-2.json": "26c9774a493784434a6e823e700a24fa469eaf414de96467359abd12bed6af65",
+      "trial-3.json": "9061dc3df16468510ca0bb0c6b4baa5cd874c24392846c337edaeda2c34e6439"
     },
-    "solve_rate": "untested",
-    "completed_trials": 2,
-    "failure_modes": "2/3 complete; incomplete trial group"
+    "solved": 3,
+    "solve_rate": "3/3",
+    "admitted": false,
+    "median_turns": 11,
+    "median_wall_s": 72.36,
+    "finish": {
+      "done": 3
+    },
+    "failure_modes": "None"
   },
   "b2": {
     "probe": "b2",
