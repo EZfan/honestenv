@@ -84,7 +84,11 @@
     "task": "Pattern matcher",
     "reference_lines": 260,
     "status": "untested",
-    "reason": "model run interrupted by host restart; recovery pending"
+    "completed_trials": 1,
+    "reason": "1/3 complete; model run interrupted by host restart; recovery pending",
+    "record_sha256": {
+      "trial-1.json": "664ddf44fb1852d1ca7f844e6042889fbcc46120f6384f601aafaa376d9b46a8"
+    }
   },
   "b3": {
     "rung": "B",
