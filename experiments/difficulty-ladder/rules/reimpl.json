@@ -90,5 +90,56 @@
       "reasoning_effort": "none"
     },
     "timestamp_utc": "2026-11-30T15:41:00.911576+00:00"
+  },
+  {
+    "probe": "b2",
+    "instruction": {
+      "bytes": 4246,
+      "sha256": "6ab92e43d9b7d12fae626e1644d20619391fe426630ab65cf182d33534c8f589"
+    },
+    "prompt": {
+      "bytes": 4797,
+      "sha256": "d9f088a36f78d5580e8cd2dfc0b118793a8052c1313449a4f8d7e3e703dbb3f0"
+    },
+    "inputs": [
+      {
+        "name": "aliases.json",
+        "bytes": 36,
+        "sha256": "f69eb2bfc9367299e53f9b9ee269c6242c44a6766313fab82a0c51a8de5c9c3d"
+      },
+      {
+        "name": "movements.json",
+        "bytes": 594238,
+        "sha256": "a36b17174aa2841139444825a8b06efbfd0d0f73cfa3c91e5308bafa66fbc7ef"
+      },
+      {
+        "name": "stock.json",
+        "bytes": 634,
+        "sha256": "296503e89e6b2e65066633cb0716a137bd739fd2ad18c66413a4cf0f7b024f77"
+      }
+    ],
+    "implementation": {
+      "bytes": 4128,
+      "sha256": "745093ca7894af70011fdf6ee06ea73c09cea09687262b9919e62187fad0c3a5"
+    },
+    "expected": {
+      "bytes": 24425,
+      "sha256": "c8d2075323d4d12e0f1a2ef6e9456733268b122da53dd0119dfa01548719ce82"
+    },
+    "output_name": "ledger.json",
+    "output": {
+      "bytes": 24425,
+      "sha256": "c8d2075323d4d12e0f1a2ef6e9456733268b122da53dd0119dfa01548719ce82"
+    },
+    "match": true,
+    "executor": {
+      "tool": "Codex CLI",
+      "context": "fresh",
+      "user_config_ignored": true,
+      "codex_version": "0.172.0",
+      "model": "GPT-6.2",
+      "reasoning_effort": "none"
+    },
+    "timestamp_utc": "2026-12-01T05:56:12.536235+00:00"
   }
 ]

@@ -17,7 +17,7 @@ The observed tasks demonstrate difficulty at both rule counts, but the partial r
 
 ## Independent implementation checks
 
-The first two admitted tasks were independently implemented in fresh Codex sessions given only the original instructions and fixture files. The outputs are byte-identical to the reference solutions: a1 (1565 bytes) and b1 (3926 bytes). The original prompts, implementation sources and outputs are in reimpl; reimpl.json records the input, output, implementation and prompt hashes. The host replay also regenerates the fixtures, checks their committed digests, reruns both reference and independent implementations, and compares the bytes. An independent implementation check for warehouse movements is pending. No measured task was modified.
+The three admitted tasks were independently implemented in fresh Codex sessions given only the original instructions and fixture files. The outputs are byte-identical to the reference solutions: a1 (1565 bytes), b1 (3926 bytes), and b2 (24425 bytes). The original prompts, implementation sources and outputs are in reimpl; reimpl.json records the input, output, implementation and prompt hashes. The host replay also regenerates the fixtures, checks their committed digests, reruns both reference and independent implementations, and compares the bytes. No measured task was modified.
 
 ## Next levers
 
