@@ -141,5 +141,56 @@
       "reasoning_effort": "none"
     },
     "timestamp_utc": "2026-12-01T05:56:12.536235+00:00"
+  },
+  {
+    "probe": "b3",
+    "instruction": {
+      "bytes": 4000,
+      "sha256": "67399356920df72f3d117a1fe09a5c4de4d5a06c97cf510d5f80bb9a16cb1829"
+    },
+    "prompt": {
+      "bytes": 4551,
+      "sha256": "f99242ef3fd2cacc99fc80b91763453f82c67035b19c34d0a8c8f11c0fe2511f"
+    },
+    "inputs": [
+      {
+        "name": "aliases.json",
+        "bytes": 213,
+        "sha256": "21121bd2eb4e2d519a4d1675fa343eaa91b4cada13d55bd2b45baead1b8182e8"
+      },
+      {
+        "name": "defaults.json",
+        "bytes": 192,
+        "sha256": "bb11bb8c68bd1e1433e38cc3c95964b4f13465ac39302e81a762216e0a89bfc9"
+      },
+      {
+        "name": "profiles.json",
+        "bytes": 106304,
+        "sha256": "db11699e5e5f4ebf0a7e3de61f7360232ce719f98c4c231b7207d90bf6d132d4"
+      }
+    ],
+    "implementation": {
+      "bytes": 4309,
+      "sha256": "fc162aff26d7369d701a13667b178a54862422e9f4fda05ae458d90ffdfe8796"
+    },
+    "expected": {
+      "bytes": 74424,
+      "sha256": "b85f32bf8814fb30481c57327ae9db8727fc5967f7f35367a213be886fac468a"
+    },
+    "output_name": "profiles-effective.json",
+    "output": {
+      "bytes": 74424,
+      "sha256": "b85f32bf8814fb30481c57327ae9db8727fc5967f7f35367a213be886fac468a"
+    },
+    "match": true,
+    "executor": {
+      "tool": "Codex CLI",
+      "context": "fresh",
+      "user_config_ignored": true,
+      "codex_version": "0.172.0",
+      "model": "GPT-6.2",
+      "reasoning_effort": "none"
+    },
+    "timestamp_utc": "2026-12-01T06:43:32.581802+00:00"
   }
 ]
