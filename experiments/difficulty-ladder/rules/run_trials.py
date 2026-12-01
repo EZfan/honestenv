@@ -31,10 +31,7 @@ PROBES = {
     'b2': ('Reconcile warehouse movements', 16),
     'b3': ('Resolve layered application profiles', 16),
 }
-UNTESTED_REASONS = {
-    'b2': 'Trial interrupted; transient records were absent after restart.',
-    'b3': 'No complete trial archive was available after restart.',
-}
+UNTESTED_REASONS = {}
 
 
 RULE_VARIANTS = {'a1': {'1': ('Normalize member by stripping surrounding whitespace and lowercasing.',
