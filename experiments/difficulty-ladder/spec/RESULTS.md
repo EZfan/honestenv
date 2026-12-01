@@ -11,9 +11,9 @@
 
 ## Findings
 
-All six probes are below the admission threshold: both A and B solved 0/9 trials. Every trial reached the 30-turn limit. Across the 540 turns, 537 replies were truncated and the three executed commands were the B1 fixture reads in turn 1 (one per trial). No source-writing command was executed. Thus the longer reference sources did not yield an observed difference between rungs, and the results do not establish file assembly as the cause of failure.
+All six probes meet the admission condition: both A and B solved 0/9 trials. Every trial reached the 30-turn limit. Across the 540 turns, 537 replies were truncated and the three executed commands were the B1 fixture reads in turn 1 (one per trial). No source-writing command was executed. Thus the longer reference sources did not yield an observed difference between rungs, and the results do not establish file assembly as the cause of failure.
 
-Following the host restart, only B2 and B3 needed to be rerun; their six complete replacement records were archived individually from persistent raw storage. No partial or lost pre-restart record was scored. All six registered probes have three complete archived trials; none is untested.
+B2 and B3 were measured after the host restart on 2026-12-01 and their six records were archived individually from persistent raw storage. No partial or lost pre-restart record was scored. All six registered probes have three complete archived trials; none is untested.
 
 ## Independent implementation check
 

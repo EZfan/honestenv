@@ -120,7 +120,7 @@ def calculate():
                 raise ValueError(f"{probe}: incomplete or invalid trial")
             if len(paths) != 3:
                 row.update(status="untested", completed_trials=len(paths),
-                           reason=f"{len(paths)}/3 complete; measurement pending",
+                           reason=f"{len(paths)}/3 complete; measurement incomplete",
                            record_sha256={p.name: digest(p) for p in paths})
                 summary[probe] = row
                 continue
