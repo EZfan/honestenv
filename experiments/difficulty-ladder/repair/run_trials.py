@@ -308,7 +308,7 @@ def evidence(records, probe):
             if record["reward"] == 1.0:
                 if not successful:
                     raise RuntimeError("b3: missing successful output generation")
-                details.append(f"output generation succeeded at turn {successful[-1]['turn']}; final reward 1.0")
+                details.append(f"output written at turn {successful[-1]['turn']}; final verifier reward 1.0")
             else:
                 details.append("output generation timed out at turn " + ",".join(str(t["turn"]) for t in generation if t["timed_out"]) + "; no successful generation")
             last = record["turns"][-1]
@@ -401,6 +401,8 @@ def render(summary):
             lines.append(f"Rung {rung}: not measured.")
     lines.extend(["", "Admitted probes: " + (", ".join(admitted) or "none") + ".",
                   "Untested probes: " + (", ".join(untested) or "none") + "."])
+    if not untested and any(summary[p]["admitted"] for p in PROBES if p.startswith("b")) and any(not summary[p]["admitted"] for p in PROBES if p.startswith("b")):
+        lines.append("The larger source and deviation count did not guarantee admission: rung B contains both admitted and non-admitted probes.")
     comparison = read(ROOT / "reimpl.json", {})
     if comparison:
         lines.extend(["", "## Independent implementation comparison", ""])

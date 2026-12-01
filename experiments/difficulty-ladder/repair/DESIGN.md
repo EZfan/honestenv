@@ -21,6 +21,6 @@ Each visible smoke test runs on a simple input that passes both the original and
 
 ## Budget and protocol
 
-Three trials per probe, temperature zero, 30 turns, at most 512 completion tokens per turn, 4,000 output characters per command and a 60-second command timeout. A probe is admitted only if at most two of its three trials solve it. Each probe is fixed before its first trial. Rung A precedes construction and measurement of rung B.
+Three trials per probe, temperature zero, 30 turns, at most 512 completion tokens per turn, 4,000 output characters per command and a 60-second command timeout. A probe is admitted only if at most two of its three trials solve it. Each probe is fixed before its measured trial group. The independent implementation check identified an ambiguous insurance rule in b1; the clarified statement was independently confirmed and its superseded trial group was excluded. Rung A precedes construction and measurement of rung B.
 
-Both rungs use schema 1.4; verifier separate, timeout 60 seconds; agent user `agent`, timeout 120 seconds; environment no-network, 1 CPU, 512 MB memory, 1,024 MB storage. Python 3.12 standard library only. The study budget is nine hours.
+Both rungs use schema 1.4; verifier separate, timeout 60 seconds; agent user `agent`, timeout 120 seconds; environment no-network, 1 CPU, 512 MB memory, 1,024 MB storage. Python 3.12 standard library only. The original study budget was nine hours; the deadline was extended after host interruptions.

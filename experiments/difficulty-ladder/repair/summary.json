@@ -135,6 +135,6 @@
     "finish": {
       "max-turns": 3
     },
-    "failure_modes": "trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3; command timeout 16; nonzero command exit 13,16; output generation timed out at turn 16; no successful generation; max-turns at turn 30; trial 2: output generation succeeded at turn 26; final reward 1.0; last reply truncated; max-turns at turn 30; trial 3: output generation succeeded at turn 27; final reward 1.0; last command passed smoke test; max-turns at turn 30"
+    "failure_modes": "trial 1: truncated reply 10,11; truncated output 2,5; source read 2,3; command timeout 16; nonzero command exit 13,16; output generation timed out at turn 16; no successful generation; max-turns at turn 30; trial 2: output written at turn 26; final verifier reward 1.0; last reply truncated; max-turns at turn 30; trial 3: output written at turn 27; final verifier reward 1.0; last command passed smoke test; max-turns at turn 30"
   }
 }
