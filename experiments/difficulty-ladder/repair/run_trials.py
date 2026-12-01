@@ -282,6 +282,22 @@ def gates(probes, record=False):
     print("Gates verified:", ", ".join(probes), flush=True)
 
 
+def verify_gate_table():
+    recorded = read(ROOT / "gates.json", {})
+    for probe in PROBES:
+        task = ROOT / "tasks" / probe
+        gate = recorded.get(probe, {})
+        if gate.get("task_sha256") != load(task).content_hash:
+            raise RuntimeError(f"{probe}: gate task digest mismatch")
+        _, _, values = repairs(task)
+        expected = {name: 0.0 for name, _, _ in values}
+        if (gate.get("oracle") != 1.0 or gate.get("nop") != 0.0 or gate.get("naive") != 0.0
+                or gate.get("defect_variants") != expected):
+            raise RuntimeError(f"{probe}: gate table differs")
+    if set(recorded) != set(PROBES):
+        raise RuntimeError("Gate probe set differs")
+
+
 def evidence(records, probe):
     patterns = {
         "truncated reply": lambda t: t["finish_reason"] == "length",
@@ -409,9 +425,12 @@ def render(summary):
         for probe, result in sorted(comparison.items()):
             attempts = result["attempts"]
             lines.append(f"{probe}: {sum(a['match'] for a in attempts)}/{len(attempts)} independent implementations matched the visible, hidden and smoke outputs.")
+            for attempt in attempts:
+                files = ", ".join(f"`{name}`" for name in sorted(attempt["inputs"]))
+                lines.append(f"The {probe} {attempt['attempt']} implementer was given only {files}.")
         if "b1" in comparison and comparison["b1"].get("superseded_attempts"):
             previous = comparison["b1"]["superseded_attempts"]
-            lines.append(f"Under the superseded b1 statement, {sum(a['match'] for a in previous)}/{len(previous)} independent implementations matched. They applied the cap to the insurance charge rather than the declared value. The clarified sentence explicitly caps the declared value before applying the basis-point rate; a fresh implementation from the statement alone confirmed the reading. The earlier b1 trial records are excluded from the archive and reported statistics.")
+            lines.append(f"Under the superseded b1 statement, {sum(a['match'] for a in previous)}/{len(previous)} independent implementations matched. Each was given only `instruction.md`, `SPEC.md`, `program.py`, `input.json` and `tests/public_smoke.py`. They applied the cap to the insurance charge rather than the declared value. The clarified sentence explicitly caps the declared value before applying the basis-point rate; a fresh implementation from the statement alone confirmed the reading. The earlier b1 trial records are excluded from the archive and reported statistics: 0/3 solved (done at turns 22 and 17, max-turns at 30), which would have met the numerical admission criterion under the superseded wording.")
         elif "b1" in comparison and not comparison["b1"]["match"]:
             lines.append("The independent implementations applied the 20,000-cent cap to the insurance charge rather than the declared value. The reference applies it to the declared value before multiplying by the basis-point rate. The insurance sentence in the specification does not distinguish these readings explicitly. The probe meets the numerical admission criterion but fails independent implementation agreement; its difficulty is unconfirmed. The task was not changed after measurement.")
     lines.extend(["", "## Next levers", "",
@@ -420,6 +439,8 @@ def render(summary):
 
 
 def update(verify=False):
+    if verify:
+        verify_gate_table()
     summary = ledger()
     rendered = render(summary)
     if verify:

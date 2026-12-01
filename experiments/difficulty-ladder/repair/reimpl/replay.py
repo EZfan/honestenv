@@ -129,7 +129,7 @@ def main():
             current = [e for e in entries if e["attempt"] == "confirmation"]
             result[probe] = {"attempts": current, "superseded_attempts": previous, "match": all(e["match"] for e in current)}
         else:
-            result[probe] = {"attempts": entries, "match": any(e["match"] for e in entries)}
+            result[probe] = {"attempts": entries, "match": all(e["match"] for e in entries)}
         for entry in entries:
             print(f"{probe} {entry['attempt']}: match={entry['match']}")
     target = ROOT / "reimpl.json"

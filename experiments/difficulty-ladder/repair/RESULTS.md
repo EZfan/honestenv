@@ -21,8 +21,11 @@ The larger source and deviation count did not guarantee admission: rung B contai
 ## Independent implementation comparison
 
 b1: 1/1 independent implementations matched the visible, hidden and smoke outputs.
-b3: 1/1 independent implementations matched the visible, hidden and smoke outputs.
-Under the superseded b1 statement, 0/3 independent implementations matched. They applied the cap to the insurance charge rather than the declared value. The clarified sentence explicitly caps the declared value before applying the basis-point rate; a fresh implementation from the statement alone confirmed the reading. The earlier b1 trial records are excluded from the archive and reported statistics.
+The b1 confirmation implementer was given only `SPEC.md`, `input.json`, `instruction.md`.
+b3: 2/2 independent implementations matched the visible, hidden and smoke outputs.
+The b3 attempt-1 implementer was given only `SPEC.md`, `input.json`, `instruction.md`, `program.py`, `tests/public_smoke.py`.
+The b3 confirmation implementer was given only `SPEC.md`, `input.json`, `instruction.md`.
+Under the superseded b1 statement, 0/3 independent implementations matched. Each was given only `instruction.md`, `SPEC.md`, `program.py`, `input.json` and `tests/public_smoke.py`. They applied the cap to the insurance charge rather than the declared value. The clarified sentence explicitly caps the declared value before applying the basis-point rate; a fresh implementation from the statement alone confirmed the reading. The earlier b1 trial records are excluded from the archive and reported statistics: 0/3 solved (done at turns 22 and 17, max-turns at 30), which would have met the numerical admission criterion under the superseded wording.
 
 ## Next levers
 

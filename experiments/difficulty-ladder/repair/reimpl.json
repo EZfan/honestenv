@@ -409,6 +409,80 @@
           }
         },
         "match": true
+      },
+      {
+        "attempt": "confirmation",
+        "context": "fresh",
+        "prompt": {
+          "bytes": 650,
+          "sha256": "aae0e847f7498e98b0eec03cf0ac8e39ea8367832167ddc9b246bcc779bf2000"
+        },
+        "implementation": {
+          "bytes": 2525,
+          "sha256": "c45f6ec4c59bc791297ed3f09b2d4562f2492c15b159bb61532fa53dcb9206db"
+        },
+        "inputs": {
+          "SPEC.md": {
+            "bytes": 1611,
+            "sha256": "a368ec44731828d456d0476942900bc34a73e03dadc86237513bc7557126e8e8"
+          },
+          "input.json": {
+            "bytes": 19200943,
+            "sha256": "d38393a590e0ce11631d8beb04e8de82fdd848b49b7f78df2118093a7203d43d"
+          },
+          "instruction.md": {
+            "bytes": 460,
+            "sha256": "8b46070b66f46040fd2575ed14c2dc5216fb1519ca6c9b2327f5e99261f38768"
+          }
+        },
+        "outputs": {
+          "visible": {
+            "input": {
+              "bytes": 19200943,
+              "sha256": "d38393a590e0ce11631d8beb04e8de82fdd848b49b7f78df2118093a7203d43d"
+            },
+            "reference": {
+              "bytes": 2166,
+              "sha256": "62eb2fb208ed55299174b0bc2f35d82e2171691945f399d68e25c79dcc70bc3d"
+            },
+            "independent": {
+              "bytes": 2166,
+              "sha256": "62eb2fb208ed55299174b0bc2f35d82e2171691945f399d68e25c79dcc70bc3d"
+            },
+            "match": true
+          },
+          "hidden": {
+            "input": {
+              "bytes": 829,
+              "sha256": "5a184390826b902d8d241ba51e227e00adde4ee7d1b297bed394ed6d2c05db01"
+            },
+            "reference": {
+              "bytes": 1726,
+              "sha256": "a9b481741537db0a1a3dc204618f019ea6eb27cddbbef13cfb5597dbfdd5fb8d"
+            },
+            "independent": {
+              "bytes": 1726,
+              "sha256": "a9b481741537db0a1a3dc204618f019ea6eb27cddbbef13cfb5597dbfdd5fb8d"
+            },
+            "match": true
+          },
+          "smoke": {
+            "input": {
+              "bytes": 89,
+              "sha256": "d053d7c31acd54a0ceb7838b51f428f5f53b5fce7233820a6d759bed119fa61d"
+            },
+            "reference": {
+              "bytes": 407,
+              "sha256": "ab4660ccfe1e9af8e6d0f194951294c4fdb7aab0868283c0142c4dccb0d4ca69"
+            },
+            "independent": {
+              "bytes": 407,
+              "sha256": "ab4660ccfe1e9af8e6d0f194951294c4fdb7aab0868283c0142c4dccb0d4ca69"
+            },
+            "match": true
+          }
+        },
+        "match": true
       }
     ],
     "match": true
