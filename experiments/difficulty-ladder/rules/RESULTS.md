@@ -17,7 +17,7 @@ The observed admission rate rose from one of three tasks at nine rules to three 
 
 ## Independent implementation checks
 
-All four admitted tasks were independently implemented in fresh Codex sessions given only the original instructions and fixture files. The outputs are byte-identical to the reference solutions: a1 (1565 bytes), b1 (3926 bytes), b2 (24425 bytes), b3 (74424 bytes). The original prompts, implementation sources and outputs are in reimpl; reimpl.json records the input, output, implementation and prompt hashes. The host replay regenerates the fixtures, checks their committed digests, reruns both reference and independent implementations, and compares the bytes. No measured task was modified.
+All four admitted tasks were independently implemented in fresh sessions given only the original instructions and fixture files. The outputs are byte-identical to the reference solutions: a1 (1565 bytes), b1 (3926 bytes), b2 (24425 bytes), b3 (74424 bytes). The original prompts, implementation sources and outputs are in reimpl; reimpl.json records the input, output, implementation and prompt hashes. The host replay regenerates the fixtures, checks their committed digests, reruns both reference and independent implementations, and compares the bytes. No measured task was modified.
 
 ## Next levers
 

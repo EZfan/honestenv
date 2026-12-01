@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add the difficulty-mechanism study: 4/6 rules, 1/6 repair and 6/6 specification probes were admitted ([#77](https://github.com/EZfan/honestenv/pull/77), [#78](https://github.com/EZfan/honestenv/pull/78), [#79](https://github.com/EZfan/honestenv/pull/79)).
+
 - Add `--stop-after-identical` to stop repeated trial commands ([#74](https://github.com/EZfan/honestenv/issues/74), [#80](https://github.com/EZfan/honestenv/pull/80)).
 
 - Add per-task model trial records, difficulty admission decisions and a resumable runner covering all 40 multi-rule tasks ([#73](https://github.com/EZfan/honestenv/pull/73)).

@@ -10,7 +10,7 @@ The model is Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible end
 The endpoint is `http://127.0.0.1:8770/v1`; temperature is 0.0, the turn
 limit is 30, the response limit is 512 tokens, the seed is 0, the command
 timeout is 60 seconds, and command output is capped at 4000 characters.
-Thinking is disabled. The single model uses the `react-v1` prompt and a
+Thinking is disabled. A server-side check on 2026-12-01 (mlx_vlm 0.7.12), run separately from the archived trials, found that a request that carries no `enable_thinking`, `reasoning` or `reasoning_effort` field, with no `MLX_VLM_ENABLE_THINKING` variable set on the server, reaches the chat template with `enable_thinking=False`, and a probe request of that shape returned no reasoning content. Recheck this when the server version changes. The single model uses the `react-v1` prompt and a
 separate verifier container. Each built-in task is assigned three trials;
 each factory sample was initially assigned two. Four factory tasks initially solved 2/2 were assigned a third trial; the two text-log samples retain two trials. The 15 pilot trials recorded in
 `experiments/pilot-model-trials/` are reused with the same settings.
