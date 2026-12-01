@@ -86,9 +86,10 @@
     "rules": 16,
     "reference_lines": 94,
     "status": "untested",
-    "partial_record_count": 1,
+    "partial_record_count": 2,
     "record_sha256": {
-      "trial-1.json": "8f316a3443a42b417195bfa5c90da0e78428c721a66ce0734ea2e1f10496331e"
+      "trial-1.json": "8f316a3443a42b417195bfa5c90da0e78428c721a66ce0734ea2e1f10496331e",
+      "trial-2.json": "7333a9e4542d4d188cae7ee661c8854d41be1c4659993aff4d542a7b885562e5"
     },
     "untested_reason": "Trial interrupted; transient records were absent after restart."
   },
