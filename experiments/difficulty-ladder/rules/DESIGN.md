@@ -1,6 +1,6 @@
 # Interacting rules
 
-Hypothesis: simultaneous rule interactions, rather than the number of output formatting requirements, reduce the solve rate under the fixed terminal protocol. The preceding multi-rule pack reached 3/3 on all 40 tasks with 4–6 rules. This study uses nine substantive rules at rung A and 14–18 at rung B. Each task is a different domain within a rung, using deterministic JSON fixtures and byte-exact outputs. No task requires SQL.
+Hypothesis: simultaneous rule interactions, rather than the number of output formatting requirements, reduce the solve rate under the fixed terminal protocol. The preceding multi-rule pack reached 3/3 on all 40 tasks with 11 to 20 rules per task. This study uses nine substantive rules at rung A and sixteen at rung B. Each task is a different domain within a rung, using deterministic JSON fixtures and byte-exact outputs. No task requires SQL.
 
 | Rung | Probe | Domain | Rules | Interaction edges |
 | --- | --- | --- | --- | --- |
