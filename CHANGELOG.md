@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add `--stop-after-identical` to stop repeated trial commands ([#74](https://github.com/EZfan/honestenv/issues/74), [#80](https://github.com/EZfan/honestenv/pull/80)).
+
 - Add per-task model trial records, difficulty admission decisions and a resumable runner covering all 40 multi-rule tasks ([#73](https://github.com/EZfan/honestenv/pull/73)).
 - Add the multi-rule factory source and 40-task pack (`packs/multi_rule_factory`), with rule decisiveness and fixture integrity checks and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
 
@@ -23,6 +25,8 @@ All notable changes to this project will be documented in this file. The format 
 - Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ### Fixed
+
+- Connect trial loopback endpoints directly instead of using a proxy ([#75](https://github.com/EZfan/honestenv/issues/75), [#80](https://github.com/EZfan/honestenv/pull/80)).
 
 - Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66), [#68](https://github.com/EZfan/honestenv/pull/68)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
 

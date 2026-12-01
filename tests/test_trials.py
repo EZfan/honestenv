@@ -8,7 +8,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from honestenv.trials import run_trials
+from honestenv.trials import run_trials, request_completion
 from honestenv.runner import DockerRunner
 
 TASK = Path(__file__).resolve().parents[1] / 'packs/vertical_sql_pilot/bounded-topk'
@@ -16,6 +16,7 @@ TASK = Path(__file__).resolve().parents[1] / 'packs/vertical_sql_pilot/bounded-t
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
+        self.server.paths = getattr(self.server, "paths", []) + [self.path]
         self.server.requests.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
         item = self.server.script.pop(0)
         if isinstance(item, int):
@@ -37,6 +38,7 @@ class Runner:
     def __init__(self, network):
         self.calls = []
         self.output = ''
+        self.outputs = []
         self.rc = 0
         self.reward = '1'
 
@@ -57,7 +59,7 @@ class Runner:
     def _command(self, args, timeout):
         result = self.result('command', args, timeout)
         if args[-2:] != ['id', '-u']:
-            result.stdout, result.returncode = self.output, self.rc
+            result.stdout, result.returncode = self.outputs.pop(0) if self.outputs else self.output, self.rc
         return result
 
 
@@ -71,7 +73,7 @@ class TrialTests(unittest.TestCase):
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
         self.runner = Runner('none')
-        self.args = SimpleNamespace(task_dir=TASK, base_url=f'http://127.0.0.1:{self.server.server_port}/v1', model='model with spaces', trials=1, max_turns=3, max_tokens=512, temperature=0.0, seed=0, command_timeout=1, output_chars=4, out=Path(self.tmp.name))
+        self.args = SimpleNamespace(task_dir=TASK, base_url=f'http://127.0.0.1:{self.server.server_port}/v1', model='model with spaces', trials=1, max_turns=3, max_tokens=512, temperature=0.0, seed=0, command_timeout=1, output_chars=4, stop_after_identical=0, out=Path(self.tmp.name))
         self.patch = patch('honestenv.trials.DockerRunner', return_value=self.runner)
         self.patch.start()
         self.addCleanup(self.patch.stop)
@@ -95,6 +97,42 @@ class TrialTests(unittest.TestCase):
         self.args.max_turns = 1
         _, record = self.run_script(['echo a'])
         self.assertEqual(record['finish'], 'max-turns')
+
+    def test_repeated_stops_and_verifies(self):
+        self.args.stop_after_identical, self.args.max_turns = 3, 10
+        code, record = self.run_script(['echo a'] * 10)
+        self.assertEqual((code, len(self.server.requests), len(record['turns']), record['finish'], record['reward']), (0, 3, 3, 'repeated', 1.0))
+        calls = [c[0] for c in self.runner.calls]
+        self.assertGreater(calls.index('cp'), max(i for i, c in enumerate(calls) if c == 'command'))
+        self.assertEqual(json.loads((self.args.out / 'summary.json').read_text())['trials'][0]['finish'], 'repeated')
+        self.assertIn('repeated', (self.args.out / 'summary.md').read_text())
+        self.assertEqual(record['config']['stop_after_identical'], 3)
+
+    def test_repeated_empty_commands_do_not_stop(self):
+        self.args.stop_after_identical, self.args.max_turns = 3, 4
+        code, record = self.run_script([('echo unsafe', 'length')] * 3 + ['DONE'])
+        self.assertEqual((code, record['finish'], len(record['turns']), record['reward']), (0, 'done', 4, 1.0))
+        self.assertTrue(any(c[0] == 'exec' and c[1][1][0] == 'cat' for c in self.runner.calls))
+        self.args.out = self.args.out / 'empty'
+        _, record = self.run_script([''] * 3 + ['DONE'])
+        self.assertEqual((record['finish'], len(record['turns'])), ('done', 4))
+
+    def test_repeated_different_outputs(self):
+        self.args.stop_after_identical, self.args.max_turns = 3, 5
+        self.runner.outputs = list('abcde')
+        _, record = self.run_script(['echo a'] * 5)
+        self.assertEqual((record['finish'], len(record['turns'])), ('max-turns', 5))
+
+    def test_repeated_alternating_commands(self):
+        self.args.stop_after_identical, self.args.max_turns = 3, 6
+        _, record = self.run_script(['echo a', 'echo b'] * 3)
+        self.assertEqual((record['finish'], len(record['turns'])), ('max-turns', 6))
+
+    def test_repeated_disabled_preserves_config(self):
+        self.args.max_turns = 5
+        _, record = self.run_script(['echo a'] * 5)
+        self.assertEqual((record['finish'], len(record['turns'])), ('max-turns', 5))
+        self.assertEqual(sorted(record['config']), sorted('model base_url trials max_turns max_tokens temperature seed command_timeout output_chars task_digest pack_version prompt_version task agent_user docker_host'.split()))
 
     def test_timeout(self):
         self.runner.rc = 124
@@ -172,3 +210,29 @@ class TrialTests(unittest.TestCase):
             code, record = self.run_script([])
         self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
         self.assertIn('no such user', record['error'])
+
+
+class ProxyTests(unittest.TestCase):
+    def setUp(self):
+        self.model = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.proxy = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        for server in (self.model, self.proxy):
+            server.requests, server.script = [], ['answer']
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            self.addCleanup(server.server_close)
+            self.addCleanup(server.shutdown)
+
+    def test_proxy_routing(self):
+        for host in ('127.0.0.1', 'localhost', '192.0.2.1'):
+            with self.subTest(host=host):
+                self.model.requests.clear()
+                self.proxy.requests.clear()
+                self.model.script = ['model']
+                self.proxy.script = ['proxy']
+                port = 9 if host == '192.0.2.1' else self.model.server_port
+                with patch('urllib.request.getproxies', return_value={'http': f'http://127.0.0.1:{self.proxy.server_port}'}), patch('urllib.request.proxy_bypass', return_value=False):
+                    result = request_completion(f'http://{host}:{port}/v1', {})
+                self.assertEqual(result['choices'][0]['message']['content'], 'proxy' if port == 9 else 'model')
+                self.assertEqual((len(self.model.requests), len(self.proxy.requests)), (0, 1) if port == 9 else (1, 0))
+                if port == 9:
+                    self.assertEqual(self.proxy.paths[-1], 'http://192.0.2.1:9/v1/chat/completions')

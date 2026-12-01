@@ -140,6 +140,7 @@ def run() -> int:
     trial_parser.add_argument("--seed", type=int, default=0)
     trial_parser.add_argument("--command-timeout", type=int, default=60)
     trial_parser.add_argument("--output-chars", type=int, default=4000)
+    trial_parser.add_argument("--stop-after-identical", type=int, default=0)
     trial_parser.add_argument("--out", type=Path, required=True)
 
     lineage_parser = subparsers.add_parser("lineage", help="Check pack lineage")
@@ -186,6 +187,8 @@ def run() -> int:
             from .trials import run_trials
             if min(args.trials, args.max_turns, args.max_tokens, args.command_timeout, args.output_chars) < 1:
                 raise ValueError("trial counts, limits and timeouts must be positive")
+            if args.stop_after_identical != 0 and args.stop_after_identical < 2:
+                raise ValueError("--stop-after-identical must be at least 2")
             return run_trials(args)
 
         if args.command == "lineage":

@@ -1,4 +1,5 @@
 import json
+import ipaddress
 import os
 import re
 import subprocess
@@ -8,6 +9,7 @@ import time
 import tomllib
 import urllib.error
 import urllib.request
+import urllib.parse
 import uuid
 from pathlib import Path
 
@@ -20,12 +22,25 @@ SYSTEM = 'You are solving a task in a terminal. Reply with exactly one bash comm
 PROTOCOL = '\n\nReply with one bash command in a ```bash fenced block per turn. When finished, reply only DONE. Do not explain.'
 
 
+class LoopbackProxyHandler(urllib.request.ProxyHandler):
+    def proxy_open(self, req, proxy, type):
+        host = urllib.parse.urlsplit("http://" + req.host).hostname
+        try:
+            loopback = ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            loopback = host == "localhost"
+        if loopback:
+            return None
+        return super().proxy_open(req, proxy, type)
+
+
 def request_completion(base_url, body):
     request = urllib.request.Request(base_url.rstrip('/') + '/chat/completions', data=json.dumps(body).encode(),
                                      headers={'Content-Type': 'application/json'})
+    opener = urllib.request.build_opener(LoopbackProxyHandler())
     for attempt in range(4):
         try:
-            with urllib.request.urlopen(request, timeout=300) as response:
+            with opener.open(request, timeout=300) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
             error.close()
@@ -57,6 +72,8 @@ def run_trials(args):
     agent_user = task_config.get('agent', {}).get('user', 'root')
     instruction = (root / 'instruction.md').read_text(encoding='utf-8')
     config = {key: getattr(args, key) for key in ('model', 'base_url', 'trials', 'max_turns', 'max_tokens', 'temperature', 'seed', 'command_timeout', 'output_chars')}
+    if args.stop_after_identical:
+        config["stop_after_identical"] = args.stop_after_identical
     freeze_path = root.parent / 'FREEZE.json'
     pack_version = json.loads(freeze_path.read_text(encoding='utf-8'))['version'] if freeze_path.exists() else None
     config.update(task_digest=digest_json(task_digest(root)), pack_version=pack_version, prompt_version=PROMPT_VERSION, task=os.path.relpath(root, Path.cwd()), agent_user=agent_user,
@@ -136,6 +153,10 @@ def run_trials(args):
                     output = '[no-op: empty command]'
                 record['output'] = f'$ {command}\n{output}'
                 messages.extend([{'role': 'assistant', 'content': content}, {'role': 'user', 'content': record['output']}])
+                n = args.stop_after_identical
+                if command and n and len(result["turns"]) >= n and all(t["command"] == command and t["output"] == record["output"] for t in result["turns"][-n:]):
+                    result["finish"] = "repeated"
+                    break
             verifier_created = True
             checked(runner.run(tag, verifier, 60), 'run verifier')
             runner.copy_app(cid, verifier)

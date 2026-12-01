@@ -48,6 +48,12 @@ class CLITest(unittest.TestCase):
                 cli.main()
             return result.exception.code
 
+    def test_trial_rejects_invalid_stop_after_identical(self):
+        for value in (1, -1):
+            out = self.root / 'out'
+            self.assertEqual(self.run_cli('trial', self.task, '--base-url', 'http://127.0.0.1:1/v1', '--model', 'm', '--out', out, '--stop-after-identical', value), 2)
+            self.assertFalse(out.exists())
+
     def test_check_writes_report_and_returns_gate_status(self):
         output = self.root / "report.json"
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 0)
