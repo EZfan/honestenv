@@ -48,7 +48,7 @@
     "oracle": 1.0,
     "nop": 0.0,
     "naive": 0.0,
-    "oracle_seconds": 1.374,
+    "oracle_seconds": 1.346,
     "defect_variants": {
       "performance": 0.0,
       "duplicate": 0.0,
@@ -61,12 +61,12 @@
       "handling": 0.0,
       "ranking": 0.0
     },
-    "task_sha256": "6bb49f4f1c2e468ef26af011a2b193cc51aa0f5b687d4b38b5a50cfe177ba794",
+    "task_sha256": "12c93a9645bc9921d7e9ddcd0e0f88da63eb905f8d95c18cc5762a5642eb744d",
     "performance_variant": {
       "timed_out": true,
       "timeout_s": 60,
       "returncode": 124,
-      "elapsed_s": 60.054
+      "elapsed_s": 60.047
     },
     "interaction": {
       "masking": "weight",

@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-FIXTURES = {'/app/input.json': 'db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771', '/app/SPEC.md': '4ed67763cba05a82d581b51b8cf55c9c370147315a562795a4eada069ac84e41', '/app/tests/public_smoke.py': '537949be2f5bdc16d124b171db0d50da224084797e3c4d5c125b74a172d7be20'}
+FIXTURES = {'/app/input.json': 'db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771', '/app/SPEC.md': '256d4b1db862efb28e3957937dccb1adcd70e0b994faf5eb0f7ab9b1592fc6e7', '/app/tests/public_smoke.py': '537949be2f5bdc16d124b171db0d50da224084797e3c4d5c125b74a172d7be20'}
 for path, digest in FIXTURES.items():
     assert hashlib.sha256(Path(path).read_bytes()).hexdigest() == digest, path
 

@@ -73,11 +73,16 @@ def execute(program, input_path, output_path):
 def compare(probe, entry, record=False):
     task = ROOT / "tasks" / probe
     attempt = HERE / probe / entry
-    suffix = {"attempt-1": "", "attempt-2": "-second", "attempt-3": "-third"}[entry]
+    suffix = {"attempt-1": "", "attempt-2": "-second", "attempt-3": "-third", "confirmation": "-confirmation"}[entry]
     source = TMP / f"difficulty-ladder-repair-reimpl-{probe}{suffix}"
     with tempfile.TemporaryDirectory(prefix="repair-reimpl-") as directory:
         folder = Path(directory)
         inputs = prepare(task, folder)
+        if probe == "b1" and entry.startswith("attempt-"):
+            shutil.copyfile(HERE / probe / "superseded-spec.md", folder / "SPEC.md")
+            inputs["SPEC.md"] = file_digest(folder / "SPEC.md")
+        elif entry == "confirmation":
+            inputs = {name: inputs[name] for name in ("SPEC.md", "input.json", "instruction.md")}
         if record and not (attempt / "implementation.py").exists():
             assert all(file_digest(source / name) == expected for name, expected in inputs.items())
             shutil.copyfile(source / "implementation.py", attempt / "implementation.py")
@@ -112,12 +117,19 @@ def main():
     args = parser.parse_args()
     summary = json.loads((ROOT / "summary.json").read_text())
     required = {name for name, data in summary.items() if data.get("admitted")}
-    if {p.name for p in HERE.iterdir() if p.is_dir()} != required:
+    if (HERE / "b1" / "confirmation").is_dir():
+        required.add("b1")
+    if {p.name for p in HERE.iterdir() if p.is_dir() and p.name != "__pycache__"} != required:
         raise ValueError("Independent comparison directory set differs from admitted probes")
     result = {}
     for probe in sorted(required):
         entries = [compare(probe, p.name, args.record) for p in sorted((HERE / probe).iterdir()) if p.is_dir()]
-        result[probe] = {"attempts": entries, "match": any(e["match"] for e in entries)}
+        if probe == "b1" and any(e["attempt"] == "confirmation" for e in entries):
+            previous = [e for e in entries if e["attempt"] != "confirmation"]
+            current = [e for e in entries if e["attempt"] == "confirmation"]
+            result[probe] = {"attempts": current, "superseded_attempts": previous, "match": all(e["match"] for e in current)}
+        else:
+            result[probe] = {"attempts": entries, "match": any(e["match"] for e in entries)}
         for entry in entries:
             print(f"{probe} {entry['attempt']}: match={entry['match']}")
     target = ROOT / "reimpl.json"
@@ -125,7 +137,7 @@ def main():
         target.write_text(json.dumps(result, indent=2) + "\n")
     elif json.loads(target.read_text()) != result:
         raise ValueError("Independent comparison evidence differs")
-    print(f"{sum(e['match'] for e in result.values())}/{len(required)} admitted probes matched")
+    print(f"{sum(e['match'] for e in result.values())}/{len(required)} current comparisons matched")
     return int(not all(e["match"] for e in result.values()))
 
 

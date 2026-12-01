@@ -1,6 +1,7 @@
 import argparse
 import ast
 from collections import Counter
+from datetime import datetime
 import difflib
 import fcntl
 import hashlib
@@ -62,7 +63,7 @@ SPEC_CHECKS = {
         "bulk": "billable kg is at least 10",
         "status": "Only paid and cleared shipments contribute",
         "remote": "ordinary per-kg rates are 100, 140, 200 cents",
-        "insurance": "capped at 20000 cents",
+        "insurance": "cap declared_cents at 20000 cents",
         "fuel": "fuel_bp basis points of freight alone",
         "handling": "Handling rates per piece",
         "ranking": "descending total then ascending customer",
@@ -281,7 +282,7 @@ def gates(probes, record=False):
     print("Gates verified:", ", ".join(probes), flush=True)
 
 
-def evidence(records):
+def evidence(records, probe):
     patterns = {
         "truncated reply": lambda t: t["finish_reason"] == "length",
         "truncated output": lambda t: "[truncated " in t["output"],
@@ -293,13 +294,28 @@ def evidence(records):
     }
     out = []
     for i, record in enumerate(records, 1):
-        if record["reward"] == 1.0:
+        if record["reward"] == 1.0 and probe != "b3":
             continue
         details = []
-        for label, condition in patterns.items():
-            turns = [str(t["turn"]) for t in record["turns"] if condition(t)]
-            if turns:
-                details.append(label + " " + ",".join(turns))
+        if record["reward"] == 0.0:
+            for label, condition in patterns.items():
+                turns = [str(t["turn"]) for t in record["turns"] if condition(t)]
+                if turns:
+                    details.append(label + " " + ",".join(turns))
+        if probe == "b3":
+            generation = [t for t in record["turns"] if "/app/program.py /app/input.json /app/output.json" in t["command"]]
+            successful = [t for t in generation if t["rc"] == 0 and not t["timed_out"]]
+            if record["reward"] == 1.0:
+                if not successful:
+                    raise RuntimeError("b3: missing successful output generation")
+                details.append(f"output generation succeeded at turn {successful[-1]['turn']}; final reward 1.0")
+            else:
+                details.append("output generation timed out at turn " + ",".join(str(t["turn"]) for t in generation if t["timed_out"]) + "; no successful generation")
+            last = record["turns"][-1]
+            if "reply truncated" in last["output"]:
+                details.append("last reply truncated")
+            elif "public smoke passed" in last["output"]:
+                details.append("last command passed smoke test")
         details.append(f'{record["finish"]} at turn {len(record["turns"])}')
         out.append(f"trial {i}: " + "; ".join(details))
     return "; ".join(out) or "None"
@@ -352,7 +368,7 @@ def ledger():
                          median_turns=statistics.median(len(r["turns"]) for r in records),
                          median_wall_s=round(statistics.median(r["wall_s"] for r in records), 3),
                          finish=dict(sorted(Counter(r["finish"] for r in records).items())),
-                         failure_modes=evidence(records))
+                         failure_modes=evidence(records, probe))
         else:
             entry.update(solve_rate="untested")
         by_probe[probe] = entry
@@ -431,7 +447,7 @@ def wait_loaded(model):
         time.sleep(min(60, deadline - time.monotonic()))
 
 
-def run(probes, model):
+def run(probes, model, start_before=None):
     ERRORS.mkdir(parents=True, exist_ok=True)
     for probe in probes:
         task = ROOT / "tasks" / probe
@@ -443,9 +459,18 @@ def run(probes, model):
             continue
         raw = RAW / probe
         with (TMP / "difficulty-ladder-trial.lock").open("a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+            while True:
+                if start_before is not None and time.time() >= start_before:
+                    raise RuntimeError(f"{probe}: trial start cutoff reached")
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    time.sleep(10)
             for attempt in range(1, 3):
                 wait_loaded(model)
+                if start_before is not None and time.time() >= start_before:
+                    raise RuntimeError(f"{probe}: trial start cutoff reached")
                 with (ERRORS / f"{probe}-{attempt}.log").open("a") as log:
                     command = [str(HONESTENV), "trial", str(task.relative_to(REPO)), "--base-url", BASE,
                                "--model", model, "--out", str(raw), "--trials", "3"]
@@ -499,6 +524,7 @@ def main():
     parser.add_argument("--record-gates", action="store_true")
     parser.add_argument("--rung", choices=["a", "b"])
     parser.add_argument("--probe", choices=PROBES)
+    parser.add_argument("--start-before", type=datetime.fromisoformat)
     parser.add_argument("--summarize", action="store_true")
     args = parser.parse_args()
     probes = [p for p in PROBES if (not args.rung or p.startswith(args.rung)) and (not args.probe or p == args.probe)]
@@ -509,7 +535,7 @@ def main():
     elif args.summarize:
         update()
     elif args.model:
-        run(probes, args.model)
+        run(probes, args.model, args.start_before.timestamp() if args.start_before else None)
     else:
         parser.error("--model required for trials")
 

@@ -2,6 +2,82 @@
   "b1": {
     "attempts": [
       {
+        "attempt": "confirmation",
+        "context": "fresh",
+        "prompt": {
+          "bytes": 650,
+          "sha256": "78960b614b87ae87b3d10e6c40a140f857bf8b0130991ee969dc0a856209e501"
+        },
+        "implementation": {
+          "bytes": 2183,
+          "sha256": "1e02fb370380baae0d716d97adcaf72fb418131b00519539e3badd608a2dff32"
+        },
+        "inputs": {
+          "SPEC.md": {
+            "bytes": 1955,
+            "sha256": "256d4b1db862efb28e3957937dccb1adcd70e0b994faf5eb0f7ab9b1592fc6e7"
+          },
+          "input.json": {
+            "bytes": 36201711,
+            "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+          },
+          "instruction.md": {
+            "bytes": 464,
+            "sha256": "bfc56b3144c021fe304a666c293d5230a7755b87754819552888c6e07c1a56ad"
+          }
+        },
+        "outputs": {
+          "visible": {
+            "input": {
+              "bytes": 36201711,
+              "sha256": "db60dd86394486267d45176f5e32635a2b4946851cdc5ed5c4b6f5302ae43771"
+            },
+            "reference": {
+              "bytes": 1442,
+              "sha256": "5b4a7e00b50c93413f7818636b386365052c823d5fdbfa136e51af6c833e1deb"
+            },
+            "independent": {
+              "bytes": 1442,
+              "sha256": "5b4a7e00b50c93413f7818636b386365052c823d5fdbfa136e51af6c833e1deb"
+            },
+            "match": true
+          },
+          "hidden": {
+            "input": {
+              "bytes": 1363,
+              "sha256": "4d06ebf7f6576117305b0850d13fe8f2260e35af8b8c8726c7e7928d26aaefed"
+            },
+            "reference": {
+              "bytes": 1083,
+              "sha256": "d49b43f963bb3b199fa0d6a14f3858cda4ca0ebf694d991d1abe6cb0d47c396e"
+            },
+            "independent": {
+              "bytes": 1083,
+              "sha256": "d49b43f963bb3b199fa0d6a14f3858cda4ca0ebf694d991d1abe6cb0d47c396e"
+            },
+            "match": true
+          },
+          "smoke": {
+            "input": {
+              "bytes": 172,
+              "sha256": "9b118596f31d67487b26ed701161e436accb25d7fd074e45f080326d96d78d48"
+            },
+            "reference": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "independent": {
+              "bytes": 406,
+              "sha256": "be6f8ba00014e0b2af1ba90b358ee428ce98fac4fbe8ef96c33fb188b1c3faca"
+            },
+            "match": true
+          }
+        },
+        "match": true
+      }
+    ],
+    "superseded_attempts": [
+      {
         "attempt": "attempt-1",
         "context": "fresh",
         "prompt": {
@@ -248,7 +324,7 @@
         "match": false
       }
     ],
-    "match": false
+    "match": true
   },
   "b3": {
     "attempts": [
