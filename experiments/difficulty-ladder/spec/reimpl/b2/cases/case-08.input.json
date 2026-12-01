@@ -1,0 +1,1 @@
+{"pattern":"^[\\d\\s_]+\\W\\D\\S$","queries":[{"mode":"full","text":"2_ \t!a!"},{"mode":"full","text":"12!1x"},{"mode":"search","text":"abc"}]}

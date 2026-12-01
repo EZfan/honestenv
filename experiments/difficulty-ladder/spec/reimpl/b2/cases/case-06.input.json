@@ -1,0 +1,1 @@
+{"pattern":"(^|$)","queries":[{"mode":"search","text":"abc"},{"mode":"full","text":"abc"},{"mode":"full","text":""}]}

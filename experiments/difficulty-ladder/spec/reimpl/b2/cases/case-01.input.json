@@ -1,0 +1,1 @@
+{"pattern":"^(a|ab)+b$","queries":[{"mode":"search","text":"abab"},{"mode":"full","text":"aaab"},{"mode":"search","text":"aaba"}]}

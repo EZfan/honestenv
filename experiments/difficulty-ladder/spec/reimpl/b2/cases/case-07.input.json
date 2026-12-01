@@ -1,0 +1,1 @@
+{"pattern":"(a|)(b)?","queries":[{"mode":"search","text":""},{"mode":"full","text":"b"},{"mode":"search","text":"ba"}]}

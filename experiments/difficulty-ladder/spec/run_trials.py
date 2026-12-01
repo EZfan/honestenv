@@ -32,7 +32,6 @@ PROBES = {
     "b3": ("B", "Spreadsheet evaluator", "sheet"),
 }
 UNTESTED_REASONS = {
-    "b2": "model run interrupted by host restart; recovery pending",
     "b3": "model run interrupted by host restart; recovery pending",
 }
 HEADER = ("| Rung | Probe | Task | Lever (reference source lines) | Reference lines | "
