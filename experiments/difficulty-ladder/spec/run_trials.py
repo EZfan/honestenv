@@ -31,9 +31,6 @@ PROBES = {
     "b2": ("B", "Pattern matcher", "pattern"),
     "b3": ("B", "Spreadsheet evaluator", "sheet"),
 }
-UNTESTED_REASONS = {
-    "b3": "model run interrupted by host restart; recovery pending",
-}
 HEADER = ("| Rung | Probe | Task | Lever (reference source lines) | Reference lines | "
           "Solve rate | ≤ 2/3 | Median turns | Finish distribution | Median wall s | Failure evidence |")
 DIVIDER = "| --- | --- | --- | --- | ---: | --- | --- | ---: | --- | ---: | --- |"
@@ -102,7 +99,7 @@ def calculate():
         folder = HERE / "records" / probe
         paths = sorted(folder.glob("trial-*.json"))
         if not paths:
-            reason = UNTESTED_REASONS.get(probe, gates.get(probe, {}).get("reason", "not yet measured"))
+            reason = gates.get(probe, {}).get("reason", "not yet measured")
             row.update(status="untested", reason=reason)
         else:
             if len(paths) > 3 or [p.name for p in paths] != [f"trial-{i}.json" for i in range(1, len(paths)+1)]:
@@ -123,7 +120,7 @@ def calculate():
                 raise ValueError(f"{probe}: incomplete or invalid trial")
             if len(paths) != 3:
                 row.update(status="untested", completed_trials=len(paths),
-                           reason=f"{len(paths)}/3 complete; " + UNTESTED_REASONS.get(probe, "measurement pending"),
+                           reason=f"{len(paths)}/3 complete; measurement pending",
                            record_sha256={p.name: digest(p) for p in paths})
                 summary[probe] = row
                 continue

@@ -11,11 +11,13 @@
 
 ## Findings
 
-All three A probes, B1 and B2 are below the admission threshold. All nine A trials and all three B2 trials exhausted the budget without executing a command; every reply was truncated. Each B1 trial read the visible fixtures in turn 1 and was truncated in turns 2–30. These failures do not establish that required file assembly caused the failure: no source-writing command was executed. B3 is not yet measured.
+All six probes are below the admission threshold: both A and B solved 0/9 trials. Every trial reached the 30-turn limit. Across the 540 turns, 537 replies were truncated and the three executed commands were the B1 fixture reads in turn 1 (one per trial). No source-writing command was executed. Thus the longer reference sources did not yield an observed difference between rungs, and the results do not establish file assembly as the cause of failure.
+
+Following the host restart, only B2 and B3 needed to be rerun; their six complete replacement records were archived individually from persistent raw storage. No partial or lost pre-restart record was scored. All six registered probes have three complete archived trials; none is untested.
 
 ## Independent implementation check
 
-Five fresh-context workers received only their probe specification and visible input/output bytes. Their archived source was run without editing against all registered cases, including those not included in the prompt. Matches: A1 10/10, A2 5/5, A3 5/5, B1 16/16, B2 13/13 (49/49 total). The exact prompts, implementations, input and output bytes are in `reimpl/`; `reimpl.json` records the SHA-256 digests and matching outcomes. Replay with `python experiments/difficulty-ladder/spec/reimpl/replay.py --verify-only`.
+Six fresh-context workers received only their probe specification and visible input/output bytes. Their archived source was run without editing against all registered cases, including those not included in the prompt. Matches: A1 10/10, A2 5/5, A3 5/5, B1 16/16, B2 13/13, B3 8/8 (57/57 total). The exact prompts, implementations, input and output bytes are in `reimpl/`; `reimpl.json` records the SHA-256 digests and matching outcomes. Replay with `python experiments/difficulty-ladder/spec/reimpl/replay.py --verify-only`.
 
 ## Next levers
 
