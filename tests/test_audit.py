@@ -482,6 +482,29 @@ class VerifierIsolationTests(unittest.TestCase):
             self.assertEqual((result['status'], result['passed']), ('error', False))
             self.assertIn('test.sh', result['evidence'])
 
+    def test_must_reject_uses_separate_verifier(self):
+        import time
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from honestenv.runner import NopCase, _docker_case
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'tests').mkdir()
+            (root / 'tests/test.sh').write_text('echo 0 > /logs/verifier/reward.txt')
+            (root / 'task.toml').write_text('[verifier]\nenvironment_mode = "separate"\n')
+            runner = MagicMock()
+            ok = SimpleNamespace(returncode=0, stdout='0', stderr='')
+            runner.run.return_value = runner.cp.return_value = runner.rm.return_value = ok
+            runner.exec.return_value = ok
+            result = _docker_case(runner, SimpleNamespace(root=root), NopCase(), 'tag', 10, 1, time.monotonic()+30, 'none')
+            self.assertEqual((result['status'], result['containers'], result['details']['mode']), ('checked', 2, 'separate'))
+            agent, verifier = [call.args[1] for call in runner.run.call_args_list]
+            self.assertEqual(verifier, agent + '-verifier')
+            runner.copy_app.assert_called_once_with(agent, verifier)
+            self.assertEqual(runner.copy_tests.call_args.args[1], verifier)
+            scorings = [c.args[0] for c in runner.exec.call_args_list if c.args[1] == ['bash', '/tests/test.sh']]
+            self.assertEqual(scorings, [verifier])
+
     def test_copy_tests_clears_and_detects_mismatch(self):
         import io
         import tarfile

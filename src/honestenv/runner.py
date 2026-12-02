@@ -286,7 +286,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             effective = config.get('environment_mode', 'separate' if 'environment' in config else 'shared')
             if effective not in ('separate', 'shared'):
                 raise ValueError(f'unknown verifier environment_mode: {effective}')
-            mode = 'separate' if case.label == 'must-accept' and effective == 'separate' else 'same-container'
+            mode = 'separate' if effective == 'separate' else 'same-container'
             result['details'].update(declared_mode=declared, mode=mode)
             # A named container can be removed even if docker run itself times out.
             created = True
@@ -451,7 +451,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         raise ValueError('output state must be outside audited packages')
     network = 'bridge' if allow_network else 'none'
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '3-docker-verifier-isolation', 'seed': seed, 'network': network,
+                'tier': tier, 'version': __version__, 'plan_version': '4-fresh-verifier-each-case', 'seed': seed, 'network': network,
                 'profile': profile_identity()}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
