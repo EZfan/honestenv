@@ -65,7 +65,7 @@ When `artifacts` is empty, probes can derive up to three candidates from backtic
 
 ## Resume and costs
 
-`--resume` reuses compatible checked results and retries unfinished work. Identity includes task paths and content hashes, normalized tier, tool version and plan version. Docker/full identity also includes seed and network; a mismatch or malformed state exits 2. Docker results also check the repeat count before reuse. Static's `static` and `fast` share the normalized `fast` identity; seed and network do not affect static identity.
+`--resume` reuses compatible checked results and retries unfinished work. Identity includes task paths and content hashes, normalized tier, tool version, plan version and [quality profile](quality-profile.md) identity (name, version and digest). State files created before the profile was recorded cannot resume: they exit 2 with `resume state does not match task and plan`. Docker/full identity also includes seed and network; a mismatch or malformed state exits 2. Docker results also check the repeat count before reuse. Static's `static` and `fast` share the normalized `fast` identity; seed and network do not affect static identity.
 
 Docker/full `summary.packages` records per-package `build_s`; `summary.totals` records `build_s`, `solve_s`, `verify_s`, `containers`, `wall_s`, `judgment_changes`, and `runtime_anomalies`. These are measurements of that invocation and retained results, not a guarantee of future cost.
 

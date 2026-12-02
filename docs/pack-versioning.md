@@ -9,7 +9,7 @@ honestenv freeze packs/vertical_sql_factory --revise --reason "Correct the verif
 honestenv retract packs/vertical_sql_factory TASK_ID --reason "Invalid task" --date 2026-11-30
 ```
 
-`FREEZE.json` has schema version `schema`, pack directory name `pack`, `version`, `frozen_on`, `honestenv_version`, and `generator` provenance (or null). `tasks` maps task IDs to hashes of their canonical file-hash maps; `files` maps `<task-id>/<task-relative-path>` to SHA-256 hashes. `.DS_Store`, `__pycache__` contents and `*.pyc` files are excluded. `revisions` records each new and previous version, date, reason and changed task IDs; `retracted` records task ID, date and reason. Dates default to today and can be supplied for reproducibility.
+`FREEZE.json` has schema version `schema`, pack directory name `pack`, `version`, `frozen_on`, `honestenv_version`, and `generator` provenance (or null). `tasks` maps task IDs to hashes of their canonical file-hash maps; `files` maps `<task-id>/<task-relative-path>` to SHA-256 hashes. `.DS_Store`, `__pycache__` contents and `*.pyc` files are excluded. `revisions` records each new and previous version, date, reason and changed task IDs; `retracted` records task ID, date and reason. Dates default to today and can be supplied for reproducibility. New and revised manifests record `quality_profile` (name, version and digest); older manifests without this field remain valid.
 
 Verify before using a pack. If task files change, verification reports the differences and another freeze requires `--revise`, a reason and a new version. Retraction is recorded once per task and does not remove files. The SQL dataset builder skips retracted tasks and reports them to stderr.
 

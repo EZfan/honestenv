@@ -49,6 +49,8 @@ def _date(value):
 
 
 def freeze(pack_dir, version, date=None, *, revise=None, reason=None):
+    from .profile import profile_identity
+
     root = Path(pack_dir)
     if not version or not version.strip():
         raise ValueError('version must not be empty')
@@ -65,7 +67,7 @@ def freeze(pack_dir, version, date=None, *, revise=None, reason=None):
         if version == data['version'] or not reason or not reason.strip():
             raise ValueError('revision requires a different version and a non-empty reason')
         data['revisions'].append(dict(version=version, previous_version=data['version'], date=date, reason=reason, changed=changed))
-        data.update(version=version, frozen_on=date, honestenv_version=__version__, tasks=tasks, files=files)
+        data.update(version=version, frozen_on=date, honestenv_version=__version__, quality_profile=profile_identity(), tasks=tasks, files=files)
         _write(root, data)
         return 'revised'
     lineage = root / 'lineage.json'
@@ -73,7 +75,7 @@ def freeze(pack_dir, version, date=None, *, revise=None, reason=None):
     if lineage.exists():
         source = json.loads(lineage.read_text(encoding='utf-8'))
         generator = {k: source.get(k) for k in ('generator', 'generator_version', 'seed', 'count_requested')}
-    data = dict(schema=1, pack=root.name, version=version, frozen_on=date, honestenv_version=__version__, generator=generator, tasks=tasks, files=files, revisions=[], retracted=[])
+    data = dict(schema=1, pack=root.name, version=version, frozen_on=date, honestenv_version=__version__, quality_profile=profile_identity(), generator=generator, tasks=tasks, files=files, revisions=[], retracted=[])
     _write(root, data)
     return 'frozen'
 
