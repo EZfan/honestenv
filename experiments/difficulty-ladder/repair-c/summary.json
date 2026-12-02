@@ -1,0 +1,185 @@
+{
+  "c1": {
+    "task": "Rainfall station report",
+    "source_lines": 365,
+    "defects": 10,
+    "diff_lines": 19,
+    "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "fcc1022a240494e3f33f5066649d5799f29e89d022aef172041a52b1017f3c9e",
+      "trial-2.json": "c602870597765e09a9194a3c9f4527f2488726ce3b162decd4eb470adf9db1c1",
+      "trial-3.json": "edd8a2190e26ca3552f4d8e97e51519f642a9faaa02bd8a62c395d75dcc40698"
+    },
+    "solved": 0,
+    "solve_rate": "0/3",
+    "admitted": true,
+    "median_turns": 30,
+    "median_wall_s": 377.825,
+    "finish": {
+      "max-turns": 3
+    },
+    "replies_cut": 0,
+    "failure_evidence": "T1: truncated command output at 2,6, file inspection at 1,2,3,4,5,6, identical command at 14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0; T2: truncated command output at 2,6, file inspection at 1,2,3,4,5,6, identical command at 14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0; T3: truncated command output at 2,6, file inspection at 1,2,3,4,5,6, identical command at 14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0",
+    "first_command_difference_turn": null,
+    "trials": [
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 396.8075937499998,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": null,
+        "longest_identical_run": 17,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      },
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 367.27819387499994,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": null,
+        "longest_identical_run": 17,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      },
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 377.82490504199995,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": null,
+        "longest_identical_run": 17,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      }
+    ]
+  },
+  "c2": {
+    "task": "Gallery session report",
+    "source_lines": 261,
+    "defects": 15,
+    "diff_lines": 24,
+    "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "277268df0d96e181efe47d3da64fe2bc978d88a671b5637ba10221637449fef6",
+      "trial-2.json": "d014633d69f0666556ce11d43ce6d90bdb6f17b60dc4d59a120c5d008fe0e0d5",
+      "trial-3.json": "da91eee5fcd05bd4f15f77fde20e65f40f4607ab988066972d3ae6dd55887810"
+    },
+    "solved": 3,
+    "solve_rate": "3/3",
+    "admitted": false,
+    "median_turns": 9,
+    "median_wall_s": 104.025,
+    "finish": {
+      "done": 3
+    },
+    "replies_cut": 0,
+    "failure_evidence": "T1: truncated command output at 2, file inspection at 1,2,3,4,7,8, file writes at 5, done at 9; reward 1.0; T2: truncated command output at 2, file inspection at 1,2,3,4,7,8, file writes at 5, done at 9; reward 1.0; T3: truncated command output at 2, file inspection at 1,2,3,4,7,8, file writes at 5, done at 9; reward 1.0",
+    "first_command_difference_turn": null,
+    "trials": [
+      {
+        "reward": 1.0,
+        "finish": "done",
+        "turns": 9,
+        "wall_s": 113.60541358299997,
+        "first_file_write": 5,
+        "first_successful_file_write": 5,
+        "first_program_run": 7,
+        "longest_identical_run": 1,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      },
+      {
+        "reward": 1.0,
+        "finish": "done",
+        "turns": 9,
+        "wall_s": 103.98504220899986,
+        "first_file_write": 5,
+        "first_successful_file_write": 5,
+        "first_program_run": 7,
+        "longest_identical_run": 1,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      },
+      {
+        "reward": 1.0,
+        "finish": "done",
+        "turns": 9,
+        "wall_s": 104.02532437499985,
+        "first_file_write": 5,
+        "first_successful_file_write": 5,
+        "first_program_run": 7,
+        "longest_identical_run": 1,
+        "invalid_markup_turns": [],
+        "replies_cut": 0
+      }
+    ]
+  },
+  "c3": {
+    "task": "Bicycle network report",
+    "source_lines": 356,
+    "defects": 15,
+    "diff_lines": 24,
+    "reference_lines": 13,
+    "records_sha256": {
+      "trial-1.json": "25d5d0b1ea9ad0fe71881b49cef165849b271a839fbb3da0fe2932b576fb24e3",
+      "trial-2.json": "63c6a4341fc48cb63149bf6e479cf377c5d3a68f14432426d4c0909f32c73592",
+      "trial-3.json": "65605a754c4838f7afa0ee8b0193d8aeaab5d27210afeb7a480bf6e3e5e3c4e2"
+    },
+    "solved": 0,
+    "solve_rate": "0/3",
+    "admitted": true,
+    "median_turns": 30,
+    "median_wall_s": 348.153,
+    "finish": {
+      "max-turns": 3
+    },
+    "replies_cut": 3,
+    "failure_evidence": "T1: 2048-token truncation at 6, truncated command output at 2, command timeout at 8, nonzero command exit at 8, file inspection at 1,2,3,4,5,9, identical command at 14,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0; T2: 2048-token truncation at 6, truncated command output at 2, command timeout at 8, nonzero command exit at 8, file inspection at 1,2,3,4,5,9, identical command at 14,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0; T3: 2048-token truncation at 6, truncated command output at 2, command timeout at 8, nonzero command exit at 8, file inspection at 1,2,3,4,5,9, identical command at 14,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30, max-turns at 30; reward 0.0",
+    "first_command_difference_turn": null,
+    "trials": [
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 365.14550254200003,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": 8,
+        "longest_identical_run": 15,
+        "invalid_markup_turns": [],
+        "replies_cut": 1
+      },
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 348.15340545900017,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": 8,
+        "longest_identical_run": 15,
+        "invalid_markup_turns": [],
+        "replies_cut": 1
+      },
+      {
+        "reward": 0.0,
+        "finish": "max-turns",
+        "turns": 30,
+        "wall_s": 348.12852616699956,
+        "first_file_write": null,
+        "first_successful_file_write": null,
+        "first_program_run": 8,
+        "longest_identical_run": 15,
+        "invalid_markup_turns": [],
+        "replies_cut": 1
+      }
+    ]
+  }
+}

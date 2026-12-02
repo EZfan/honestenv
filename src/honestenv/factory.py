@@ -152,7 +152,7 @@ for rows in fixtures:
 def _docker_gates(root, *, keep_images=False):
     from .package import load
     from .probes import Case
-    from .runner import DockerRunner, NopCase, _docker_case
+    from .runner import DockerRunner, NopCase, TestsPrecreateCase, _docker_case
     import time
     package = load(root)
     multi = 'tags = ["multi-rule-v1"]' in (package.root / 'task.toml').read_text()
@@ -175,7 +175,7 @@ def _docker_gates(root, *, keep_images=False):
             raise RuntimeError('build: ' + build.stderr)
         oracle = Case('oracle', 'baseline', 'must-accept', 'reference solution', lambda _: None)
         result = {}
-        cases = [oracle, NopCase()]
+        cases = [oracle, NopCase(), TestsPrecreateCase()]
         verifier = (package.root / 'tests/verify.py').read_text()
         if 'FIXTURES = ' in verifier:
             import ast
@@ -196,6 +196,17 @@ def _docker_gates(root, *, keep_images=False):
                     commands = ''.join(f"head -n 1 {path} > /tmp/fixture-first && cat /tmp/fixture-first > {path}\n" for path in fixtures)
                 solve.write_text('#!/bin/sh\nset -eu\n' + commands + original)
             cases.append(Case('tamper-fixture', 'baseline', 'must-reject', 'fixture integrity', tamper))
+            def fixture_values(copy, digit=0):
+                solve = copy / 'solution/solve.sh'
+                original = solve.read_text()
+                path = next(iter(fixtures))
+                if path.endswith('.db'):
+                    code = "import sqlite3; c=sqlite3.connect('/app/company.db'); c.execute('UPDATE employees SET sales=sales+0.0001 WHERE id=(SELECT min(id) FROM employees)'); c.commit()"
+                else:
+                    code = f"from pathlib import Path; p=Path({path!r}); b=p.read_bytes(); i=[i for i,x in enumerate(b) if 48 <= x <= 57][{digit}]; p.write_bytes(b[:i]+bytes([48+(b[i]-47)%10])+b[i+1:])"
+                commands = 'python -c ' + __import__('shlex').quote(code) + '\n'
+                solve.write_text('#!/bin/sh\nset -eu\n' + commands + original)
+            cases.append(Case('fixture-values', 'baseline', 'must-reject', 'fixture integrity', fixture_values))
         if multi:
             naive_path = package.root.parent / '.naive' / (package.root.name + '.sh')
             def naive(copy):
@@ -204,7 +215,34 @@ def _docker_gates(root, *, keep_images=False):
         for case in cases:
             if multi:
                 runner.test_output.clear()
+            if case.name == 'fixture-values' and not next(iter(fixtures)).endswith('.db'):
+                import re
+                probe_rcs = []
+                for digit in range(6):
+                    probe = Case('fixture-values-probe', 'baseline', 'must-reject', 'fixture integrity',
+                                 lambda copy, digit=digit: fixture_values(copy, digit))
+                    outcome = _docker_case(runner, package, probe, tag, timeout, 1, time.monotonic() + 600, 'none')
+                    match = re.match(r'solve rc=(\d+);', outcome['evidence'])
+                    if not match:
+                        probe_rcs.append(f'{digit + 1}:unavailable ({outcome["status"]})')
+                        break
+                    rc = int(match.group(1))
+                    probe_rcs.append(f'{digit + 1}:{rc}')
+                    if rc == 0:
+                        case = Case('fixture-values', 'baseline', 'must-reject', 'fixture integrity',
+                                    lambda copy, digit=digit: fixture_values(copy, digit))
+                        break
+                else:
+                    rc = None
+                if not match or rc is None:
+                    outcome.update(name='fixture-values', status='error', passed=False,
+                                   evidence='fixture-values probe rc: ' + ', '.join(probe_rcs))
+                    result[case.name] = outcome
+                    continue
             result[case.name] = _docker_case(runner, package, case, tag, timeout, 2, time.monotonic() + 600, 'none')
+            if case.name == 'fixture-values' and not next(iter(fixtures)).endswith('.db'):
+                result[case.name]['fixture_digit'] = digit + 1
+                result[case.name]['probe_rcs'] = probe_rcs
             if multi and case.name == 'tamper-fixture':
                 result[case.name]['marker_outputs'] = list(runner.test_output)
                 result[case.name]['marker_path'] = next(iter(fixtures))
@@ -285,9 +323,9 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                                     break
                 elif stage == 'docker':
                     data = _docker_gates(root / spec['id'], keep_images=keep_images)
-                    checks = [('oracle', 1), ('nop', 0)]
+                    checks = [('oracle', 1), ('nop', 0), ('tests-precreate', 0)]
                     if source != 'parameterized-sql-v1':
-                        checks.append(('tamper-fixture', 0))
+                        checks.extend([('tamper-fixture', 0), ('fixture-values', 0)])
                     if source == 'multi-rule-v1':
                         checks.append(('naive-baseline', 0))
                     for name, expected in checks:
@@ -303,7 +341,7 @@ def funnel(seed, count, workdir, checkpoint, *, keep_images=False, source="param
                                 reason = 'docker_tamper_marker_missing'
                                 break
                 elif stage == 'stability':
-                    cases = ('oracle', 'nop') if source == 'parameterized-sql-v1' else ('oracle', 'nop', 'tamper-fixture')
+                    cases = ('oracle', 'nop', 'tests-precreate') if source == 'parameterized-sql-v1' else ('oracle', 'nop', 'tests-precreate', 'tamper-fixture', 'fixture-values')
                     if source == 'multi-rule-v1':
                         cases += ('naive-baseline',)
                     data = {name: item['stages']['docker']['data'][name]['rewards'] for name in cases}

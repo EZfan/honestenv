@@ -66,13 +66,59 @@ class ReviewGateTests(unittest.TestCase):
                 if case.name == 'tamper-fixture':
                     self.assertIn('head -n 1 /app/access.log', script)
                     self.assertLess(script.index('head -n 1'), script.index('awk '))
-                seen.append(case.name)
+                if case.name != 'fixture-values-probe':
+                    seen.append(case.name)
                 reward = 1 if case.name == 'oracle' else 0
                 return {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]}
             with patch('honestenv.runner.DockerRunner', FakeRunner), patch('honestenv.runner._docker_case', side_effect=fake_case):
                 result = factory._docker_gates(root)
-            self.assertEqual(seen, ['oracle', 'nop', 'tamper-fixture'])
+            self.assertEqual(seen, ['oracle', 'nop', 'tests-precreate', 'tamper-fixture', 'fixture-values'])
             self.assertEqual(result['tamper-fixture']['rewards'], [0, 0])
+
+    def test_fixture_values_probes_digits(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from honestenv import factory
+        import shutil
+        with tempfile.TemporaryDirectory() as tmp:
+            root = factory.materialize(next(factory.generate(23, 40, 'text-log-v1')), Path(tmp) / 'task')
+            class FakeRunner:
+                def build(self, *args): return SimpleNamespace(returncode=0, stderr='')
+                def rm(self, *args, **kwargs): return SimpleNamespace(returncode=0)
+            for successful in (2, None):
+                probes = []
+                selected = []
+                def fake_case(runner, package, case, tag, timeout, repeats, deadline, network):
+                    copy = Path(tmp) / 'copy'
+                    if copy.exists():
+                        shutil.rmtree(copy)
+                    shutil.copytree(package.root, copy)
+                    case.setup(copy)
+                    script = (copy / 'solution/solve.sh').read_text()
+                    if case.name == 'fixture-values-probe':
+                        digit = len(probes)
+                        probes.append(digit)
+                        self.assertIn(f'][{digit}]', script)
+                        self.assertEqual(repeats, 1)
+                        rc = 0 if digit == successful else 1
+                    else:
+                        rc = 0
+                        if case.name == 'fixture-values':
+                            selected.append(script)
+                            self.assertEqual(repeats, 2)
+                    return {'status': 'checked', 'reward': 0, 'rewards': [0] * repeats,
+                            'evidence': f'solve rc={rc};', 'test_rcs': [0] * repeats}
+                with patch('honestenv.runner.DockerRunner', FakeRunner), patch('honestenv.runner._docker_case', side_effect=fake_case):
+                    result = factory._docker_gates(root)['fixture-values']
+                if successful is not None:
+                    self.assertEqual(probes, [0, 1, 2])
+                    self.assertIn('][2]', selected[0])
+                    self.assertEqual((result['status'], result['reward'], result['fixture_digit']), ('checked', 0, 3))
+                else:
+                    self.assertEqual(probes, list(range(6)))
+                    self.assertEqual(result['status'], 'error')
+                    self.assertEqual(result['evidence'], 'fixture-values probe rc: 1:1, 2:1, 3:1, 4:1, 5:1, 6:1')
+                    self.assertFalse(selected)
 
     def test_missing_eval_template_is_violation(self):
         from honestenv import factory
@@ -89,7 +135,7 @@ class ReviewGateTests(unittest.TestCase):
         from types import SimpleNamespace
         from honestenv import factory
         def gates(*args, **kwargs):
-            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tamper-fixture', 0)]}
+            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('fixture-values', 0), ('tamper-fixture', 0)]}
         with tempfile.TemporaryDirectory() as tmp, patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), patch.object(factory, '_docker_gates', side_effect=gates):
             for source, seed in [('text-log-v1', 23), ('csv-transform-v1', 29)]:
                 state = factory.funnel(seed, 40, Path(tmp)/source, Path(tmp)/(source+'.json'), source=source)
@@ -129,7 +175,7 @@ class ReviewGateTests(unittest.TestCase):
         from types import SimpleNamespace
         from honestenv import factory
         def gate(*args, **kwargs):
-            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tamper-fixture', 1)]}
+            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('fixture-values', 0), ('tamper-fixture', 1)]}
         with tempfile.TemporaryDirectory() as tmp, patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), patch.object(factory, '_docker_gates', side_effect=gate):
             state = factory.funnel(23, 2, Path(tmp)/'tasks', Path(tmp)/'checkpoint.json', source='text-log-v1')
         self.assertEqual([i['reason'] for i in state['items']], ['docker_tamper_failed'] * 2)
