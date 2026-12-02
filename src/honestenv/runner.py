@@ -216,7 +216,13 @@ class DockerRunner:
                 if str(path) == '.':
                     continue
                 if member.isfile() or member.islnk():
-                    actual[str(path)] = ('file', tar.extractfile(member).read())
+                    try:
+                        stream = tar.extractfile(member)
+                    except KeyError as error:
+                        raise RuntimeError(f'tests integrity mismatch: {path}') from error
+                    if stream is None:
+                        raise RuntimeError(f'tests integrity mismatch: {path}')
+                    actual[str(path)] = ('file', stream.read())
                 elif member.issym():
                     actual[str(path)] = ('link', member.linkname)
                 elif not member.isdir():
@@ -288,8 +294,8 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             result['solve_s'] = time.monotonic() - t
             result['evidence'] = f'solve rc={solve.returncode}; {solve.stderr}'
             if mode == 'separate':
-                checked(runner.run(tag, verifier, timeout), 'run verifier')
                 verifier_created = True
+                checked(runner.run(tag, verifier, timeout), 'run verifier')
                 result['containers'] = 2
                 runner.copy_app(cid, verifier)
             else:
@@ -331,7 +337,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
         for container in ([verifier] if verifier_created else []) + ([cid] if created else []):
             try:
                 removed = runner.rm(container, timeout)
-                if removed.returncode:
+                if removed.returncode and 'No such container' not in removed.stderr:
                     result['status'] = 'error'
                     result['evidence'] += '; container cleanup failed: ' + removed.stderr
             except (OSError, subprocess.TimeoutExpired):

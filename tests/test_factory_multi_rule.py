@@ -222,6 +222,21 @@ class MultiRuleTests(unittest.TestCase):
                 self.assertIsNotNone(state['items'][0]['reason'])
                 self.assertFalse(state['items'][0]['stages']['docker']['passed'])
 
+    def test_funnel_rejects_fixture_values_error(self):
+        data = {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward],
+                       'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in
+                [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('tamper-fixture', 0), ('fixture-values', 0), ('naive-baseline', 0)]}
+        data['tamper-fixture'].update(marker_path='/app/input.csv',
+                                     marker_outputs=['FIXTURE_MISMATCH /app/input.csv'] * 2)
+        data['fixture-values'].update(status='error', evidence='fixture-values probe rc: 1:unavailable (timeout)')
+        with tempfile.TemporaryDirectory() as tmp, \
+             patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), \
+             patch.object(factory, '_docker_gates', return_value=data) as docker:
+            state = factory.funnel(31, 1, Path(tmp) / 'tasks', Path(tmp) / 'checkpoint', source='multi-rule-v1')
+        docker.assert_called_once()
+        self.assertEqual(state['items'][0]['reason'], 'docker_fixture-values_failed:error')
+        self.assertFalse(state['items'][0]['stages']['docker']['passed'])
+
     def test_funnel_rejects_nondispositive_rule(self):
         original = factory.materialize
         def fake_materialize(spec, path):

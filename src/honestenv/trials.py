@@ -157,8 +157,8 @@ def run_trials(args):
                 if command and n and len(result["turns"]) >= n and all(t["command"] == command and t["output"] == record["output"] for t in result["turns"][-n:]):
                     result["finish"] = "repeated"
                     break
-            checked(runner.run(tag, verifier, 60), 'run verifier')
             verifier_created = True
+            checked(runner.run(tag, verifier, 60), 'run verifier')
             runner.copy_app(cid, verifier)
             runner.copy_tests(root / 'tests', verifier, 60)
             checked(runner.exec(verifier, ['chmod', '+x', '/tests/test.sh'], 60), 'chmod')
@@ -180,7 +180,7 @@ def run_trials(args):
             for container in ([verifier] if verifier_created else []) + ([cid] if created else []):
                 try:
                     removed = runner.rm(container, 60)
-                    if removed.returncode:
+                    if removed.returncode and 'No such container' not in removed.stderr:
                         raise RuntimeError(removed.stderr)
                 except Exception as error:
                     result['status'] = 'error'

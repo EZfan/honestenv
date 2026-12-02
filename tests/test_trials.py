@@ -1,5 +1,6 @@
 import json
 import io
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -210,6 +211,46 @@ class TrialTests(unittest.TestCase):
             code, record = self.run_script([])
         self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
         self.assertIn('no such user', record['error'])
+
+    def test_failed_verifier_start_is_cleaned_up(self):
+        run = self.runner.run
+
+        def fail_verifier(*args):
+            result = run(*args)
+            if len([call for call in self.runner.calls if call[0] == 'run']) == 2:
+                raise subprocess.TimeoutExpired('docker run', 60)
+            return result
+
+        with patch.object(self.runner, 'run', side_effect=fail_verifier):
+            code, record = self.run_script(['DONE'])
+        self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
+        verifier = [args[1] for method, args in self.runner.calls if method == 'run'][1]
+        self.assertIn(('rm', (verifier, 60, {})), self.runner.calls)
+        self.assertEqual(record['error'], str(subprocess.TimeoutExpired('docker run', 60)))
+
+    def test_verifier_not_created_is_already_clean(self):
+        run, rm = self.runner.run, self.runner.rm
+        verifier = None
+
+        def fail_verifier(*args):
+            nonlocal verifier
+            result = run(*args)
+            if len([call for call in self.runner.calls if call[0] == 'run']) == 2:
+                verifier = args[1]
+                result.returncode, result.stderr = 1, 'start failed'
+            return result
+
+        def remove(name, *args, **kwargs):
+            result = rm(name, *args, **kwargs)
+            if name == verifier:
+                result.returncode, result.stderr = 1, f'Error response from daemon: No such container: {name}'
+            return result
+
+        with patch.object(self.runner, 'run', side_effect=fail_verifier), patch.object(self.runner, 'rm', side_effect=remove):
+            code, record = self.run_script(['DONE'])
+        self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
+        self.assertIn(('rm', (verifier, 60, {})), self.runner.calls)
+        self.assertEqual(record['error'], 'run verifier: start failed')
 
 
 class ProxyTests(unittest.TestCase):
