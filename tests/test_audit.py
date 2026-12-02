@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from honestenv.runner import audit
+from honestenv.runner import audit, _stability_summary, _timing_summary
 from honestenv.profile import quality_profile
 from honestenv.types import GateReport
 import honestenv.cli as cli
@@ -111,12 +111,69 @@ class DockerAuditTests(unittest.TestCase):
             state = audit(self.task, self.state, tier='docker', repeats=2)
             result = next(iter(state['results'].values()))
             self.assertFalse(result['passed'])
-            self.assertEqual(state['summary']['totals']['judgment_changes'], 1)
-            self.assertEqual(state['summary']['totals']['runtime_anomalies'], 1)
-            audit(self.task, self.state, tier='docker', repeats=2, resume=True)
+            self.assertEqual(len(result['verify_s_each']), 2)
+            totals = state['summary']['totals']
+            self.assertEqual(totals['judgment_changes'], 1)
+            self.assertEqual(totals['runtime_anomalies'], 1)
+            self.assertEqual(totals['stability'], dict(
+                repeats=2, judged_cases=1, changed_cases=0, consistent_cases=1,
+                valid_scorings=2, p_upper=1 - 0.05 ** (1 / 2), reason=None))
+            resumed = audit(self.task, self.state, tier='docker', repeats=2, resume=True)
+            self.assertEqual(resumed['summary']['totals']['stability'], totals['stability'])
+            self.assertEqual(resumed['summary']['totals']['timing'], totals['timing'])
             self.assertEqual(fake.build.call_count, 1)
             calls = [call.args[1] for call in fake.exec.call_args_list]
             self.assertLess(calls.index(['mkdir', '-p', '/logs/verifier']), calls.index(['bash', '/tests/test.sh']))
+
+    def test_stability_summary(self):
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake(('1',) * 5)):
+            state = audit(self.task, self.state, tier='docker', repeats=5)
+        totals = state['summary']['totals']
+        self.assertEqual(totals['stability'], dict(
+            repeats=5, judged_cases=2, changed_cases=0, consistent_cases=2,
+            valid_scorings=10, p_upper=1 - 0.05 ** (1 / 10), reason=None))
+        self.assertEqual(totals['timing']['verify_s_each']['n'], 10)
+        for result in state['results'].values():
+            self.assertEqual(len(result['verify_s_each']), 5)
+            self.assertLessEqual(sum(result['verify_s_each']), result['verify_s'])
+
+    def test_stability_exclusions(self):
+        changed = dict(status='checked', rewards=[1, 1, 0, 1, 1], test_rcs=[0] * 5)
+        self.assertEqual(_stability_summary([changed], 5), dict(
+            repeats=5, judged_cases=1, changed_cases=1, consistent_cases=0,
+            valid_scorings=5, p_upper=None,
+            reason='1 judged case(s) changed verdict across repeats; the bound applies to zero observed changes only.'))
+        single = _stability_summary([dict(status='checked', rewards=[1], test_rcs=[0])], 1)
+        self.assertIsNone(single['p_upper'])
+        self.assertEqual(single['reason'], 'repeats is 1: a single scoring cannot show a change.')
+        invalid = dict(changed, test_rcs=[1] * 5)
+        old = {'status': 'checked'}
+        self.assertEqual(_stability_summary([invalid, old], 5), dict(
+            repeats=5, judged_cases=0, changed_cases=0, consistent_cases=0,
+            valid_scorings=0, p_upper=None, reason='No case was judged.'))
+        self.assertEqual(_stability_summary([changed, old], 5), _stability_summary([changed], 5))
+        self.assertEqual(_timing_summary([old]), _timing_summary([]))
+
+    def test_quantiles(self):
+        for samples, expected in (
+            ([], (None, None, None)),
+            ([3.0], (3.0, 3.0, 3.0)),
+            ([10, 1, 2, 3, 4, 5, 6, 7, 8, 9], (5, 10, 10)),
+            ([1, 2, 3, 4], (2, 4, 4)),
+        ):
+            with self.subTest(samples=samples):
+                timing = _timing_summary([{'verify_s_each': samples[:2]},
+                                          {'verify_s_each': samples[2:]}, {}])['verify_s_each']
+                self.assertEqual(timing, dict(n=len(samples), p50=expected[0],
+                                              p95=expected[1], max=expected[2], method='nearest-rank'))
+
+    def test_stability_reference_bounds(self):
+        for n, expected, places in ((5, '0.451', 3), (59, '0.0495', 4), (299, '0.0100', 4)):
+            with self.subTest(n=n):
+                result = dict(status='checked', rewards=[1] * n, test_rcs=[0] * n)
+                bound = _stability_summary([result], n)['p_upper']
+                self.assertEqual(bound, 1 - 0.05 ** (1 / n))
+                self.assertEqual(format(bound, f'.{places}f'), expected)
 
     def test_summary_killed_and_unknown(self):
         from honestenv.probes import Case, _script

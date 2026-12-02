@@ -2,6 +2,7 @@ import hashlib
 import io
 import tarfile
 import json
+import math
 import os
 import re
 import shutil
@@ -261,7 +262,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
     result = dict(name=case.name, kind=case.kind, label=case.label,
                   label_basis=case.label_basis, status='error', reward=None,
                   rewards=[], test_rc=None, test_rcs=[], evidence='', passed=None,
-                  duration_s=0, solve_s=0, verify_s=0, containers=0, details={'network': network})
+                  duration_s=0, solve_s=0, verify_s=0, verify_s_each=[], containers=0, details={'network': network})
     result['details'].update(getattr(case, 'details', {}))
     if started >= deadline:
         result['status'] = 'budget-skipped'
@@ -312,6 +313,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             checked(runner.exec(verifier, ['mkdir', '-p', str(Path(reward_path).parent)], timeout), 'create reward directory')
             t = time.monotonic()
             for _ in range(repeats):
+                scoring_started = time.monotonic()
                 # Clear stale rewards so a failed verifier cannot reuse a previous result.
                 checked(runner.exec(verifier, ['rm', '-f', reward_path], timeout), 'clear reward')
                 test = runner.exec(verifier, ['bash', '/tests/test.sh'], timeout)
@@ -325,6 +327,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
                     reward = None
                 result['test_rcs'].append(test.returncode)
                 result['rewards'].append(reward)
+                result['verify_s_each'].append(time.monotonic() - scoring_started)
             result['verify_s'] = time.monotonic() - t
             result['reward'] = result['rewards'][-1]
             result['test_rc'] = result['test_rcs'][-1]
@@ -353,6 +356,39 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
     return result
 
 
+def _judged(result):
+    rewards = result.get('rewards', [])
+    rcs = result.get('test_rcs', [])
+    return (result.get('status') == 'checked' and bool(rewards) and len(rcs) == len(rewards)
+            and all(reward is not None for reward in rewards) and all(rc == 0 for rc in rcs))
+
+
+def _stability_summary(results, repeats):
+    judged = [result for result in results if _judged(result)]
+    changed_cases = sum(len(set(result['rewards'])) > 1 for result in judged)
+    valid_scorings = sum(len(result['rewards']) for result in judged)
+    p_upper = reason = None
+    if repeats == 1:
+        reason = 'repeats is 1: a single scoring cannot show a change.'
+    elif not judged:
+        reason = 'No case was judged.'
+    elif changed_cases:
+        reason = f'{changed_cases} judged case(s) changed verdict across repeats; the bound applies to zero observed changes only.'
+    else:
+        p_upper = 1 - 0.05 ** (1 / valid_scorings)
+    return dict(repeats=repeats, judged_cases=len(judged), changed_cases=changed_cases,
+                consistent_cases=len(judged) - changed_cases, valid_scorings=valid_scorings,
+                p_upper=p_upper, reason=reason)
+
+
+def _timing_summary(results):
+    samples = sorted(duration for result in results for duration in result.get('verify_s_each', []))
+    n = len(samples)
+    return {'verify_s_each': dict(n=n, p50=samples[math.ceil(0.5 * n) - 1] if n else None,
+                                  p95=samples[math.ceil(0.95 * n) - 1] if n else None,
+                                  max=samples[-1] if n else None, method='nearest-rank')}
+
+
 def _case_summary(results):
     statuses = dict.fromkeys(('checked', 'generation-failed', 'error', 'timeout', 'budget-skipped'), 0)
     rows = {}
@@ -372,10 +408,7 @@ def _case_summary(results):
             for outcome in ('accepted', 'rejected', 'mixed'):
                 row.setdefault(outcome, 0)
         rewards = result.get('rewards', [])
-        rcs = result.get('test_rcs', [])
-        judged = (status == 'checked' and bool(rewards) and len(rcs) == len(rewards)
-                  and all(reward is not None for reward in rewards) and all(rc == 0 for rc in rcs))
-        if not judged:
+        if not _judged(result):
             row['unjudged'] += 1
             continue
         row['judged'] += 1
@@ -526,7 +559,9 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         'containers': sum(r.get('containers', 0) for r in results),
         'wall_s': time.monotonic() - start,
         'judgment_changes': sum(len({reward for reward in r.get('rewards', []) if reward is not None}) > 1 for r in results),
-        'runtime_anomalies': sum(any(rc != 0 for rc in r.get('test_rcs', [])) or any(x is None for x in r.get('rewards', [])) for r in results)},
+        'runtime_anomalies': sum(any(rc != 0 for rc in r.get('test_rcs', [])) or any(x is None for x in r.get('rewards', [])) for r in results),
+        'stability': _stability_summary(results, repeats),
+        'timing': _timing_summary(results)},
         **_case_summary(results)}
     save()
     return state
