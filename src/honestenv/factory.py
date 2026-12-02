@@ -149,6 +149,36 @@ for rows in fixtures:
     return root
 
 
+def _naive_script(package):
+    from .package import load
+    path = package.root.parent / '.naive' / (package.root.name + '.sh')
+    if path.exists():
+        return path.read_bytes(), 'workdir'
+    try:
+        seed, index = map(int, package.root.name.split('-'))
+        if index < 0:
+            raise ValueError('negative index')
+        spec = list(generate(seed, index + 1, source='multi-rule-v1'))[index]
+        if spec['id'] != package.root.name:
+            raise ValueError('id check failed')
+    except Exception as exc:
+        raise ValueError(f'id check failed: {exc}') from exc
+    lineage = package.root.parent / 'lineage.json'
+    if lineage.exists():
+        try:
+            entry = next(t for t in json.loads(lineage.read_text())['tasks'] if t['id'] == spec['id'])
+            if entry['parameters_sha256'] != _hash(spec['parameters']):
+                raise ValueError('parameters differ')
+        except Exception as exc:
+            raise ValueError(f'lineage check failed: {exc}') from exc
+    with tempfile.TemporaryDirectory() as tmp:
+        task = Path(tmp) / spec['id']
+        materialize(spec, task, source='multi-rule-v1')
+        if load(task).content_hash != package.content_hash:
+            raise ValueError('content check failed')
+        return (Path(tmp) / '.naive' / (spec['id'] + '.sh')).read_bytes(), 'generator'
+
+
 def _docker_gates(root, *, keep_images=False):
     from .package import load
     from .probes import Case
@@ -208,9 +238,8 @@ def _docker_gates(root, *, keep_images=False):
                 solve.write_text('#!/bin/sh\nset -eu\n' + commands + original)
             cases.append(Case('fixture-values', 'baseline', 'must-reject', 'fixture integrity', fixture_values))
         if multi:
-            naive_path = package.root.parent / '.naive' / (package.root.name + '.sh')
             def naive(copy):
-                (copy / 'solution/solve.sh').write_bytes(naive_path.read_bytes())
+                (copy / 'solution/solve.sh').write_bytes(script)
             cases.append(Case('naive-baseline', 'baseline', 'must-reject', 'naive solution', naive))
         for case in cases:
             if multi:
@@ -239,7 +268,15 @@ def _docker_gates(root, *, keep_images=False):
                                    evidence='fixture-values probe rc: ' + ', '.join(probe_rcs))
                     result[case.name] = outcome
                     continue
+            if case.name == 'naive-baseline':
+                try:
+                    script, script_source = _naive_script(package)
+                except Exception as exc:
+                    result[case.name] = {'name': case.name, 'status': 'error', 'passed': False, 'evidence': str(exc)}
+                    continue
             result[case.name] = _docker_case(runner, package, case, tag, timeout, 2, time.monotonic() + 600, 'none')
+            if case.name == 'naive-baseline':
+                result[case.name].update(script_source=script_source, script_sha256=hashlib.sha256(script).hexdigest())
             if case.name == 'fixture-values' and not next(iter(fixtures)).endswith('.db'):
                 result[case.name]['fixture_digit'] = digit + 1
                 result[case.name]['probe_rcs'] = probe_rcs

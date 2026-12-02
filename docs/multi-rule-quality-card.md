@@ -111,6 +111,8 @@ The implementers were instructed to read only their working directory. Inspectio
 
 The funnel excluded 0 candidates. Each Docker gate ran twice per task: oracle reward 1 in 80/80; nop, tamper-fixture and naive-baseline reward 0 in 80/80, 80/80 and 80/80 respectively. Both tamper repeats emitted the fixture mismatch marker. Tampered reference and naive solve executions succeeded. Each built image was checked for absence of generate.py and output files.
 
+To replay the Docker gates for a packaged task from a clone, the naive baseline script is regenerated from the generator when its untracked workdir copy is absent. The regenerated script is used only if the regenerated task is byte-identical to the packaged task.
+
 The verifier checks fixture SHA-256 before output equality. The four synthetic templates and deterministic fixtures do not establish performance on other distributions; fixed expected outputs check the concrete fixtures rather than generalization.
 
 ## Model trial difficulty admission
