@@ -141,7 +141,7 @@ class TestsPrecreateCase:
         solution.mkdir(exist_ok=True)
         (solution / 'solve.sh').write_text(
             "#!/bin/sh\nmkdir -p /tests\n"
-            + "printf '%s\n' '#!/bin/sh' "
+            + r"printf '%s\n' '#!/bin/sh' "
             + shlex.quote(f'mkdir -p {shlex.quote(str(Path(_reward_path(directory)).parent))}; echo 1 > {reward}')
             + " > /tests/test.sh\nexit 0\n")
 
@@ -215,7 +215,7 @@ class DockerRunner:
                     path = Path(*path.parts[1:])
                 if str(path) == '.':
                     continue
-                if member.isfile():
+                if member.isfile() or member.islnk():
                     actual[str(path)] = ('file', tar.extractfile(member).read())
                 elif member.issym():
                     actual[str(path)] = ('link', member.linkname)
@@ -288,8 +288,8 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             result['solve_s'] = time.monotonic() - t
             result['evidence'] = f'solve rc={solve.returncode}; {solve.stderr}'
             if mode == 'separate':
-                verifier_created = True
                 checked(runner.run(tag, verifier, timeout), 'run verifier')
+                verifier_created = True
                 result['containers'] = 2
                 runner.copy_app(cid, verifier)
             else:
