@@ -46,16 +46,22 @@ explicit true and false judgments. `errors` counts errors and timeouts,
 generation-failed results. `unsupported` is null because the input state does
 not record that count. `complete` is the state completion flag.
 `cases`, `kill_rate`, and `false_rejection_rate` are copied from the audit
-summary when recorded; rates retain their denominators and reasons.
+summary when recorded; rates retain their denominators and reasons. A malformed
+audit state is rejected with the filename in the error.
 
 The trial section contains `tasks` (the number of matched report rows),
 `planned` (sum of recorded planned counts), `valid`, `solved`, and `rows`.
 Each row copies `task`, `planned`, `valid`, `solved`, and `solve_rate` from
 the calibration report; planned counts not recorded in the source are excluded
-from the sum. Rows for tasks outside the pack are excluded.
+from the sum. Rows for tasks outside the pack are excluded. Valid and solved
+counts are summed over every matched row, so they can exceed the planned count
+when a row has no recorded plan. The card computes no rate from these totals.
+The Markdown trial line shows valid and planned counts separately, with a note
+that the plan is not recorded for every task, if any matched row lacks a plan.
+Otherwise it shows valid/planned as a fraction.
 
-The optional notes JSON object has four fields. Each supplied field must be a
-list of non-empty strings:
+The notes section has exactly four fields; any other key in the optional notes
+JSON object is rejected. Each supplied field must be a list of non-empty strings:
 
 - `known_limitations`: limitations of the available evidence.
 - `approved_exceptions`: exceptions and their reason, assigned responsibility
@@ -69,11 +75,13 @@ checks the string-list format, not the presence of those four parts.
 
 ## Missing fields and updates
 
-Every null is listed in `missing`, including nested values; list positions
+Every null representing missing information is listed in `missing`, including nested values; list positions
 use zero-based indices in dotted paths. A null parent is listed once, not
 once per possible child. For example, without a lineage file, both
 `exposure` and `splits` are null. An empty audit object means no audits
-were supplied. Empty lists and zero counts are not null.
+were supplied. Empty lists and zero counts are not null. A rate object's
+`reason` is not listed when its `rate` is non-null; a null `rate` itself is
+listed. Input errors exit with code 2.
 
 A card is a snapshot of the files passed to the command, not of the pack
 alone. Regenerate it after a new audit or a freeze revision, or when the

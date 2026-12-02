@@ -91,8 +91,13 @@ class CardTests(unittest.TestCase):
         self.assertEqual(card["notes"], self.notes)
         self.assertEqual(card["missing"], ["audits.fast.cases", "audits.fast.counts.unsupported",
                          "audits.fast.false_rejection_rate", "audits.fast.kill_rate",
-                         "audits.full.counts.unsupported", "audits.full.false_rejection_rate.reason",
-                         "audits.full.kill_rate.reason"])
+                         "audits.full.counts.unsupported"])
+        self.assertFalse(any(path.endswith(".reason") for path in card["missing"]))
+        self.docker["summary"]["kill_rate"] = dict(judged=0, killed=0, rate=None, reason="no judged cases")
+        path = self.write("docker.json", self.docker)
+        missing = build_card(self.pack, purpose="reference", audits=[path],
+                             trials=self.trials_path, notes=self.notes_path)["missing"]
+        self.assertEqual(missing, ["audits.full.counts.unsupported", "audits.full.kill_rate.rate"])
 
     def test_missing_inputs(self):
         (self.pack / "lineage.json").unlink()
@@ -139,6 +144,15 @@ class CardTests(unittest.TestCase):
                 path = self.write("notes.json", dict(review_record=value))
                 with self.assertRaisesRegex(ValueError, "review_record"):
                     build_card(self.pack, purpose="reference", notes=path)
+        with self.subTest(unknown_key=True):
+            path = self.write("notes.json", {"known_limitation": ["typo"], "z": []})
+            with self.assertRaisesRegex(ValueError, "notes.json: unknown notes key 'known_limitation'"):
+                build_card(self.pack, purpose="reference", notes=path)
+        with self.subTest(invalid_json=True):
+            path = self.root / "notes.json"
+            path.write_text("[")
+            with self.assertRaisesRegex(ValueError, "notes.json:"):
+                build_card(self.pack, purpose="reference", notes=path)
 
     def test_markdown(self):
         card = build_card(self.pack, purpose="reference", audits=[self.static_path], trials=self.trials_path)
@@ -151,11 +165,34 @@ class CardTests(unittest.TestCase):
 
     def test_invalid_audit(self):
         for state in ({}, {"identity": {}, "results": []}, {"identity": [], "results": {}},
-                      dict(self.static, results={"x": {"status": "unknown"}})):
+                      dict(self.static, results={"x": {"status": "unknown"}}),
+                      dict(self.static, results={"x": []}),
+                      dict(self.static, summary=None), dict(self.static, summary=[]),
+                      dict(self.static, identity={k: v for k, v in self.static["identity"].items() if k != "tasks"}),
+                      dict(self.static, identity=dict(self.static["identity"], tasks="a.pdf")),
+                      dict(self.static, identity=dict(self.static["identity"], tasks=["a.pdf"])),
+                      dict(self.static, identity=dict(self.static["identity"], tasks={"a.pdf": None})),
+                      dict(self.static, identity={k: v for k, v in self.static["identity"].items() if k != "tier"}),
+                      dict(self.static, identity=dict(self.static["identity"], tier=None)),
+                      dict(self.static, identity=dict(self.static["identity"], tier=" ")),
+                      dict(self.static, identity=dict(self.static["identity"], tier=3))):
             with self.subTest(state=state):
                 path = self.write("invalid.json", state)
                 with self.assertRaisesRegex(ValueError, "invalid.json"):
                     build_card(self.pack, purpose="reference", audits=[path])
+
+    def test_invalid_trials_rows(self):
+        row = self.rows[0]
+        for report in ({}, [], {"tasks": {}}, {"tasks": [3]},
+                       {"tasks": [{k: v for k, v in row.items() if k != "valid"}]},
+                       {"tasks": [{k: v for k, v in row.items() if k != "planned"}]},
+                       {"tasks": [dict(row, valid="3")]}, {"tasks": [dict(row, planned="3")]},
+                       {"tasks": [dict(row, task=3)]}, {"tasks": [dict(row, solved="3")]},
+                       {"tasks": [dict(row, valid=True)]}):
+            with self.subTest(report=report):
+                path = self.write("invalid.json", report)
+                with self.assertRaisesRegex(ValueError, "invalid.json:"):
+                    build_card(self.pack, purpose="reference", trials=path)
 
     def test_partial_records(self):
         self.rows[0].update(planned=None, solve_rate=None, valid=0, solved=0)
@@ -165,3 +202,5 @@ class CardTests(unittest.TestCase):
         self.assertEqual(card["trials"]["planned"], 2)
         self.assertEqual(card["missing"], ["notes.approved_exceptions", "notes.known_limitations",
                          "notes.re_review_triggers", "trials.rows.0.planned", "trials.rows.0.solve_rate"])
+        self.assertIn("Trials: 2 tasks, 1 valid, 2 planned (plan not recorded for every task), 1 solved.",
+                      render_markdown(card).splitlines())

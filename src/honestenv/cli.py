@@ -389,7 +389,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 2 if args.command in ("audit", "lineage", "record-exposure", "trial", "calibrate") else 1
+        return 2 if args.command in ("audit", "lineage", "record-exposure", "trial", "calibrate", "card") else 1
 
 
 def main() -> None:
