@@ -51,6 +51,10 @@ def read_trial(path):
     retries = record.get("retries", 0)
     if type(retries) is not int or retries < 0:
         raise ValueError(f"{path}: retries must be a non-negative integer")
+    if "trials" in record["config"]:
+        planned = record["config"]["trials"]
+        if type(planned) is not int or planned < 1:
+            raise ValueError(f"{path}: config.trials must be a positive integer")
     tokens = record.get("totokens", {})
     trial = {
         "file": path.name,
@@ -118,7 +122,9 @@ def summarize_task(directory, ks, price_in, price_out):
     if n < max(ks):
         leads.append("few-trials: Too few valid trials for the largest requested k.")
     planned = max(planned, default=None)
-    if planned is None or n < planned:
+    if planned is None:
+        leads.append(f"coverage-insufficient: Planned count unknown (valid trials: {n}).")
+    elif n < planned:
         leads.append(f"coverage-insufficient: Fewer valid trials than planned ({n}/{planned}).")
     return {
         "task": directory.name,
@@ -127,7 +133,7 @@ def summarize_task(directory, ks, price_in, price_out):
         "valid": n,
         "solved": c,
         "solve_rate": c / n if n else None,
-        "completion_rate": n / planned if type(planned) is int and planned > 0 else None,
+        "completion_rate": n / planned if planned is not None else None,
         "retries": sum(t["retries"] for t in trials),
         "pass_at_k": {key: value[0] for key, value in estimates.items()},
         "pass_pow_k": {key: value[1] for key, value in estimates.items()},
@@ -164,8 +170,9 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
     if not tasks:
         raise ValueError("At least one record directory is required")
     valid = [t for t in tasks if t["valid"]]
-    planned_trials = sum(t["planned"] for t in tasks if t["planned"] is not None)
-    valid_trials = sum(t["valid"] for t in tasks)
+    planned_tasks = [t for t in tasks if t["planned"] is not None]
+    planned_trials = sum(t["planned"] for t in planned_tasks)
+    valid_trials = sum(t["valid"] for t in planned_tasks)
     return {
         "tool_version": __version__,
         "ks": ks,
@@ -191,6 +198,7 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
             "Cost requires both prompt and completion token prices.",
             "A trial that uses up its budget without solving counts as unsolved; service, Docker and runner failures are invalid with an error class and excluded from model metrics.",
             "Retries count client-side retries of completion requests (at most 3 per request); a retried trial stays valid when it completes with a valid reward.",
+            "The summary completion rate uses tasks with a positive planned count only; tasks without one are excluded from its planned and valid totals.",
         ],
     }
 
