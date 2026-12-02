@@ -14,6 +14,7 @@ Each row uses a distinct domain, so any difference is directional evidence rathe
 c1 solved 0/3 at the 2048-token cap.
 c2 solved 3/3 at the 2048-token cap.
 c3 solved 0/3 at the 2048-token cap.
+The three trials of c1, c2 and c3 issued the same command at every turn, so each solve rate above describes one trajectory observed three times.
 Settings meeting the numerical criterion: source length only, both dimensions.
 Among 6 unsuccessful trials, 6 contained runs of at least three identical commands and 6 contained no detected file-writing command. Invalid tool markup occurred in 0 and completion with reward zero in 0.
 Admission counts verifier rewards. Command loops, reply truncation and malformed commands are execution failure modes; the records do not isolate implementation difficulty from those failures.

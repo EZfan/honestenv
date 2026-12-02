@@ -15,7 +15,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
-from itertools import groupby
+from itertools import groupby, zip_longest
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -370,12 +370,16 @@ def summarize(strict=False, untested_reason=None):
             entry["records_sha256"] = {path.name: digest(path.read_bytes()) for path in paths}
         if len(records) == 3:
             passed = sum(record["reward"] == 1.0 for record in records)
+            command_lists = [[turn["command"] for turn in record["turns"]] for record in records]
+            first_difference = next((turn for turn, commands in enumerate(zip_longest(*command_lists), 1)
+                                     if len(set(commands)) > 1), None)
             entry.update(solved=passed, solve_rate=f"{passed}/3", admitted=passed <= 2,
                          median_turns=statistics.median(len(record["turns"]) for record in records),
                          median_wall_s=round(statistics.median(record["wall_s"] for record in records), 3),
                          finish=dict(sorted(Counter(record["finish"] for record in records).items())),
                          replies_cut=sum(t["finish_reason"] == "length" for r in records for t in r["turns"]),
                          failure_evidence=failure_evidence(records),
+                         first_command_difference_turn=first_difference,
                          trials=[trial_stats(record) for record in records])
         else:
             reason = untested_reason or previous.get(probe, {}).get("untested_reason", "measurement not complete")
@@ -411,6 +415,15 @@ def render(summary):
         if probe not in untested:
             row = summary[probe]
             lines.append(f"{probe} solved {row['solve_rate']} at the 2048-token cap.")
+    identical = [probe for probe in PROBES if probe not in untested
+                 and summary[probe]["first_command_difference_turn"] is None]
+    if identical:
+        names = identical[0] if len(identical) == 1 else ", ".join(identical[:-1]) + " and " + identical[-1]
+        rates = "each solve rate above" if len(identical) == len(PROBES) else "each corresponding solve rate"
+        lines.append(f"The three trials of {names} issued the same command at every turn, so {rates} describes one trajectory observed three times.")
+    for probe in PROBES:
+        if probe not in untested and summary[probe]["first_command_difference_turn"] is not None:
+            lines.append(f"The three trials of {probe} first differed in their command lists at turn {summary[probe]['first_command_difference_turn']}.")
     if not untested:
         knobs = {"c1": "source length only", "c2": "deviation count only", "c3": "both dimensions"}
         qualifying = [knobs[p] for p in PROBES if summary[p]["admitted"]]
