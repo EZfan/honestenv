@@ -387,7 +387,7 @@ def _case_summary(results):
                 row['accepted'] += 1
             elif all(r == 0 for r in rewards):
                 row['rejected'] += 1
-            elif len(set(rewards)) > 1:
+            else:
                 row['mixed'] += 1
 
     def rate(label, outcome, kinds=None):
