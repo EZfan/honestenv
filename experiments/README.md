@@ -5,6 +5,7 @@
 - [Repair ladder](difficulty-ladder/repair/RESULTS.md): b3 solved 2/3 and was admitted; a1, a2, a3, b1 and b2 solved 3/3, and statement-only confirmations for b1 and b3 matched byte for byte.
 - [Repair rung C](difficulty-ladder/repair-c/RESULTS.md): source-length and deviation-count probes at a 2048-token reply cap.
 - [Specification ladder](difficulty-ladder/spec/RESULTS.md): all six probes solved 0/3 and were admitted, and 57 independent implementation cases matched byte for byte.
+- [Reply-budget control](difficulty-ladder/REPLY-BUDGET.md): all four measured probes remained admitted when the reply limit increased from 512 to 2048 tokens.
 
 ## Terminal-Bench 2.1 evidence index
 
