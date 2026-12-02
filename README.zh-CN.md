@@ -229,6 +229,8 @@ jobs:
 
 Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少为 15 秒。如果 `metadata.expected_oracle_runtime_sec` 是有限正数，超时时间还必须至少为该值的三倍。
 
+详见[方法与结果技术报告](docs/technical-report.md)，其中汇总了任务清单、模型试验、工厂门禁和审计实测结果。
+
 ## 已知限制与路线图
 
 <details>
@@ -241,7 +243,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 - 需要联网安装依赖的验证器须显式指定 `--allow-network`。
 - **HE-003：**静态启发式可能误报，例如注释中的 `date`；通过检查也不能证明验证器正确。
 - **v0.1.x：**完善可复现 CLI、规则 ID 与明确的结果状态。
-- **v0.5：**已提供[版本化质量 profile](docs/quality-profile.md)，独立兼容测试仍在规划中。
+- **v0.5（进行中）：**已实现[版本化质量 profile](docs/quality-profile.md)，独立兼容测试仍在规划中。
 - **v1.0（规划）：**探索扩展接口、迁移政策和跨实现互操作；多方采用仍需实际证据。
 
 </details>
