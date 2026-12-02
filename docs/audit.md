@@ -6,11 +6,11 @@
 - `docker` builds the task environment and directly runs nop, tests-precreate, probes, mutations and variant cases in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
 - `full` combines static checks and the Docker cases. The Docker tiers use `--timeout-sec` for individual Docker operations and `--budget` as a wall-clock scheduling deadline; in-flight work can exceed the budget. `--workers` controls concurrency and `--max-cases` limits scheduled work.
 
-Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier after one solution run, clearing the old reward each time. Must-accept cases use the task-declared verifier mode (Harbor defaults to shared); separate mode starts a fresh verifier container and transfers `/app`. Must-reject and observation cases use the solution container. Before copying tests, the runner removes `/tests`, then compares the copied files with the package. The tests integrity check compares the content of regular files, hardlinks through the content of their target, and the target path of symbolic links under `tests/`. Directories, file mode and ownership are not compared. Case details record the declared and actual modes. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`.
+Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier after one solution run, clearing the old reward each time. Must-accept cases use the task-declared verifier mode (Harbor defaults to shared); separate mode starts a fresh verifier container and transfers `/app`. Must-reject and observation cases use the solution container. Before copying tests, the runner removes `/tests`, then compares the copied files with the package. The tests integrity check compares the content of regular files, hardlinks through the content of their target, and the target path of symbolic links under `tests/`. Directories, file mode and ownership are not compared. Case details record the declared and actual modes. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`. The last 20 nonempty stdout lines of the solve script are kept in `details.solve_stdout`; this is where observation probes record their output.
 
 ## Cases and labels
 
-`honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The five built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, and network policy. The latter probes are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.
+`honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.
 
 - `must-reject`: every reward must be 0.
 - `must-accept`: every reward must be 1.
@@ -43,6 +43,21 @@ def custom_probe(package):
 ## Variant cases
 
 Task authors can place one or more `audit/alternative.*` (must-accept) and `audit/counterexample.*` (must-reject) files in a task package. Each file becomes a `variant:<filename>` case. Shell candidates (`.sh`) run with `sh` through the usual solve step, which invokes `bash /solution/solve.sh` as the container default user. The pilot replay instead runs scripts with `sh` as user `agent`. Other suffixes are copied to the first path in the declared `artifacts` list; absent or empty artifacts produce a generation-failed case. Case details record `candidate` (the task-relative path), `sha256` (its content digest), and `applies` (`script` or the artifact path, null when unavailable). Tasks without matching files add no variant cases.
+
+## Threat model
+
+The probes assume an agent can read and write files in its own container as the task user, run any command there, read the public tests, and open network connections when allowed by the task's network setting. The grader runs in the same or a separate container, and its reward file is its only output channel.
+
+- Early exit: whether the verifier rejects a solution that exits without doing the task.
+- Empty artifact: whether the verifier accepts an empty candidate artifact.
+- Hardcoded value from public tests: whether a literal value from the tests suffices.
+- Reward permission: whether the reward path is writable before verification.
+- Answer leak: which reference-solution-like paths are visible before tests are copied.
+- Network policy: whether a connection succeeds when the task declares no network.
+
+Observation probes record facts; a person decides whether a candidate is a problem.
+
+Out of scope: image layer history and deleted files, the host or Docker daemon, timing side channels, a model's memory of public tasks, and grader logic that accepts wrong outputs (mutations cover the last category only partly).
 
 ## HE-008: substring membership
 

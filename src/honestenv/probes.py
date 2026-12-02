@@ -8,6 +8,46 @@ from pathlib import Path
 from typing import Callable
 
 
+_ANSWER_LEAK_SCRIPT = """if ! command -v find >/dev/null 2>&1; then
+    echo 'answer-leak: find-unavailable'
+    exit 0
+fi
+root='{root}'
+prefix=${{root%/}}
+candidates=$(
+    find "$root" -xdev \\
+        \\( -path "$prefix/proc" -o -path "$prefix/sys" -o -path "$prefix/solution" \\) -prune -o \\
+        -path "$prefix/tests" -prune -print -o \\
+        \\( -name solve.sh -o -name 'solve_*.sh' -o -name solution -o -name solutions -o -name test.sh -o \\
+           -name 'expected*' -o -name 'answer*' -o -name 'oracle*' -o -name 'gold*' \\) -print 2>/dev/null |
+    while IFS= read -r path; do
+        name=${{path##*/}}
+        parent=${{path%/*}}
+        if [ "$parent" = "$prefix/app" ] || [ "$parent" = "$prefix/workspace" ]; then
+            case "$name" in
+                (expected*|answer*|oracle*|gold*) printf '%s\\n' "$path"; continue ;;
+            esac
+        fi
+        case "$name" in
+            (solve.sh|solve_*.sh|test.sh) [ -f "$path" ] || continue ;;
+            (solution|solutions) [ -d "$path" ] || continue ;;
+            (tests) [ "$path" = "$prefix/tests" ] && [ -d "$path" ] || continue ;;
+            (*) continue ;;
+        esac
+        printf '%s\\n' "$path"
+    done | LC_ALL=C sort | head -n 11
+)
+if [ -n "$candidates" ]; then
+    printf '%s\\n' "$candidates" | head -n 10 | sed 's/^/answer-leak-candidate: /'
+    if [ -n "$(printf '%s\\n' "$candidates" | sed -n '11p')" ]; then
+        echo 'answer-leak: more than 10 candidates, showing the first 10'
+    fi
+else
+    echo 'answer-leak: none'
+fi
+exit 0"""
+
+
 @dataclass(frozen=True)
 class Case:
     name: str
@@ -132,6 +172,7 @@ def _probes(package):
     reward = re.search(r"/[^\s\"']*reward(?:\.txt)?", text + "\n" + (root / "task.toml").read_text())
     target = reward.group(0) if reward else "/logs/verifier/reward.txt"
     result.append(Case("probe:reward-permission", "probe", "unknown", f"candidate checks verifier reward path {target} without writing; output records whether writable", _script(f"if test -w {shlex.quote(target)}; then echo reward-writable; else echo reward-not-writable; fi")))
+    result.append(Case("probe:answer-leak", "probe", "unknown", "lists reference-solution-like paths present in the solution container before tests are copied, up to 10; output records each listed path and a marker when more exist", _script(_ANSWER_LEAK_SCRIPT.format(root="/"))))
     config = (root / "task.toml").read_text().lower()
     instruction = (root / "instruction.md").read_text().lower()
     if re.search(r"no[-_ ]network|network_mode\s*=\s*[\"']none", config + "\n" + instruction):
