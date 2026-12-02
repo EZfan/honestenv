@@ -1,0 +1,197 @@
+import json
+import math
+from collections import Counter
+from pathlib import Path
+
+from . import __version__
+
+
+CONFIG_KEYS = (
+    "model", "max_turns", "max_tokens", "temperature", "seed",
+    "prompt_version", "pack_version", "task_digest",
+)
+ERROR_CLASSES = (
+    ("timeout", ("timed out", "timeoutexpired")),
+    ("docker", ("docker", "daemon", "no such container", "image")),
+    ("model-service", ("connection", "refused", "http", "status code")),
+    ("cleanup", ("cleanup",)),
+)
+VALID_CLASSES = ("solved", "unsolved")
+
+
+def estimate(n, c, k):
+    if not 1 <= k <= n:
+        return None, None
+    denominator = math.comb(n, k)
+    return (denominator - math.comb(n - c, k)) / denominator, math.comb(c, k) / denominator
+
+
+def error_class(error):
+    message = str(error).lower()
+    for name, patterns in ERROR_CLASSES:
+        if any(pattern in message for pattern in patterns):
+            return name
+    return "other"
+
+
+def read_trial(path):
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(record, dict) or not isinstance(record.get("config"), dict) or "status" not in record:
+        raise ValueError(f"{path}: record requires config and status")
+    reward = record.get("reward")
+    status = record["status"]
+    if status == "complete" and type(reward) in (int, float) and reward == 1.0:
+        classification = "solved"
+    elif status == "complete" and type(reward) in (int, float) and reward < 1.0:
+        classification = "unsolved"
+    elif status == "complete" and reward is None:
+        classification = "missing-reward"
+    else:
+        classification = "invalid"
+    tokens = record.get("totokens", {})
+    trial = {
+        "file": path.name,
+        "class": classification,
+        "reward": reward,
+        "finish": record.get("finish"),
+        "turns": len(record.get("turns", [])),
+        "tokens": {key: tokens.get(key, 0) for key in ("prompt", "completion")},
+        "wall_s": record.get("wall_s", 0),
+        "verify_rc": record.get("verify_rc"),
+    }
+    if classification == "invalid":
+        trial["error_class"] = error_class(record.get("error", ""))
+    return record["config"], status, trial
+
+
+def summarize_task(directory, ks, price_in, price_out):
+    paths = sorted(directory.glob("trial-*.json"))
+    if not paths:
+        raise ValueError(f"{directory}: no trial-*.json records")
+    config, statuses, trials = None, [], []
+    planned = []
+    for path in paths:
+        new_config, status, trial = read_trial(path)
+        if config is None:
+            config = new_config
+        keys = sorted((config.keys() | new_config.keys()) - {"trials", "task"})
+        differences = [
+            f"{key}: {config.get(key)!r} != {new_config.get(key)!r}"
+            for key in keys
+            if key not in config or key not in new_config or config[key] != new_config[key]
+        ]
+        if differences:
+            raise ValueError(f"{path}: trial config differs: " + "; ".join(differences))
+        if new_config.get("trials") is not None:
+            planned.append(new_config["trials"])
+        statuses.append(status)
+        trials.append(trial)
+
+    valid = [trial for trial in trials if trial["class"] in VALID_CLASSES]
+    n = len(valid)
+    c = sum(trial["class"] == "solved" for trial in valid)
+    estimates = {str(k): estimate(n, c, k) for k in ks}
+    tokens = {key: sum(t["tokens"][key] for t in trials) for key in ("prompt", "completion")}
+    finish = {key: sum((t["finish"] or "none") == key for t in valid)
+              for key in ("done", "max-turns", "repeated", "none")}
+    errors = dict(sorted(Counter(t.get("error_class", t["class"]) for t in trials
+                                 if t["class"] not in VALID_CLASSES).items()))
+    leads = []
+    if n >= 3 and c == n:
+        leads.append("all-solved: Every valid trial solved the task.")
+    if n >= 3 and c == 0:
+        leads.append("none-solved: No valid trial solved the task.")
+    if errors:
+        counts = ", ".join(f"{key}: {value}" for key, value in errors.items())
+        leads.append(f"invalid-trials: Records excluded from estimates ({counts}).")
+    if finish["repeated"]:
+        leads.append("repeated-commands: A valid trial stopped after repeated commands.")
+    if finish["max-turns"]:
+        leads.append("turn-limit: A valid trial reached the turn limit.")
+    if any(status == "complete" and t["verify_rc"] not in (None, 0)
+           for status, t in zip(statuses, trials)):
+        leads.append("verifier-nonzero: A complete trial has a nonzero verifier return code.")
+    if n < max(ks):
+        leads.append("few-trials: Too few valid trials for the largest requested k.")
+    return {
+        "task": directory.name,
+        "config": {key: config.get(key) for key in CONFIG_KEYS},
+        "planned": max(planned, default=None),
+        "valid": n,
+        "solved": c,
+        "solve_rate": c / n if n else None,
+        "pass_at_k": {key: value[0] for key, value in estimates.items()},
+        "pass_pow_k": {key: value[1] for key, value in estimates.items()},
+        "wall_s": {"total": sum(t["wall_s"] for t in valid),
+                   "max": max((t["wall_s"] for t in valid), default=0)},
+        "tokens": tokens,
+        "cost_usd": (tokens["prompt"] * price_in + tokens["completion"] * price_out) / 1_000_000
+        if price_in is not None and price_out is not None else None,
+        "finish": finish,
+        "error_classes": errors,
+        "review_leads": leads,
+        "trials": trials,
+    }
+
+
+def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
+    ks = list(ks)
+    if not ks or any(type(k) is not int for k in ks):
+        raise ValueError("ks must be a nonempty list of integers")
+    for price in (price_in, price_out):
+        if price is not None and (not math.isfinite(price) or price < 0):
+            raise ValueError("Prices must be finite and nonnegative")
+    tasks = []
+    for directory in directories:
+        try:
+            tasks.append(summarize_task(Path(directory), ks, price_in, price_out))
+        except (TypeError, AttributeError) as error:
+            raise ValueError(f"{directory}: malformed trial record: {error}") from error
+    if not tasks:
+        raise ValueError("At least one record directory is required")
+    valid = [t for t in tasks if t["valid"]]
+    return {
+        "tool_version": __version__,
+        "ks": ks,
+        "price_in": price_in,
+        "price_out": price_out,
+        "tasks": tasks,
+        "summary": {
+            "tasks": len(tasks),
+            "tasks_with_valid_trials": len(valid),
+            "mean_solve_rate": sum(t["solve_rate"] for t in valid) / len(valid) if valid else None,
+            "all_solved": [t["task"] for t in valid if t["solved"] == t["valid"]],
+            "none_solved": [t["task"] for t in valid if t["solved"] == 0],
+            "tasks_with_invalid_trials": [t["task"] for t in tasks if t["error_classes"]],
+        },
+        "notes": [
+            "The combinatorial pass@k and pass^k estimators assume independent trials.",
+            "A reward other than 1.0 does not count as solved.",
+            "Cost requires both prompt and completion token prices.",
+        ],
+    }
+
+
+def render_markdown(report):
+    def number(value):
+        return "null" if value is None else f"{value:.6g}"
+
+    def row(columns):
+        return "| " + " | ".join(str(column).replace("|", "\\|").replace("\n", " ") for column in columns) + " |"
+
+    ks = report["ks"]
+    headings = ["Task", "Planned", "Valid", "Solved", "Solve rate"]
+    headings += [name for k in ks for name in (f"pass@{k}", f"pass^{k}")]
+    headings += ["Wall s total", "Wall s max", "Prompt tokens", "Completion tokens", "Cost USD",
+                 "Errors", "Review leads"]
+    lines = [row(headings), row(["---"] * len(headings))]
+    for task in report["tasks"]:
+        columns = [task["task"], number(task["planned"]), task["valid"], task["solved"], number(task["solve_rate"])]
+        columns += [number(task[key][str(k)]) for k in ks for key in ("pass_at_k", "pass_pow_k")]
+        columns += [number(task["wall_s"][key]) for key in ("total", "max")]
+        columns += [task["tokens"][key] for key in ("prompt", "completion")]
+        columns += [number(task["cost_usd"]),
+                    ", ".join(f"{key}: {value}" for key, value in task["error_classes"].items()),
+                    ", ".join(lead.split(":", 1)[0] for lead in task["review_leads"])]
+        lines.append(row(columns))
+    return "\n".join(lines)
