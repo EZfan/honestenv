@@ -91,7 +91,7 @@ Every generated pack records zero exclusions, zero exposure-log entries and no f
 ### Model trials
 
 All recorded configurations use the local Qwen3.8-27B-8bit model (the later records describe it as Qwen3.8-27B, MLX 8-bit, served locally).
-The common fields are `prompt_version=react-v1`, `temperature=0.0`, `max_turns=30`, `seed=0`, `command_timeout=60`, and `output_chars=4000`. The response limit is 512 tokens except for the difficulty controls at 2048.
+The common fields are `prompt_version=react-v1`, `temperature=0.0`, `max_turns=30`, `seed=0`, `command_timeout=60`, and `output_chars=4000`. The response limit (`max_tokens`) is 512 tokens except for the difficulty controls at 2048.
 
 | Experiment | Valid / recorded | Solved / valid | Mean solve rate | done | max-turns |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -152,7 +152,9 @@ For shard 2 select `result-r2.json` where present, otherwise `result.json`. The 
 Round 4 records eight static policy failures and one Harbor oracle/nop baseline (`full-check.json`); the Harbor baseline passed although the overall check failed.
 The remaining rounds and shards used direct Docker execution of original verifiers, not the honestenv audit tiers or Harbor trials.
 Rounds 4 and 5 overlap. Shard 1 and round 5b each record a skipped task outside the dynamic counts.
-The reports distinguish confirmed incorrect required behavior from process-provenance gaps and unconfirmed observations.
+The reports distinguish confirmed incorrect required behavior (A) from process-provenance gaps (B) and unconfirmed observations.
+The A/B finding counts for shards 1–5 respectively are 5/1, 3/2, 4/1, 1/2 and 4/2. A task can have both kinds of finding. Rounds 4–6 do not assign these grades.
+Source: the grade columns of the shard reports and [experiment evidence index](../experiments/README.md).
 These checks are a targeted examination, not a random sample of verifier defects.
 
 ### Factory funnels
@@ -178,6 +180,7 @@ Source: multi-rule `rules.json`, `summary.json`, `reimpl.json` and [results](../
 
 Source: `/tmp/wd-vc.json` and `/tmp/wd-pilot.json`, generated with the full-tier commands below. The sanitized counts are retained in [audit-summary.json](../experiments/technical-report/audit-summary.json).
 The pilot also has four generation-failed labels. Neither run recorded must-accept, judgment changes or runtime anomalies.
+All checked must-reject cases met their expected reward. Unknown cases are not counted as passing or rejected by label.
 The runner assigns 2 and 12 mutation cases must-reject respectively, based on declared artifacts and instructions. These are automatic labels, not independently confirmed semantic judgments.
 No mutation in these runs has an independently confirmed must-reject label; a semantic mutation kill rate is therefore not reported.
 
