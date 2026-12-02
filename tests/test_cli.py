@@ -59,7 +59,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 0)
         report = json.loads(output.read_text(encoding="utf-8"))
         self.assertTrue(report["passed"])
-        self.assertEqual(report["package"]["root"], str(self.task))
+        self.assertEqual(report["package"]["root"], str(self.task.resolve()))
         self.assertEqual([gate["name"] for gate in report["gates"]], ["schema", "lint", "factory", "oracle", "nop"])
         self.mock_lint.return_value = GateReport("lint", False, "issues")
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 1)
