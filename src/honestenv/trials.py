@@ -34,11 +34,13 @@ class LoopbackProxyHandler(urllib.request.ProxyHandler):
         return super().proxy_open(req, proxy, type)
 
 
-def request_completion(base_url, body):
+def request_completion(base_url, body, result):
     request = urllib.request.Request(base_url.rstrip('/') + '/chat/completions', data=json.dumps(body).encode(),
                                      headers={'Content-Type': 'application/json'})
     opener = urllib.request.build_opener(LoopbackProxyHandler())
     for attempt in range(4):
+        if attempt:
+            result['retries'] += 1
         try:
             with opener.open(request, timeout=300) as response:
                 return json.load(response)
@@ -97,7 +99,7 @@ def run_trials(args):
                 continue
         start = time.monotonic()
         result = dict(config=config, status='error', finish=None, reward=None, turns=[],
-                      totokens={'prompt': 0, 'completion': 0}, wall_s=0, verify_rc=None)
+                      totokens={'prompt': 0, 'completion': 0}, wall_s=0, verify_rc=None, retries=0)
         cid = 'honestenv-trial-' + uuid.uuid4().hex
         created = False
         verifier = 'honestenv-trial-' + uuid.uuid4().hex
@@ -118,7 +120,7 @@ def run_trials(args):
                 body = dict(model=args.model, messages=messages, max_tokens=args.max_tokens,
                             temperature=args.temperature, seed=args.seed)
                 started = time.monotonic()
-                response = request_completion(args.base_url, body)
+                response = request_completion(args.base_url, body, result)
                 latency = time.monotonic() - started
                 choice = response['choices'][0]
                 content = choice['message']['content'] or ''

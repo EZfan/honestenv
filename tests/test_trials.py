@@ -87,6 +87,7 @@ class TrialTests(unittest.TestCase):
     def test_done_and_verification(self):
         code, record = self.run_script(['```bash\necho 1\n```', 'echo 2', 'DONE'])
         self.assertEqual((code, record['finish'], record['reward']), (0, 'done', 1.0))
+        self.assertEqual(record['retries'], 0)
         self.assertEqual(json.loads((self.args.out / 'summary.json').read_text())['pass_count'], 1)
         request = self.server.requests[0]
         self.assertEqual([request[k] for k in ('model', 'max_tokens', 'temperature', 'seed')], ['model with spaces', 512, 0.0, 0])
@@ -143,10 +144,24 @@ class TrialTests(unittest.TestCase):
         self.assertIn('timed out', record['turns'][0]['output'])
 
     def test_retries(self):
-        with patch('honestenv.trials.time.sleep'):
+        with patch('honestenv.trials.time.sleep') as sleep:
             code, record = self.run_script([500, 500, 500, 500])
+        self.assertEqual([call.args for call in sleep.call_args_list], [(2,), (4,), (8,)])
+        self.assertEqual(record['retries'], 3)
         self.assertEqual((code, record['status'], len(self.server.requests)), (1, 'error', 4))
         self.assertIsNone(record['finish'])
+
+    def test_retry_then_complete(self):
+        with patch('honestenv.trials.time.sleep'):
+            code, record = self.run_script([503, 'DONE'])
+        self.assertEqual((code, record['status'], record['retries']), (0, 'complete', 1))
+        self.assertEqual(len(self.server.requests), 2)
+
+    def test_retries_across_requests(self):
+        with patch('honestenv.trials.time.sleep'):
+            code, record = self.run_script([503, 'echo a', 503, 503, 503, 503])
+        self.assertEqual((code, record['status'], record['retries']), (1, 'error', 4))
+        self.assertEqual(len(self.server.requests), 6)
 
     def test_parse_and_empty(self):
         _, record = self.run_script(['before ```bash\necho a\n``` after', 'echo b', ''])
@@ -211,6 +226,7 @@ class TrialTests(unittest.TestCase):
             code, record = self.run_script([])
         self.assertEqual((code, record['status'], record['finish']), (1, 'error', None))
         self.assertIn('no such user', record['error'])
+        self.assertEqual(record['retries'], 0)
 
     def test_failed_verifier_start_is_cleaned_up(self):
         run = self.runner.run
@@ -272,7 +288,7 @@ class ProxyTests(unittest.TestCase):
                 self.proxy.script = ['proxy']
                 port = 9 if host == '192.0.2.1' else self.model.server_port
                 with patch('urllib.request.getproxies', return_value={'http': f'http://127.0.0.1:{self.proxy.server_port}'}), patch('urllib.request.proxy_bypass', return_value=False):
-                    result = request_completion(f'http://{host}:{port}/v1', {})
+                    result = request_completion(f'http://{host}:{port}/v1', {}, {'retries': 0})
                 self.assertEqual(result['choices'][0]['message']['content'], 'proxy' if port == 9 else 'model')
                 self.assertEqual((len(self.model.requests), len(self.proxy.requests)), (0, 1) if port == 9 else (1, 0))
                 if port == 9:
