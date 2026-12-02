@@ -176,7 +176,7 @@ The manifest is a JSON object with a `tasks` object keyed by task directory name
 Each new entry records:
 
 - Content identity: `content_sha256`, `spec_sha256` (SHA-256 of `task.toml` bytes), `schema_version`.
-- Check identity: `harbor_version`, `honestenv_version`, `quality_profile` (name, version and digest), `check_sha256` (digest of ordered gates and expected rewards).
+- Check identity: `harbor_version` (the installed Harbor version, `unknown` when Harbor is not installed), `honestenv_version`, `quality_profile` (name, version and digest), `check_sha256` (digest of ordered gates and expected rewards).
 - Run record: `checked_at` (UTC ISO-8601 ending in `Z`), `evidence_sha256` (digest of content hash, each gate's name and verdict, and overall outcome), `result` (`passed`). Gate detail messages are excluded from the digest because they can contain local paths.
 
 Entries written by earlier versions with only `content_sha256`, `schema_version`, `checked_at` and `honestenv_version` remain valid. For new entries, `verify-pack` also checks `spec_sha256` and validates the shapes of the other new fields; it cannot re-derive the check and evidence records without running Harbor. SHA-256 is a digest, not a signature: passing `verify-pack` does not prove who published the dataset or that an audit ran.

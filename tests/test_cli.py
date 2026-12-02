@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stderr
-from importlib.metadata import PackageNotFoundError
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from unittest.mock import patch
 
@@ -211,8 +211,7 @@ class CLITest(unittest.TestCase):
             "passed": True,
         }))
         self.assertEqual(entry["result"], "passed")
-        self.assertIsInstance(entry["harbor_version"], str)
-        self.assertTrue(entry["harbor_version"])
+        self.assertEqual(entry["harbor_version"], version("harbor"))
 
     def test_pack_records_unknown_harbor_version(self):
         dataset = self.root / "dataset"
