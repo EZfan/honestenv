@@ -13,7 +13,7 @@ def quality_profile():
             "static": ["schema", "lint", "baseline"],
             "docker": {
                 "baseline": ["nop", "tests-precreate"],
-                "probes": ["early-exit", "empty-artifact", "hardcoded-from-tests", "reward-permission", "network-policy"],
+                "probes": ["early-exit", "empty-artifact", "hardcoded-from-tests", "reward-permission", "answer-leak", "network-policy"],
                 "mutations": ["truncate-solve", "remove-artifact", "restore-artifact", "boundary-nudge"],
             },
         },
@@ -24,7 +24,7 @@ def quality_profile():
             "generation-failed": "Record a generation failure without a candidate judgment.",
         },
         "thresholds": {
-            "exit_0": "Require a complete audit; generation-failed results are allowed, and all checked results must pass or have no required judgment, with no nonzero verifier exit codes or missing rewards.",
+            "exit_0": "Require a complete audit; generation-failed results are allowed, and all checked results must pass or have no required judgment with no explicit failure, with zero verifier exit codes and no missing rewards.",
         },
         "exceptions": [],
         "repeats_default": 1,

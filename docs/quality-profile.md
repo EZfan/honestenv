@@ -21,6 +21,7 @@ Docker probe stems:
 - `empty-artifact`
 - `hardcoded-from-tests`
 - `reward-permission`
+- `answer-leak`
 - `network-policy`
 
 Docker mutation stems:
@@ -42,8 +43,8 @@ Full audits combine static and Docker coverage.
 - `generation-failed`: no candidate judgment is available.
 
 Exit 0 requires a complete audit. Generation-failed results are allowed;
-checked results must pass or have no required judgment, with zero verifier
-exit codes and no missing rewards. The default repeat count is one.
+checked results must pass or have no required judgment and no explicit
+failure, with zero verifier exit codes and no missing rewards. The default repeat count is one.
 Version 1 approves no exceptions.
 
 ## Identity and provenance

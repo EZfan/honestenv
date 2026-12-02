@@ -8,7 +8,6 @@ All notable changes to this project will be documented in this file. The format 
 
 - Add `honestenv calibrate` to summarize existing per-task trial records with pass@k, pass^k, cost and review leads ([#92](https://github.com/EZfan/honestenv/pull/92)).
 - Add an answer-leak observation probe, record solve stdout, and document the audit threat model ([#93](https://github.com/EZfan/honestenv/pull/93)).
-
 - Add `honestenv profile` to print the versioned quality profile and its canonical digest; record its identity in audits and new or revised freezes. Audit states written before this change cannot resume (exit 2).
 
 ### Fixed
