@@ -178,7 +178,7 @@ honestenv verify-pack dataset
 
 - 内容标识：`content_sha256`、`spec_sha256`（`task.toml` 字节的 SHA-256）、`schema_version`。
 - 检查标识：`harbor_version`、`honestenv_version`、`quality_profile`（名称、版本和摘要）、`check_sha256`（按运行顺序排列的检查项和预期 reward 的摘要）。
-- 运行记录：`checked_at`（以 `Z` 结尾的 UTC ISO-8601 时间）、`evidence_sha256`（内容哈希、各检查项结果和总体结果的摘要）、`result`（`passed`）。
+- 运行记录：`checked_at`（以 `Z` 结尾的 UTC ISO-8601 时间）、`evidence_sha256`（内容哈希、各检查项名称与判定结果以及总体结果的摘要）、`result`（`passed`）。检查项的详细消息可能包含本地路径，因此不纳入摘要。
 
 早期版本仅包含 `content_sha256`、`schema_version`、`checked_at` 和 `honestenv_version` 的条目仍然有效。对于新条目，`verify-pack` 还会核验 `spec_sha256` 并验证其他新增字段的格式，但不运行 Harbor 就无法重新推导检查及证据记录。SHA-256 是摘要而非签名：通过 `verify-pack` 不能证明数据集由谁发布，也不能证明运行过审计。
 

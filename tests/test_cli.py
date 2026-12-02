@@ -202,11 +202,11 @@ class CLITest(unittest.TestCase):
         self.assertEqual(entry["evidence_sha256"], digest_json({
             "content_sha256": entry["content_sha256"],
             "gates": [
-                ["schema", True, "Task schema is valid"],
-                ["lint", True, "clean"],
-                ["factory", True, "Factory policy checks passed"],
-                ["oracle", True, "Reward 1.0"],
-                ["nop", True, "Reward 0.0"],
+                ["schema", True],
+                ["lint", True],
+                ["factory", True],
+                ["oracle", True],
+                ["nop", True],
             ],
             "passed": True,
         }))
@@ -223,12 +223,13 @@ class CLITest(unittest.TestCase):
 
     def test_pack_identity_is_independent_of_snapshot_path(self):
         entries = []
-        for name in ("first", "second"):
-            dataset = self.root / name
-            self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
-            entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
-            del entry["checked_at"]
-            entries.append(entry)
+        with patch("honestenv.cli.check_lint", side_effect=lambda package: GateReport("lint", True, f"clean {package.root}")):
+            for name in ("first", "second"):
+                dataset = self.root / name
+                self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+                entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+                del entry["checked_at"]
+                entries.append(entry)
         self.assertEqual(*entries)
 
     def test_verify_pack_accepts_legacy_and_mixed_entries(self):

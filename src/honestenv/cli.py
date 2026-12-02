@@ -339,7 +339,7 @@ def run() -> int:
                             }),
                             "evidence_sha256": digest_json({
                                 "content_sha256": report.package.content_hash,
-                                "gates": [[gate.name, gate.passed, gate.details] for gate in report.gates],
+                                "gates": [[gate.name, gate.passed] for gate in report.gates],
                                 "passed": report.passed,
                             }),
                             "result": "passed",
