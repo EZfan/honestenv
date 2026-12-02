@@ -219,9 +219,9 @@ class DockerRunner:
                     try:
                         stream = tar.extractfile(member)
                     except KeyError as error:
-                        raise RuntimeError(f'tests integrity mismatch: {member.name}') from error
+                        raise RuntimeError(f'tests integrity mismatch: {path}') from error
                     if stream is None:
-                        raise RuntimeError(f'tests integrity mismatch: {member.name}')
+                        raise RuntimeError(f'tests integrity mismatch: {path}')
                     actual[str(path)] = ('file', stream.read())
                 elif member.issym():
                     actual[str(path)] = ('link', member.linkname)
