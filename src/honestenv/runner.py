@@ -21,6 +21,7 @@ from .gates.baseline import check_baseline
 from .package import load, content_hash
 from .probes import probes
 from .mutations import mutations
+from .profile import profile_identity
 from .variants import variants
 
 
@@ -46,7 +47,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
     if any(state_path.resolve().is_relative_to(package.root) for package in packages):
         raise ValueError('output state must be outside audited packages')
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '2'}
+                'tier': tier, 'version': __version__, 'plan_version': '2', 'profile': profile_identity()}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -364,7 +365,8 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         raise ValueError('output state must be outside audited packages')
     network = 'bridge' if allow_network else 'none'
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
-                'tier': tier, 'version': __version__, 'plan_version': '3-docker-verifier-isolation', 'seed': seed, 'network': network}
+                'tier': tier, 'version': __version__, 'plan_version': '3-docker-verifier-isolation', 'seed': seed, 'network': network,
+                'profile': profile_identity()}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():

@@ -61,6 +61,12 @@ class VariantTests(unittest.TestCase):
     def test_no_audit_directory(self):
         self.assertEqual(list(variants(load(self.root))), [])
 
+    def test_matching_directory_is_skipped(self):
+        self.candidate("alternative.sh", b"echo correct")
+        (self.root / "audit" / "counterexample.sql").mkdir()
+        self.assertEqual([case.name for case in variants(load(self.root))],
+                         ["variant:alternative.sh"])
+
     def test_setup(self):
         script = self.candidate("alternative.sh", b"echo correct\n")
         sql = self.candidate("counterexample.sql", b"SELECT 0;\n")

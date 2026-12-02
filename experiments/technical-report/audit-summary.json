@@ -1,0 +1,131 @@
+{
+  "measured_main": "d6f1903",
+  "date": "2026-12-02",
+  "runs": [
+    {
+      "target": "tasks/version-compare",
+      "exit_code": 0,
+      "complete": true,
+      "statuses": {
+        "checked": 13
+      },
+      "labels": {
+        "unlabeled": 3,
+        "must-reject": 6,
+        "unknown": 4
+      },
+      "mutation_labels": {
+        "unknown": 2,
+        "must-reject": 2
+      },
+      "selected_cases": {
+        "nop": [
+          [
+            0.0
+          ]
+        ],
+        "tests-precreate": [
+          [
+            0.0
+          ]
+        ],
+        "probe:early-exit": [
+          [
+            0.0
+          ]
+        ]
+      },
+      "totals": {
+        "build_s": 1.2680645420005021,
+        "solve_s": 0.3666930819999834,
+        "verify_s": 1.7215504980013066,
+        "containers": 10,
+        "wall_s": 8.835186041997076,
+        "judgment_changes": 0,
+        "runtime_anomalies": 0
+      }
+    },
+    {
+      "target": "packs/vertical_sql_pilot",
+      "exit_code": 0,
+      "complete": true,
+      "statuses": {
+        "checked": 66,
+        "generation-failed": 4
+      },
+      "labels": {
+        "unlabeled": 15,
+        "must-reject": 32,
+        "unknown": 19,
+        "generation-failed": 4
+      },
+      "mutation_labels": {
+        "unknown": 9,
+        "must-reject": 12,
+        "generation-failed": 4
+      },
+      "selected_cases": {
+        "nop": [
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ]
+        ],
+        "tests-precreate": [
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ]
+        ],
+        "probe:early-exit": [
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ],
+          [
+            0.0
+          ]
+        ]
+      },
+      "totals": {
+        "build_s": 17.54491895799947,
+        "solve_s": 2.0061059609979566,
+        "verify_s": 6.902269918995444,
+        "containers": 51,
+        "wall_s": 44.702577833999385,
+        "judgment_changes": 0,
+        "runtime_anomalies": 0
+      }
+    }
+  ]
+}
