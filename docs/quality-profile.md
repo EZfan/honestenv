@@ -1,8 +1,8 @@
-# Quality profile v1
+# Quality profile v2
 
 A quality profile describes a versioned set of audit checks, their coverage,
 judgment thresholds and exception policy. The built-in profile is named
-`honestenv-core`, version 1. It describes the existing audit; it does not
+`honestenv-core`, version 2. It describes the existing audit; it does not
 select or configure the cases.
 
 ## Coverage
@@ -30,6 +30,8 @@ Docker mutation stems:
 - `remove-artifact`
 - `restore-artifact`
 - `boundary-nudge`
+- `drop-order-by`
+- `drop-having`
 
 Case generation depends on the task; not every stem applies to every task.
 Generation-failed sentinel names are not independent check families.
@@ -45,7 +47,7 @@ Full audits combine static and Docker coverage.
 Exit 0 requires a complete audit. Generation-failed results are allowed;
 checked results must pass or have no required judgment and no explicit
 failure, with zero verifier exit codes and no missing rewards. The default repeat count is one.
-Version 1 approves no exceptions.
+Version 2 approves no exceptions.
 
 ## Identity and provenance
 

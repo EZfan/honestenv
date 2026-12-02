@@ -2,7 +2,7 @@
 from .freeze import digest_json
 
 PROFILE_NAME = "honestenv-core"
-PROFILE_VERSION = 1
+PROFILE_VERSION = 2
 
 
 def quality_profile():
@@ -14,7 +14,7 @@ def quality_profile():
             "docker": {
                 "baseline": ["nop", "tests-precreate"],
                 "probes": ["early-exit", "empty-artifact", "hardcoded-from-tests", "reward-permission", "answer-leak", "network-policy"],
-                "mutations": ["truncate-solve", "remove-artifact", "restore-artifact", "boundary-nudge"],
+                "mutations": ["truncate-solve", "remove-artifact", "restore-artifact", "boundary-nudge", "drop-order-by", "drop-having"],
             },
         },
         "labels": {
