@@ -294,6 +294,9 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
             solve = runner.exec(cid, ['bash', '/solution/solve.sh'], timeout)
             result['solve_s'] = time.monotonic() - t
             result['evidence'] = f'solve rc={solve.returncode}; {solve.stderr}'
+            lines = [line for line in solve.stdout.splitlines() if line.strip()]
+            if lines:
+                result['details']['solve_stdout'] = lines[-20:]
             if mode == 'separate':
                 verifier_created = True
                 checked(runner.run(tag, verifier, timeout), 'run verifier')
