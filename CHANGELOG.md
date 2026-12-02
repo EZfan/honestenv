@@ -16,6 +16,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add `honestenv record-exposure` to record pack split exposures and freeze the multi-rule pack at 1.0.0 ([#101](https://github.com/EZfan/honestenv/pull/101)).
 - Report trial retries, end-to-end completion rates and insufficient coverage in calibration reports ([#100](https://github.com/EZfan/honestenv/pull/100)).
 - Report repeated-scoring consistency, the zero-observed-change upper bound and per-scoring timing in Docker and full audit summaries ([#104](https://github.com/EZfan/honestenv/pull/104)).
+- Add `honestenv card` to collect recorded quality facts for a frozen pack in JSON with missing-field paths and an optional Markdown summary ([#102](https://github.com/EZfan/honestenv/pull/102)).
 
 ### Fixed
 
