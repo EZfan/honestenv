@@ -188,6 +188,12 @@ def run() -> int:
     lineage_parser.add_argument("pack_dir", type=Path)
     lineage_parser.add_argument("--json", action="store_true")
 
+    exposure_parser = subparsers.add_parser("record-exposure", help="Record that a pack split was exposed")
+    exposure_parser.add_argument("pack_dir", type=Path)
+    exposure_parser.add_argument("--split", choices=("train", "eval", "all"), required=True)
+    exposure_parser.add_argument("--actor", required=True)
+    exposure_parser.add_argument("--note", required=True)
+
     freeze_parser = subparsers.add_parser("freeze", help="Freeze or revise a task pack")
     freeze_parser.add_argument("pack_dir", type=Path)
     freeze_parser.add_argument("--version", required=True)
@@ -256,6 +262,12 @@ def run() -> int:
                 exposures = _read_lineage(args.pack_dir)['exposure_log']
                 print(json.dumps({**result, 'exposure_log_count': len(exposures), 'recent_exposures': exposures[-3:]}, indent=2))
             return 0 if result['ok'] else 1
+
+        if args.command == "record-exposure":
+            from .factory import record_exposure
+            entry = record_exposure(args.pack_dir, split=args.split, actor=args.actor, note=args.note)
+            print(json.dumps(entry, indent=2))
+            return 0
 
         if args.command == "audit":
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers,
@@ -356,7 +368,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 2 if args.command in ("audit", "lineage", "trial", "calibrate") else 1
+        return 2 if args.command in ("audit", "lineage", "record-exposure", "trial", "calibrate") else 1
 
 
 def main() -> None:
