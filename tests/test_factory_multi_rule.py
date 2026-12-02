@@ -178,7 +178,8 @@ class MultiRuleTests(unittest.TestCase):
                 copied = base / ('copy-' + case.name)
                 shutil.copytree(package.root, copied)
                 case.setup(copied)
-                seen.append(case.name)
+                if case.name != 'fixture-values-probe':
+                    seen.append(case.name)
                 if case.name == 'naive-baseline':
                     expected = (base / '.naive' / 'task.sh').read_bytes()
                     self.assertEqual((copied / 'solution/solve.sh').read_bytes(), expected)
