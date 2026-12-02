@@ -227,6 +227,8 @@ jobs:
 
 Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少为 15 秒。如果 `metadata.expected_oracle_runtime_sec` 是有限正数，超时时间还必须至少为该值的三倍。
 
+详见[方法与结果技术报告](docs/technical-report.md)，其中汇总了任务清单、模型试验、工厂门禁和审计实测结果。
+
 ## 已知限制与路线图
 
 <details>
