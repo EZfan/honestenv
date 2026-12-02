@@ -9,6 +9,8 @@ DIFFICULTY_LADDER_DOCUMENTS = (
     *(f"experiments/difficulty-ladder/{slice_name}/{name}"
       for slice_name in ("rules", "repair", "spec")
       for name in ("DESIGN.md", "RESULTS.md", "summary.json")),
+    "experiments/difficulty-ladder/REPLY-BUDGET.md",
+    "experiments/difficulty-ladder/reply-budget.json",
 )
 MULTI_RULE_DOCUMENTS = (
     "packs/multi_rule_factory/README.md",
