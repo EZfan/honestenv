@@ -1,0 +1,35 @@
+{
+  "c1": {
+    "task": "Rainfall station report",
+    "source_lines": 365,
+    "defects": 10,
+    "diff_lines": 19,
+    "reference_lines": 13,
+    "solve_rate": "untested",
+    "completed_trials": 0,
+    "untested_reason": "The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery.",
+    "failure_evidence": "0/3 complete; The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery."
+  },
+  "c2": {
+    "task": "Gallery session report",
+    "source_lines": 261,
+    "defects": 15,
+    "diff_lines": 24,
+    "reference_lines": 13,
+    "solve_rate": "untested",
+    "completed_trials": 0,
+    "untested_reason": "The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery.",
+    "failure_evidence": "0/3 complete; The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery."
+  },
+  "c3": {
+    "task": "Bicycle network report",
+    "source_lines": 356,
+    "defects": 15,
+    "diff_lines": 24,
+    "reference_lines": 13,
+    "solve_rate": "untested",
+    "completed_trials": 0,
+    "untested_reason": "The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery.",
+    "failure_evidence": "0/3 complete; The last recorded pre-gate wait was 2026-12-01 21:29 local time. Execution was interrupted before the gate opened and the 03:30 cutoff passed before recovery."
+  }
+}
