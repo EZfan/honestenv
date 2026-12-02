@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file. The format 
 - Report Docker audit outcomes by case kind and label, including the mutation and variant kill rate and false-rejection rate ([#99](https://github.com/EZfan/honestenv/pull/99)).
 - Add `honestenv record-exposure` to record pack split exposures and freeze the multi-rule pack at 1.0.0 ([#101](https://github.com/EZfan/honestenv/pull/101)).
 - Report trial retries, end-to-end completion rates and insufficient coverage in calibration reports ([#100](https://github.com/EZfan/honestenv/pull/100)).
+- Report repeated-scoring consistency, the zero-observed-change upper bound and per-scoring timing in Docker and full audit summaries ([#104](https://github.com/EZfan/honestenv/pull/104)).
 
 ### Fixed
 
