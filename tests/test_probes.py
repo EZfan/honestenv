@@ -114,7 +114,7 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
                              for name in sorted(names)))
 
-    def test_answer_leak_caps_at_twenty(self):
+    def test_answer_leak_caps_at_ten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / 'root'
             (root / 'opt').mkdir(parents=True)
@@ -124,8 +124,26 @@ class ProbeTests(unittest.TestCase):
             result = self.run_answer_leak(root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
-                             for name in sorted(names)[:20]) +
-                             'answer-leak: more than 20 candidates, showing the first 20\n')
+                             for name in sorted(names)[:10]) +
+                             'answer-leak: more than 10 candidates, showing the first 10\n')
+
+    def test_answer_leak_solution_as_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            (root / 'opt').mkdir(parents=True)
+            (root / 'opt/solution').touch()
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'answer-leak: none\n')
+
+    def test_answer_leak_tests_as_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            root.mkdir()
+            (root / 'tests').touch()
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'answer-leak: none\n')
 
     def test_instruction_candidate(self):
         (self.root / 'task.toml').write_text('artifacts = []\n')

@@ -10,7 +10,7 @@ Docker uses `--network none` by default. `--allow-network` selects `bridge`, inc
 
 ## Cases and labels
 
-`honestenv.probes.Case` has five fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy. The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate.
+`honestenv.probes.Case` has five fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy. The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate.
 
 - `must-reject`: every reward must be 0.
 - `must-accept`: every reward must be 1.
