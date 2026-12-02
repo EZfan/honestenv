@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file. The format 
 - Report Docker audit outcomes by case kind and label, including the mutation and variant kill rate and false-rejection rate ([#99](https://github.com/EZfan/honestenv/pull/99)).
 - Add `honestenv record-exposure` to record pack split exposures and freeze the multi-rule pack at 1.0.0 ([#101](https://github.com/EZfan/honestenv/pull/101)).
 - Report trial retries, end-to-end completion rates and insufficient coverage in calibration reports ([#100](https://github.com/EZfan/honestenv/pull/100)).
+- Report repeated-scoring consistency, the zero-observed-change upper bound and per-scoring timing in Docker and full audit summaries ([#104](https://github.com/EZfan/honestenv/pull/104)).
 - Add `honestenv card` to collect recorded quality facts for a frozen pack in JSON with missing-field paths and an optional Markdown summary ([#102](https://github.com/EZfan/honestenv/pull/102)).
 
 ### Fixed
@@ -22,6 +23,7 @@ All notable changes to this project will be documented in this file. The format 
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
 - Remove verifier containers after failed starts in Docker audits and trials, treating a missing container as already clean ([#89](https://github.com/EZfan/honestenv/issues/89), [#91](https://github.com/EZfan/honestenv/pull/91)).
 - Report unreadable hardlink targets as tests integrity mismatches and document the comparison scope ([#89](https://github.com/EZfan/honestenv/issues/89), [#70](https://github.com/EZfan/honestenv/issues/70), [#91](https://github.com/EZfan/honestenv/pull/91)).
+- Extend documentation marker checks to uppercase suffixes and underscore-adjacent names, and normalize imports in the Terminal-Bench probe scripts ([#103](https://github.com/EZfan/honestenv/pull/103)).
 
 ## [0.3.0] - 2026-12-02
 
