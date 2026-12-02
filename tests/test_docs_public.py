@@ -18,6 +18,8 @@ MULTI_RULE_DOCUMENTS = (
     *(str(p.relative_to(ROOT)) for p in sorted((ROOT / "packs/multi_rule_factory").glob("*/instruction.md"))),
 )
 DOCUMENTS = (
+    "CONTRIBUTING.md",
+    "docs/compatibility.md",
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
     "docs/factory-openenv-preview.md", "docs/sql-pack-quality-card.md",
     "docs/factory-scale-quality-card.md", "docs/difficulty-calibration.md",
