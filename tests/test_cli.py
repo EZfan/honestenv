@@ -94,6 +94,17 @@ class CLITest(unittest.TestCase):
             self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "bogus", "--actor", "tester", "--note", "review"), 2)
         self.assertIn("invalid choice: 'bogus'", stderr.getvalue())
 
+    def test_record_exposure_requires_actor_and_note(self):
+        write_lineage({"config": {"seed": 0, "count": 0}, "items": []}, self.root)
+        for required, supplied in (("--actor", ("--note", "review")), ("--note", ("--actor", "tester"))):
+            with self.subTest(required=required):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "train", *supplied), 2)
+                self.assertIn(f"the following arguments are required: {required}", stderr.getvalue())
+                self.assertNotIn("Traceback", stderr.getvalue())
+        self.assertEqual(json.loads((self.root / "lineage.json").read_text())["exposure_log"], [])
+
     def test_check_writes_report_and_returns_gate_status(self):
         output = self.root / "report.json"
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 0)

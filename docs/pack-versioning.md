@@ -11,7 +11,7 @@ honestenv retract packs/vertical_sql_factory TASK_ID --reason "Invalid task" --d
 
 `FREEZE.json` has schema version `schema`, pack directory name `pack`, `version`, `frozen_on`, `honestenv_version`, and `generator` provenance (or null). `tasks` maps task IDs to hashes of their canonical file-hash maps; `files` maps `<task-id>/<task-relative-path>` to SHA-256 hashes. `.DS_Store`, `__pycache__` contents and `*.pyc` files are excluded. `revisions` records each new and previous version, date, reason and changed task IDs; `retracted` records task ID, date and reason. Dates default to today and can be supplied for reproducibility. New and revised manifests record `quality_profile` (name, version and digest); older manifests without this field remain valid.
 
-`honestenv record-exposure` appends the timestamp (`at`), split, actor and note to `exposure_log` in `lineage.json`. Exposure of `eval` or `all` means the hold-out status of the eval split is no longer intact and prints a warning. `honestenv lineage` reports the exposure count and recent recorded exposures.
+`honestenv record-exposure` appends the timestamp (`at`), split, actor and note to `exposure_log` in `lineage.json`. Exposure of `eval` or `all` means the hold-out status of the eval split is no longer intact and prints a warning. `honestenv lineage` reports the exposure count and recent recorded exposures by default, but omits them with `--json`.
 
 ```sh
 honestenv record-exposure path/to/pack --split eval --actor reviewer --note "Reviewed the eval split"
