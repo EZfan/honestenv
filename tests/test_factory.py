@@ -120,6 +120,7 @@ class FunnelTests(unittest.TestCase):
             root = factory.Path(directory)
             result = {'oracle': {'status': 'checked', 'reward': 1, 'rewards': [1, 1], 'test_rcs': [0, 0], 'evidence': 'solve rc=0;'},
                       'nop': {'status': 'checked', 'reward': 0, 'rewards': [0, 0], 'test_rcs': [0, 0], 'evidence': 'solve rc=0;'}}
+            result['tests-precreate'] = dict(result['nop'])
             candidates = list(generate(7, 3))
             candidates[1]['parameters'] = candidates[0]['parameters']
             checkpoint = root / 'checkpoint'

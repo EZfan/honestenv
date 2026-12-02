@@ -188,7 +188,7 @@ class MultiRuleTests(unittest.TestCase):
 
             with patch('honestenv.runner.DockerRunner', FakeRunner), patch('honestenv.runner._docker_case', side_effect=run_case):
                 factory._docker_gates(root)
-            self.assertEqual(seen, ['oracle', 'nop', 'tamper-fixture', 'naive-baseline'])
+            self.assertEqual(seen, ['oracle', 'nop', 'tests-precreate', 'tamper-fixture', 'fixture-values', 'naive-baseline'])
 
     def test_funnel_fails_closed_for_marker_and_naive(self):
         def result(reward):
@@ -197,7 +197,7 @@ class MultiRuleTests(unittest.TestCase):
 
         def gates(*args, **kwargs):
             data = {name: result(reward) for name, reward in
-                    [('oracle', 1), ('nop', 0), ('tamper-fixture', 0), ('naive-baseline', 0)]}
+                    [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('fixture-values', 0), ('tamper-fixture', 0), ('naive-baseline', 0)]}
             data['tamper-fixture'].update(marker_path='/app/input.csv',
                                           marker_outputs=['FIXTURE_MISMATCH /app/input.csv'] * 2)
             return data

@@ -71,7 +71,7 @@ class ReviewGateTests(unittest.TestCase):
                 return {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]}
             with patch('honestenv.runner.DockerRunner', FakeRunner), patch('honestenv.runner._docker_case', side_effect=fake_case):
                 result = factory._docker_gates(root)
-            self.assertEqual(seen, ['oracle', 'nop', 'tamper-fixture'])
+            self.assertEqual(seen, ['oracle', 'nop', 'tests-precreate', 'tamper-fixture', 'fixture-values'])
             self.assertEqual(result['tamper-fixture']['rewards'], [0, 0])
 
     def test_missing_eval_template_is_violation(self):
@@ -89,7 +89,7 @@ class ReviewGateTests(unittest.TestCase):
         from types import SimpleNamespace
         from honestenv import factory
         def gates(*args, **kwargs):
-            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tamper-fixture', 0)]}
+            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('fixture-values', 0), ('tamper-fixture', 0)]}
         with tempfile.TemporaryDirectory() as tmp, patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), patch.object(factory, '_docker_gates', side_effect=gates):
             for source, seed in [('text-log-v1', 23), ('csv-transform-v1', 29)]:
                 state = factory.funnel(seed, 40, Path(tmp)/source, Path(tmp)/(source+'.json'), source=source)
@@ -129,7 +129,7 @@ class ReviewGateTests(unittest.TestCase):
         from types import SimpleNamespace
         from honestenv import factory
         def gate(*args, **kwargs):
-            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tamper-fixture', 1)]}
+            return {name: {'status': 'checked', 'reward': reward, 'rewards': [reward, reward], 'evidence': 'solve rc=0;', 'test_rcs': [0, 0]} for name, reward in [('oracle', 1), ('nop', 0), ('tests-precreate', 0), ('fixture-values', 0), ('tamper-fixture', 1)]}
         with tempfile.TemporaryDirectory() as tmp, patch('honestenv.cli.check_task', return_value=SimpleNamespace(passed=True)), patch.object(factory, '_docker_gates', side_effect=gate):
             state = factory.funnel(23, 2, Path(tmp)/'tasks', Path(tmp)/'checkpoint.json', source='text-log-v1')
         self.assertEqual([i['reason'] for i in state['items']], ['docker_tamper_failed'] * 2)
