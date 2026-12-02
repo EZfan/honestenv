@@ -24,6 +24,12 @@ pip install honestenv
 uv tool install honestenv
 ```
 
+PyPI 当前提供 0.2.0。0.3.0 发布前，可从 main 安装开发版本：
+
+```sh
+python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
+```
+
 创建任务骨架并运行静态门禁：
 
 ```sh
@@ -41,6 +47,7 @@ honestenv check tasks/my-task --static-only
 | OpenEnv `openenv validate` | 校验环境结构与运行能力；Harbor 绑定支持语义检查，但执行范围取决于运行环境。 |
 | honestenv 0.1.1 | 补充工厂策略、Docker oracle/nop 门禁、检查过的快照打包与清单核验。 |
 | honestenv 0.2.0 | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
+| honestenv 0.3.0 | 增加多规则任务、难度研究、兼容性指南和工厂门禁改进。 |
 
 OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
@@ -156,7 +163,9 @@ honestenv verify-pack dataset
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
-- `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、tests-precreate、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本和 plan version；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。
+- `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、tests-precreate、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本和 plan version；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。默认 tier 为 static，`--workers` 为 1，max-cases 为 1000，timeout-sec 为 60，budget 为无限，repeats 为 1，seed 为 0；所有 tier 均要求 `--workers` 至少为 1、max-cases 至少为 0、timeout-sec 大于 0；Docker 和 full tier 还要求 repeats 至少为 1、budget 大于 0。
+- `honestenv trial <task-dir> --base-url <url> --model <model> --out <dir> [--trials N] [--max-turns N] [--max-tokens N] [--temperature T] [--seed N] [--command-timeout S] [--output-chars N] [--stop-after-identical N]`：默认分别为 3、30、512、0.0、0、60 秒、4000 字符和 0（关闭）；次数、上限和超时须为正整数，重复停止阈值为 0 或至少 2。
+- `honestenv freeze <pack-dir> --version <version> [--date <date>] [--revise] [--reason <reason>]` 冻结或修订题包；`honestenv verify-freeze <pack-dir>` 核验冻结题包；`honestenv retract <pack-dir> <task-id> --reason <reason> [--date <date>]` 记录撤回。
 - `honestenv lineage <pack-dir> [--json]` 检查 family、参数和结构跨切分泄漏，并报告暴露记录。
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` 运行选定 Harbor 案例，失败、reward 无效或结论不符时保留证据；该 flag 强制保留。目标目录不得已存在。
 - `honestenv replay <pack>` 核验快照哈希并通过 Harbor 重跑保留的案例；需自行将 reward 与原报告比较。只重放可信证据包。
@@ -235,7 +244,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 ## 状态
 
-0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。该版本还增加了来自三个来源的 130 道工厂题、`honestenv trial`，以及 `freeze`、`verify-freeze` 和 `retract` 命令。
+0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。该版本还增加了来自三个来源的 130 道工厂题、`honestenv trial`，以及 `freeze`、`verify-freeze` 和 `retract` 命令。0.3.0 增加了 40 道多规则工厂题、模型试验记录、难度研究、重复命令停止选项、兼容性矩阵与贡献指南，以及工厂门禁和验证器检查。
 
 ## 许可证
 

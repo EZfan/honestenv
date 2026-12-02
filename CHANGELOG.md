@@ -4,15 +4,21 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Fixed
+
+- Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
+
+## [0.3.0] - 2026-12-02
+
 ### Added
 
-- Add the difficulty-mechanism study: 4/6 rules, 1/6 repair and 6/6 specification probes were admitted ([#77](https://github.com/EZfan/honestenv/pull/77), [#78](https://github.com/EZfan/honestenv/pull/78), [#79](https://github.com/EZfan/honestenv/pull/79)).
-
+- Add the reply-budget control, measuring probes admitted at 512 tokens per reply again at 2048 tokens ([#82](https://github.com/EZfan/honestenv/pull/82)).
+- Add a third repair rung separating source length from defect count, with three trials per probe ([#83](https://github.com/EZfan/honestenv/pull/83)).
+- Add a compatibility matrix and contribution guide ([#84](https://github.com/EZfan/honestenv/pull/84)).
+- Add the difficulty-mechanism study: 4/6 rules, 1/6 repair and 6/6 specification probes were admitted ([#77](https://github.com/EZfan/honestenv/pull/77), [#78](https://github.com/EZfan/honestenv/pull/78), [#79](https://github.com/EZfan/honestenv/pull/79), [#81](https://github.com/EZfan/honestenv/pull/81)).
 - Add `--stop-after-identical` to stop repeated trial commands ([#74](https://github.com/EZfan/honestenv/issues/74), [#80](https://github.com/EZfan/honestenv/pull/80)).
-
 - Add per-task model trial records, difficulty admission decisions and a resumable runner covering all 40 multi-rule tasks ([#73](https://github.com/EZfan/honestenv/pull/73)).
 - Add the multi-rule factory source and 40-task pack (`packs/multi_rule_factory`), with rule decisiveness and fixture integrity checks and a must-reject naive baseline ([#64](https://github.com/EZfan/honestenv/pull/64)).
-
 - Publish the SQL dataset `D11PMINDER/honestenv-sql-vertical` on Hugging Face ([#69](https://github.com/EZfan/honestenv/pull/69)).
 - Add the dataset publication guide and publication checks ([#63](https://github.com/EZfan/honestenv/pull/63)).
 - Add a difficulty calibration baseline with trial records, a report, and a verification script covering all built-in tasks and a factory sample ([#65](https://github.com/EZfan/honestenv/pull/65)).
@@ -20,22 +26,16 @@ All notable changes to this project will be documented in this file. The format 
 ### Changed
 
 - Rename archived experiment paths and update references, revise the SQL pilot to 0.5.2, and rebuild its dataset rows ([#76](https://github.com/EZfan/honestenv/pull/76)).
-
 - Normalize public documentation, experiment scripts and evidence files to use generic paths, and add a repository-wide check rejecting machine-specific paths. ([#71](https://github.com/EZfan/honestenv/pull/71))
 - Revise the SQL pilot pack to 0.5.1: remove the five `hard` labels after calibration, generalize replay socket instructions, and rebuild the corresponding dataset rows ([#72](https://github.com/EZfan/honestenv/pull/72)).
 - Update difficulty descriptions in the pack and dataset READMEs and two quality cards to reflect observed results ([#67](https://github.com/EZfan/honestenv/pull/67)).
-- Normalize local Docker socket paths in dataset audit records ([#63](https://github.com/EZfan/honestenv/pull/63)).
+- Normalize local Docker socket paths in dataset audit records and remove the superseded dataset card and unpublished blog draft ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ### Fixed
 
-- Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
+- Run factory Docker tests-precreate gates for every source and add a same-size fixture-value case; compare hardlinked test members by content in `copy_tests` ([#86](https://github.com/EZfan/honestenv/pull/86)).
 - Connect trial loopback endpoints directly instead of using a proxy ([#75](https://github.com/EZfan/honestenv/issues/75), [#80](https://github.com/EZfan/honestenv/pull/80)).
-
 - Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66), [#68](https://github.com/EZfan/honestenv/pull/68)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
-
-### Removed
-
-- Remove the obsolete dataset card and the unpublished blog draft ([#63](https://github.com/EZfan/honestenv/pull/63)).
 
 ## [0.2.0] - 2026-11-29
 
@@ -113,4 +113,5 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
+[0.3.0]: https://github.com/EZfan/honestenv/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EZfan/honestenv/compare/v0.1.1...v0.2.0
