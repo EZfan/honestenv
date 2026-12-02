@@ -24,6 +24,12 @@ pip install honestenv
 uv tool install honestenv
 ```
 
+PyPI currently provides 0.2.0. Before 0.3.0 is published, install the development version from main:
+
+```sh
+python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
+```
+
 Create a task skeleton and run its static gates:
 
 ```sh
@@ -154,7 +160,9 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
 - `honestenv verify-pack <dataset-dir>` checks the manifest, task hashes, schema versions, and unlisted task directories without running Harbor or Docker. The recorded tool version is provenance and need not match the running version.
-- `honestenv audit <task-or-tasks-dir> --out state.json [--tier static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit; `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop, tests-precreate, `probes(package)` and `mutations(package, seed)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version and plan version; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines. See [audit guide](docs/audit.md).
+- `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit; `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop, tests-precreate, `probes(package)` and `mutations(package, seed)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version and plan version; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines. See [audit guide](docs/audit.md). Defaults: tier static, `--workers` 1, max-cases 1000, timeout-sec 60, unlimited budget, repeats 1 and seed 0. `--workers` and repeats must be at least 1, max-cases at least 0, and timeout-sec and budget greater than 0.
+- `honestenv trial <task-dir> --base-url <url> --model <model> --out <dir> [--trials N] [--max-turns N] [--max-tokens N] [--temperature T] [--seed N] [--command-timeout S] [--output-chars N] [--stop-after-identical N]`: defaults are 3, 30, 512, 0.0, 0, 60 seconds, 4000 characters and 0 (disabled), respectively. Counts, limits and timeout must be positive integers; the repeated-command threshold is 0 or at least 2.
+- `honestenv freeze <pack-dir> --version <version> [--date <date>] [--revise] [--reason <reason>]` freezes or revises a pack; `honestenv verify-freeze <pack-dir>` verifies it; `honestenv retract <pack-dir> <task-id> --reason <reason> [--date <date>]` records a retraction.
 - `honestenv lineage <pack-dir> [--json]` checks family, parameter and structure leakage across splits and reports exposure records.
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` runs a selected Harbor case and retains evidence on failure, invalid reward or disagreement; the flag forces retention. The destination must not exist.
 - `honestenv replay <pack>` verifies the snapshot hash and reruns the retained case through Harbor; compare its reward with the stored report separately. Replay only trusted packs.
@@ -257,7 +265,7 @@ The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at le
 
 ## Status
 
-0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. It also adds 130 factory tasks from three sources, `honestenv trial`, and the `freeze`, `verify-freeze`, and `retract` commands.
+0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. 0.3.0 adds 40 multi-rule factory tasks and repeated-command stopping, and updates dataset and verifier checks.
 
 ## License
 
