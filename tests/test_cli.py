@@ -5,13 +5,14 @@ import os
 import shutil
 import tempfile
 import unittest
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from unittest.mock import patch
 
 import honestenv
 from honestenv import cli
+from honestenv.factory import write_lineage
 from honestenv.freeze import digest_json
 from honestenv.profile import profile_identity
 from honestenv.types import GateReport
@@ -60,6 +61,49 @@ class CLITest(unittest.TestCase):
             out = self.root / 'out'
             self.assertEqual(self.run_cli('trial', self.task, '--base-url', 'http://127.0.0.1:1/v1', '--model', 'm', '--out', out, '--stop-after-identical', value), 2)
             self.assertFalse(out.exists())
+
+    def test_record_exposure(self):
+        write_lineage({"config": {"seed": 0, "count": 0}, "items": []}, self.root)
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "train", "--actor", "tester", "--note", "review"), 0)
+        entry = json.loads(stdout.getvalue())
+        self.assertEqual(set(entry), {"at", "split", "actor", "note"})
+        self.assertEqual({k: entry[k] for k in ("split", "actor", "note")}, {"split": "train", "actor": "tester", "note": "review"})
+        self.assertEqual(json.loads((self.root / "lineage.json").read_text())["exposure_log"], [entry])
+
+    def test_record_exposure_warns_for_eval_and_all(self):
+        write_lineage({"config": {"seed": 0, "count": 0}, "items": []}, self.root)
+        for split in ("eval", "all"):
+            with self.subTest(split=split):
+                stdout = io.StringIO()
+                with redirect_stdout(stdout):
+                    self.assertEqual(self.run_cli("record-exposure", self.root, "--split", split, "--actor", "tester", "--note", "review"), 0)
+                self.assertEqual(json.loads(stdout.getvalue())["warning"], "eval split exposed; hold-out status changed")
+
+    def test_record_exposure_missing_lineage(self):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "train", "--actor", "tester", "--note", "review"), 2)
+        self.assertIn("honestenv: invalid or missing lineage manifest", stderr.getvalue())
+        self.assertNotIn("Traceback", stderr.getvalue())
+
+    def test_record_exposure_rejects_invalid_split(self):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "bogus", "--actor", "tester", "--note", "review"), 2)
+        self.assertIn("invalid choice: 'bogus'", stderr.getvalue())
+
+    def test_record_exposure_requires_actor_and_note(self):
+        write_lineage({"config": {"seed": 0, "count": 0}, "items": []}, self.root)
+        for required, supplied in (("--actor", ("--note", "review")), ("--note", ("--actor", "tester"))):
+            with self.subTest(required=required):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    self.assertEqual(self.run_cli("record-exposure", self.root, "--split", "train", *supplied), 2)
+                self.assertIn(f"the following arguments are required: {required}", stderr.getvalue())
+                self.assertNotIn("Traceback", stderr.getvalue())
+        self.assertEqual(json.loads((self.root / "lineage.json").read_text())["exposure_log"], [])
 
     def test_card(self):
         pack = self.root / "pack"

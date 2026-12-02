@@ -52,6 +52,17 @@ class FreezeTests(unittest.TestCase):
     def test_not_frozen(self):
         self.assertEqual(verify(self.root), (False, ['not frozen'], []))
 
+    def test_multi_rule_pack_freeze(self):
+        pack = Path(__file__).resolve().parents[1] / 'packs/multi_rule_factory'
+        self.assertEqual(verify(pack), (True, [], []))
+        data = json.loads((pack / 'FREEZE.json').read_text())
+        lineage = json.loads((pack / 'lineage.json').read_text())
+        self.assertEqual(data['version'], '1.0.0')
+        self.assertEqual(len(data['tasks']), 40)
+        self.assertEqual(set(data['tasks']), {task['id'] for task in lineage['tasks']})
+        self.assertEqual(data['revisions'], [])
+        self.assertEqual(data['generator'], {key: lineage[key] for key in ('generator', 'generator_version', 'seed', 'count_requested')})
+
     def test_quality_profile(self):
         profile = quality_profile()
         expected = {key: profile[key] for key in ('name', 'version', 'digest')}

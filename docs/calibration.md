@@ -45,7 +45,34 @@ percent; pass^5 is either 0 or 1. These are coarse point estimates, not
 confidence intervals or evidence that a model will generalize beyond these
 tasks and trial settings.
 
+## Planned, valid and completion rate
+
+The report lists four counts for each task:
+
+- Planned: the largest recorded `config.trials` count, or null if absent.
+  A recorded `config.trials` that is not a positive integer is rejected.
+- Valid: the number of solved and unsolved records included in the estimators.
+- Errors: excluded records, grouped by error class or missing-reward.
+- Retries: extra client-side attempts of completion requests across all records,
+  including failed trials (at most three retries per request). Older records
+  without a retry count contribute zero. Retried trials remain valid if they
+  complete with a valid reward.
+  A record whose `retries` is present but `null`, or not a non-negative
+  integer, is rejected.
+
+The end-to-end completion rate is valid / planned, or null when no positive
+planned count is available. The `coverage-insufficient` review lead marks
+tasks with an unknown plan or fewer valid trials than planned. Model metrics
+(solve rate, pass@k and pass^k) are conditional on valid execution. The JSON
+summary sums the planned and valid counts of tasks with a positive planned
+count, reports the ratio of total valid to total planned trials for those
+tasks (null when no task has a positive planned count), and sums retries
+across all tasks.
+
 ## Errors and review leads
+
+A budget-exhausted trial that does not solve the task is unsolved, not an error.
+Service, Docker and runner failures are excluded from model metrics.
 
 Invalid trials are classified by the first matching text in their error,
 case-insensitively, in this order:
@@ -71,6 +98,7 @@ verifier quality:
 | turn-limit | Any valid trial finished with max-turns |
 | verifier-nonzero | Any complete trial has a nonzero verifier return code |
 | few-trials | Fewer valid trials than the largest requested k |
+| coverage-insufficient | Planned count unknown or fewer valid trials than planned |
 
 ## Time, tokens and cost
 

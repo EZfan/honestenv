@@ -48,6 +48,13 @@ def read_trial(path):
         classification = "missing-reward"
     else:
         classification = "invalid"
+    retries = record.get("retries", 0)
+    if type(retries) is not int or retries < 0:
+        raise ValueError(f"{path}: retries must be a non-negative integer")
+    if "trials" in record["config"]:
+        planned = record["config"]["trials"]
+        if type(planned) is not int or planned < 1:
+            raise ValueError(f"{path}: config.trials must be a positive integer")
     tokens = record.get("totokens", {})
     trial = {
         "file": path.name,
@@ -58,6 +65,7 @@ def read_trial(path):
         "tokens": {key: tokens.get(key, 0) for key in ("prompt", "completion")},
         "wall_s": record.get("wall_s", 0),
         "verify_rc": record.get("verify_rc"),
+        "retries": retries,
     }
     if classification == "invalid":
         trial["error_class"] = error_class(record.get("error", ""))
@@ -113,13 +121,20 @@ def summarize_task(directory, ks, price_in, price_out):
         leads.append("verifier-nonzero: A complete trial has a nonzero verifier return code.")
     if n < max(ks):
         leads.append("few-trials: Too few valid trials for the largest requested k.")
+    planned = max(planned, default=None)
+    if planned is None:
+        leads.append(f"coverage-insufficient: Planned count unknown (valid trials: {n}).")
+    elif n < planned:
+        leads.append(f"coverage-insufficient: Fewer valid trials than planned ({n}/{planned}).")
     return {
         "task": directory.name,
         "config": {key: config.get(key) for key in CONFIG_KEYS},
-        "planned": max(planned, default=None),
+        "planned": planned,
         "valid": n,
         "solved": c,
         "solve_rate": c / n if n else None,
+        "completion_rate": n / planned if planned is not None else None,
+        "retries": sum(t["retries"] for t in trials),
         "pass_at_k": {key: value[0] for key, value in estimates.items()},
         "pass_pow_k": {key: value[1] for key, value in estimates.items()},
         "wall_s": {"total": sum(t["wall_s"] for t in valid),
@@ -155,6 +170,9 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
     if not tasks:
         raise ValueError("At least one record directory is required")
     valid = [t for t in tasks if t["valid"]]
+    planned_tasks = [t for t in tasks if t["planned"] is not None]
+    planned_trials = sum(t["planned"] for t in planned_tasks)
+    valid_trials = sum(t["valid"] for t in planned_tasks)
     return {
         "tool_version": __version__,
         "ks": ks,
@@ -163,6 +181,11 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
         "tasks": tasks,
         "summary": {
             "tasks": len(tasks),
+            "planned_trials": planned_trials,
+            "valid_trials": valid_trials,
+            "completion_rate": valid_trials / planned_trials if planned_trials else None,
+            "retries": sum(t["retries"] for t in tasks),
+            "tasks_with_retries": sorted(t["task"] for t in tasks if t["retries"] > 0),
             "tasks_with_valid_trials": len(valid),
             "mean_solve_rate": sum(t["solve_rate"] for t in valid) / len(valid) if valid else None,
             "all_solved": [t["task"] for t in valid if t["solved"] == t["valid"]],
@@ -173,6 +196,9 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
             "The combinatorial pass@k and pass^k estimators assume independent trials.",
             "A reward other than 1.0 does not count as solved.",
             "Cost requires both prompt and completion token prices.",
+            "A trial that uses up its budget without solving counts as unsolved; service, Docker and runner failures are invalid with an error class and excluded from model metrics.",
+            "Retries count client-side retries of completion requests (at most 3 per request); a retried trial stays valid when it completes with a valid reward.",
+            "The summary completion rate uses tasks with a positive planned count only; tasks without one are excluded from its planned and valid totals.",
         ],
     }
 
@@ -185,17 +211,18 @@ def render_markdown(report):
         return "| " + " | ".join(str(column).replace("|", "\\|").replace("\n", " ") for column in columns) + " |"
 
     ks = report["ks"]
-    headings = ["Task", "Planned", "Valid", "Solved", "Solve rate"]
+    headings = ["Task", "Planned", "Valid", "Solved", "Solve rate", "Completion rate"]
     headings += [name for k in ks for name in (f"pass@{k}", f"pass^{k}")]
     headings += ["Wall s total", "Wall s max", "Prompt tokens", "Completion tokens", "Cost USD",
-                 "Errors", "Review leads"]
+                 "Retries", "Errors", "Review leads"]
     lines = [row(headings), row(["---"] * len(headings))]
     for task in report["tasks"]:
-        columns = [task["task"], number(task["planned"]), task["valid"], task["solved"], number(task["solve_rate"])]
+        columns = [task["task"], number(task["planned"]), task["valid"], task["solved"], number(task["solve_rate"]),
+                   number(task["completion_rate"])]
         columns += [number(task[key][str(k)]) for k in ks for key in ("pass_at_k", "pass_pow_k")]
         columns += [number(task["wall_s"][key]) for key in ("total", "max")]
         columns += [task["tokens"][key] for key in ("prompt", "completion")]
-        columns += [number(task["cost_usd"]),
+        columns += [number(task["cost_usd"]), task["retries"],
                     ", ".join(f"{key}: {value}" for key, value in task["error_classes"].items()),
                     ", ".join(lead.split(":", 1)[0] for lead in task["review_leads"])]
         lines.append(row(columns))

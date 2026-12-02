@@ -79,7 +79,7 @@ All-solved, none-solved, invalid-trials, repeated-commands, turn-limit, verifier
 | packs/vertical_sql_factory | 50 | 40 / 10 | 16 | 1.0.0 |
 | packs/text_log_factory | 40 | 33 / 7 | 13 | 1.0.0 |
 | packs/csv_transform_factory | 40 | 30 / 10 | 13 | 1.0.0 |
-| packs/multi_rule_factory | 40 | 32 / 8 | 40 | none |
+| packs/multi_rule_factory | 40 | 32 / 8 | 40 | 1.0.0 |
 | packs/vertical_sql_pilot | 5 | not assigned | not recorded | 0.5.2 |
 
 Source: immediate `*/task.toml` files in each directory; pack `lineage.json` and `FREEZE.json` (inventory command below).
