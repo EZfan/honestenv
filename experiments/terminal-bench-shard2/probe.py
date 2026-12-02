@@ -1,8 +1,9 @@
-import os as _w25_os, sys as _w25_sys
-if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.abspath(__file__)), "upstream")):
+import os
+import sys
+if not os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "upstream")):
     print("upstream/ snapshot missing, see experiments/README.md")
-    _w25_sys.exit(2)
-import os, pathlib, subprocess, json
+    sys.exit(2)
+import pathlib, subprocess, json
 h=pathlib.Path(__file__).resolve().parent
 if not os.environ.get('DOCKER_HOST'):
     raise SystemExit('Set DOCKER_HOST')

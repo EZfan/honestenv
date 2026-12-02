@@ -50,7 +50,7 @@ DOCUMENTS = (
     *DIFFICULTY_LADDER_DOCUMENTS,
 )
 PATTERN = re.compile(
-    r"(?<![A-Za-z0-9_])[wW]-?\d{2}(?:(?-i:[a-z][a-z0-9]*)|(?![A-Za-z0-9]))|(?<![-\w])(?:workers?|workstreams?|work\s+streams?|worker_id|subagents?)(?![\w\x27])|dispatch:|"
+    r"(?<![A-Za-z0-9])[wW]-?\d{2}(?:(?-i:[a-z][a-z0-9]*|[A-Z]+(?![A-Za-z0-9]))|(?![A-Za-z0-9]))|(?<![-\w])(?:workers?|workstreams?|work\s+streams?|worker_id|subagents?)(?![\w\x27])|dispatch:|"
     r"(?<![\w])coordinators?(?![\w])|协调者|"
     r"(?<![\w|])owners?(?![\w|])|Codex|\x2fUsers\x2f|\x2fprivate\x2f(?:tmp|var)|\x2fvar\x2ffolders\x2f|wang\x63ai2|(?:docker|podman)\.sock|coli\x6da|"
     r"unix://[^\s]+\.sock|"
@@ -79,7 +79,7 @@ class PublicDocsTest(unittest.TestCase):
 
     def test_legitimate_examples_do_not_match(self):
         examples = (
-            "Qwen3.8-27B-8bit", "gpt-6.2-" "sol", "sha256", "0.5.2", "python3.12", "arm64", "x86_64", "2026-11-30", "127.0.0.1:8770", "#64", "PR #73", "RFC 9110", "W3C", "W16A16", "UTF-8", "seed 17", "30 turns", "3/3", "D11PMINDER/honestenv-sql-vertical",
+            "Qwen3.8-27B-8bit", "gpt-6.2-" "sol", "sha256", "0.5.2", "python3.12", "arm64", "x86_64", "2026-11-30", "127.0.0.1:8770", "#64", "PR #73", "RFC 9110", "W3C", "W16A16", "w3c", "INT4", "BF16", "SW16", "W123", "w8a8", "UTF-8", "seed 17", "30 turns", "3/3", "D11PMINDER/honestenv-sql-vertical",
             "experiments/pilot-replay/run.py", "experiments/sql-pack-funnel/run.py", "experiments/factory-scale-funnel/run.py", "experiments/sql-dataset-validation/RESULTS.md", "experiments/verifier-boundary-candidates/RESULTS.md", "experiments/verifier-boundary-rewards/RESULTS.md", "experiments/factory-sample-funnel/RESULTS.md", "experiments/terminal-bench-round4/REPORT.md", "experiments/terminal-bench-shard1/REPORT.md", "docs/pack-versioning.md",
             "[#52](https://github.com/EZfan/honestenv/pull/52)",
             "See issue #27", "/app", "/app/result.json", "/workspace/output",
@@ -102,6 +102,8 @@ class PublicDocsTest(unittest.TestCase):
     def test_internal_examples_match(self):
         for example in ("experiments/w29x/run.py", "docs/w24-versioning.md", "W28-X", "w25-round6", "/tmp/w25r4-docker", "wangcai2", "/private/var/folders/x", "unix:///x/custom.sock", "W23", "worker", "协调者", "owner", "Codex",
                         "/Users/name", "/private/tmp/x", "colima", "摸底", "任务书",
+                        "W29Y", "W28X", "W-29Y", "W25TB", "experiments/W29Y/run.py", "w28x-notes.md",
+                        "experiments/_w16/run.py", "probe_w25.py", "_" "w25_os", "show_w16",
                         "The workers finished the audit.", "The coordinator approved it.",
                         "The owners reviewed it.", "See W-23 for details.",
                         "See w23 results.", "Results are in ~/Desktop/out.",
