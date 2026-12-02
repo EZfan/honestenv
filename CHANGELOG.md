@@ -21,6 +21,7 @@ All notable changes to this project will be documented in this file. The format 
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
 - Remove verifier containers after failed starts in Docker audits and trials, treating a missing container as already clean ([#89](https://github.com/EZfan/honestenv/issues/89), [#91](https://github.com/EZfan/honestenv/pull/91)).
 - Report unreadable hardlink targets as tests integrity mismatches and document the comparison scope ([#89](https://github.com/EZfan/honestenv/issues/89), [#70](https://github.com/EZfan/honestenv/issues/70), [#91](https://github.com/EZfan/honestenv/pull/91)).
+- Extend documentation marker checks to uppercase suffixes and underscore-adjacent names, and normalize imports in the Terminal-Bench probe scripts ([#103](https://github.com/EZfan/honestenv/pull/103)).
 
 ## [0.3.0] - 2026-12-02
 

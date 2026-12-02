@@ -1,8 +1,9 @@
-import os as _w25_os, sys as _w25_sys
-if not _w25_os.path.isdir(_w25_os.path.join(_w25_os.path.dirname(_w25_os.path.abspath(__file__)), "upstream")):
+import os
+import sys
+if not os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "upstream")):
     print("upstream/ snapshot missing, see experiments/README.md")
-    _w25_sys.exit(2)
-import os,pathlib,re,subprocess,time
+    sys.exit(2)
+import pathlib,re,subprocess,time
 h=pathlib.Path(__file__).resolve().parent
 os.chdir(h)
 if not os.environ.get('DOCKER_HOST'):
