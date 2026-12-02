@@ -143,6 +143,13 @@ def run() -> int:
     trial_parser.add_argument("--stop-after-identical", type=int, default=0)
     trial_parser.add_argument("--out", type=Path, required=True)
 
+    calibrate_parser = subparsers.add_parser("calibrate", help="Summarize existing trial records")
+    calibrate_parser.add_argument("directories", type=Path, nargs="+")
+    calibrate_parser.add_argument("--out", type=Path, required=True)
+    calibrate_parser.add_argument("--ks", default="1,5")
+    calibrate_parser.add_argument("--price-in", type=float)
+    calibrate_parser.add_argument("--price-out", type=float)
+
     lineage_parser = subparsers.add_parser("lineage", help="Check pack lineage")
     lineage_parser.add_argument("pack_dir", type=Path)
     lineage_parser.add_argument("--json", action="store_true")
@@ -190,6 +197,16 @@ def run() -> int:
             if args.stop_after_identical != 0 and args.stop_after_identical < 2:
                 raise ValueError("--stop-after-identical must be at least 2")
             return run_trials(args)
+
+        if args.command == "calibrate":
+            from .calibrate import summarize, render_markdown
+            from .trials import atomic_write
+            ks = [int(k) for k in args.ks.split(",")]
+            report = summarize(args.directories, ks=ks, price_in=args.price_in, price_out=args.price_out)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            atomic_write(args.out, json.dumps(report, indent=2) + "\n")
+            print(render_markdown(report))
+            return 0
 
         if args.command == "lineage":
             from .factory import lineage_check, _read_lineage
@@ -283,7 +300,7 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
-        return 2 if args.command in ("audit", "lineage", "trial") else 1
+        return 2 if args.command in ("audit", "lineage", "trial", "calibrate") else 1
 
 
 def main() -> None:
