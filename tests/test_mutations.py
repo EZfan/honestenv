@@ -138,3 +138,20 @@ class MutationTests(unittest.TestCase):
         solution.write_text(solution.read_text() + 'SELECT x FROM t GROUP BY x HAVING count(*) > 1 ORDER BY x;\n')
         self.assertTrue({'mutation:boundary-nudge', 'mutation:drop-order-by', 'mutation:drop-having'}
                         <= {c.name for c in mutations(load(self.root))})
+
+
+    def test_drop_having_span_ends_at_top_level_terminator(self):
+        text = 'SELECT a FROM t GROUP BY a HAVING a IN (SELECT b FROM u ORDER BY b) ORDER BY a LIMIT 3;\n'
+        cases = self.sql_cases(text)
+        self.assertEqual(cases['mutation:drop-having'].setup.text,
+                         text.replace('HAVING a IN (SELECT b FROM u ORDER BY b) ', ''))
+        self.assertEqual(cases['mutation:drop-order-by'].setup.text,
+                         text.replace('ORDER BY a LIMIT 3;', ';'))
+
+    def test_sql_mutation_text_matching_limits(self):
+        for text in ("echo 'ORDER BY x;'\n", 'SELECT 1; -- ORDER BY x;\n', '/* ORDER BY x; */\n'):
+            with self.subTest(text=text):
+                cases = self.sql_cases(text)
+                self.assertEqual(set(cases), {'mutation:drop-order-by'})
+                self.assertEqual(cases['mutation:drop-order-by'].label, 'unknown')
+        self.assertEqual(self.sql_cases('-- )\nSELECT x FROM t ORDER BY x;\n'), {})

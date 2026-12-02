@@ -27,6 +27,8 @@ def apply_labels(package, cases):
     names = {case.name for case in cases}
     declared = {}
     for entry in entries:
+        if "status" in entry and entry["status"] not in ("candidate", "confirmed", "disputed", "deprecated"):
+            invalid(f'unknown status {entry["status"]!r}')
         required = {"case", "label", "status", "basis"}
         if entry.get("status") == "confirmed":
             required |= {"confirmed_by", "confirmed_on"}
@@ -44,8 +46,6 @@ def apply_labels(package, cases):
             invalid(f'duplicate case "{name}"')
         if entry["label"] not in ("must-reject", "must-accept"):
             invalid(f'unknown label {entry["label"]!r}')
-        if entry["status"] not in ("candidate", "confirmed", "disputed", "deprecated"):
-            invalid(f'unknown status {entry["status"]!r}')
         if entry["status"] == "confirmed":
             value = entry["confirmed_on"]
             try:

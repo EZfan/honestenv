@@ -120,9 +120,15 @@ class LabelTests(unittest.TestCase):
                      valid.replace('confirmed_by = "maintainer"\n', ''),
                      valid.replace('2026-12-02', '2026-13-40'),
                      valid.replace('2026-12-02', '2026-12-02T00:00'),
+                     valid.replace('2026-12-02', '20260101'),
+                     valid.replace('2026-12-02', '2026-W01-1'),
                      candidate + 'confirmed_by = "maintainer"\n'):
             with self.subTest(text=text), self.assertRaisesRegex(ValueError, '^audit/labels.toml: '):
                 self.apply(text)
+        with self.assertRaisesRegex(ValueError, "unknown status 'done'"):
+            self.apply(self.entry(status='done') + 'confirmed_by = "maintainer"\nconfirmed_on = "2026-12-02"\n')
+        with self.assertRaisesRegex(ValueError, 'missing status'):
+            self.apply(candidate.replace('status = "candidate"\n', ''))
 
     def test_cli_exit_is_2_and_names_the_file(self):
         self.path.write_text(self.entry(case='typo'))
