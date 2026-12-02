@@ -87,7 +87,7 @@ flowchart TD
 
 Solid arrows show available paths; dashed arrows are planned. `evidence-run` retains selected Harbor cases under the conditions described in [evidence replay](docs/evidence-replay.md), and `replay` reruns a retained snapshot. `verify-pack` checks manifests and hashes separately.
 
-The factory funnel runs generate → deduplicate → materialize → static → Docker (oracle and nop, with repeats) → stability → split. Checkpoints support resuming. Splits are assigned by family; `write_lineage` writes `lineage.json`, `honestenv lineage <pack>` checks split leakage, and `record_exposure` records exposure.
+The factory funnel runs generate → deduplicate → materialize → static → Docker (oracle and nop, with repeats) → stability → split. Checkpoints support resuming. Splits are assigned by family; `write_lineage` writes `lineage.json`, `honestenv lineage <pack>` checks split leakage, and `honestenv record-exposure` records exposure.
 
 ## Packs and datasets
 
@@ -148,6 +148,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 | `audit` | Run static, Docker, or full audits; network defaults to `none`, with `--allow-network` selecting `bridge`. |
 | `profile` | Print the versioned audit quality profile or its digest. |
 | `lineage` | Check pack split leakage and exposure records. |
+| `record-exposure` | Record exposure of a pack split. |
 | `evidence-run` | Run a selected Harbor case and optionally retain evidence. |
 | `replay` | Replay a retained evidence pack. |
 
@@ -169,6 +170,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv calibrate <dir> [<dir> ...] --out <report.json> [--ks 1,5] [--price-in USD_PER_MILLION] [--price-out USD_PER_MILLION]`: summarize existing records without running trials; see [calibration](docs/calibration.md).
 - `honestenv freeze <pack-dir> --version <version> [--date <date>] [--revise] [--reason <reason>]` freezes or revises a pack; `honestenv verify-freeze <pack-dir>` verifies it; `honestenv retract <pack-dir> <task-id> --reason <reason> [--date <date>]` records a retraction.
 - `honestenv lineage <pack-dir> [--json]` checks family, parameter and structure leakage across splits and reports exposure records.
+- `honestenv record-exposure <pack-dir> --split {train,eval,all} --actor <actor> --note <note>` records exposure and prints a warning that the hold-out status changed for `eval` or `all`.
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` runs a selected Harbor case and retains evidence on failure, invalid reward or disagreement; the flag forces retention. The destination must not exist.
 - `honestenv replay <pack>` verifies the snapshot hash and reruns the retained case through Harbor; compare its reward with the stored report separately. Replay only trusted packs.
 

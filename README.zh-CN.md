@@ -89,7 +89,7 @@ flowchart TD
 
 实线表示现有路径，虚线表示规划能力。`evidence-run` 按[证据重放文档](docs/evidence-replay.md)中的条件保留选定的 Harbor 案例，`replay` 重跑保留的快照；`verify-pack` 单独核验清单和哈希。
 
-工厂漏斗依次执行 generate → deduplicate → materialize → static → Docker（oracle 和 nop，重复验证）→ stability → split，并可从 checkpoint 续跑。切分按 family 分组；`write_lineage` 写出 `lineage.json`，`honestenv lineage <pack>` 检查切分泄漏，`record_exposure` 记录暴露。
+工厂漏斗依次执行 generate → deduplicate → materialize → static → Docker（oracle 和 nop，重复验证）→ stability → split，并可从 checkpoint 续跑。切分按 family 分组；`write_lineage` 写出 `lineage.json`，`honestenv lineage <pack>` 检查切分泄漏，`honestenv record-exposure` 记录暴露。
 
 ## 题包与数据集
 
@@ -150,6 +150,7 @@ honestenv verify-pack dataset
 | `audit` | 运行 static、docker 或 full 审计；网络默认为 `none`，`--allow-network` 选择 `bridge`。 |
 | `profile` | 打印版本化审计质量 profile 或其摘要。 |
 | `lineage` | 检查题包切分泄漏和暴露记录。 |
+| `record-exposure` | 记录题包切分的暴露。 |
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
 
@@ -171,6 +172,7 @@ honestenv verify-pack dataset
 - `honestenv calibrate <dir> [<dir> ...] --out <report.json> [--ks 1,5] [--price-in USD_PER_MILLION] [--price-out USD_PER_MILLION]`：只汇总已有记录，不运行试验；见[校准统计](docs/calibration.md)。
 - `honestenv freeze <pack-dir> --version <version> [--date <date>] [--revise] [--reason <reason>]` 冻结或修订题包；`honestenv verify-freeze <pack-dir>` 核验冻结题包；`honestenv retract <pack-dir> <task-id> --reason <reason> [--date <date>]` 记录撤回。
 - `honestenv lineage <pack-dir> [--json]` 检查 family、参数和结构跨切分泄漏，并报告暴露记录。
+- `honestenv record-exposure <pack-dir> --split {train,eval,all} --actor <actor> --note <note>` 记录暴露；若切分为 `eval` 或 `all`，则输出留出集状态已改变的警告。
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` 运行选定 Harbor 案例，失败、reward 无效或结论不符时保留证据；该 flag 强制保留。目标目录不得已存在。
 - `honestenv replay <pack>` 核验快照哈希并通过 Harbor 重跑保留的案例；需自行将 reward 与原报告比较。只重放可信证据包。
 
