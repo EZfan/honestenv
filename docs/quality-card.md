@@ -46,8 +46,13 @@ explicit true and false judgments. `errors` counts errors and timeouts,
 generation-failed results. `unsupported` is null because the input state does
 not record that count. `complete` is the state completion flag.
 `cases`, `kill_rate`, and `false_rejection_rate` are copied from the audit
-summary when recorded; rates retain their denominators and reasons. A malformed
-audit state is rejected with the filename in the error.
+summary when recorded; rates retain their denominators and reasons. An audit
+state is rejected, with the filename in the error, when it is not valid JSON,
+when `identity` or `results` is not an object, when a `results` entry is not an
+object, when `summary` is not an object, when `identity.tasks` is not an object
+mapping paths to hashes, when `identity.tier` is not a non-empty string or when
+a result has an unknown `status`. Every other part is copied or counted as
+recorded.
 
 The trial section contains `tasks` (the number of matched report rows),
 `planned` (sum of recorded planned counts), `valid`, `solved`, and `rows`.
@@ -75,13 +80,14 @@ checks the string-list format, not the presence of those four parts.
 
 ## Missing fields and updates
 
-Every null representing missing information is listed in `missing`, including nested values; list positions
-use zero-based indices in dotted paths. A null parent is listed once, not
+Every null representing missing information is listed in `missing`, including
+nested values; list positions use zero-based indices in dotted paths.
+A null parent is listed once, not
 once per possible child. For example, without a lineage file, both
 `exposure` and `splits` are null. An empty audit object means no audits
 were supplied. Empty lists and zero counts are not null. A rate object's
 `reason` is not listed when its `rate` is non-null; a null `rate` itself is
-listed. Input errors exit with code 2.
+listed. Invalid audit, trial and notes inputs exit with code 2.
 
 A card is a snapshot of the files passed to the command, not of the pack
 alone. Regenerate it after a new audit or a freeze revision, or when the

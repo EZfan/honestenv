@@ -188,7 +188,8 @@ class CardTests(unittest.TestCase):
                        {"tasks": [{k: v for k, v in row.items() if k != "planned"}]},
                        {"tasks": [dict(row, valid="3")]}, {"tasks": [dict(row, planned="3")]},
                        {"tasks": [dict(row, task=3)]}, {"tasks": [dict(row, solved="3")]},
-                       {"tasks": [dict(row, valid=True)]}):
+                       {"tasks": [dict(row, valid=True)]}, {"tasks": [dict(row, planned=True)]},
+                       {"tasks": [dict(row, solved=True)]}):
             with self.subTest(report=report):
                 path = self.write("invalid.json", report)
                 with self.assertRaisesRegex(ValueError, "invalid.json:"):
