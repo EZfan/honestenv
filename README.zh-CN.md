@@ -174,7 +174,15 @@ honestenv verify-pack dataset
 - `honestenv evidence-run <task-dir> --out <pack> --agent oracle|nop --expected must_pass|must_fail|unknown [--confirmed-defect]` 运行选定 Harbor 案例，失败、reward 无效或结论不符时保留证据；该 flag 强制保留。目标目录不得已存在。
 - `honestenv replay <pack>` 核验快照哈希并通过 Harbor 重跑保留的案例；需自行将 reward 与原报告比较。只重放可信证据包。
 
-清单是一个 JSON 对象，其中的 `tasks` 对象以任务目录名为键。每个条目包含 `content_sha256`、`schema_version`、`checked_at`（以 `Z` 结尾的 UTC ISO-8601 时间）和 `honestenv_version`。内容哈希是对任务文件按 POSIX 相对路径排序后计算的 SHA-256。每个文件的 UTF-8 路径和文件字节分别以其长度作为前缀，长度使用 8 字节大端整数表示。摘要使用小写十六进制。比较检查报告中的 `package.content_hash` 和清单条目，可以确认两者描述的是相同的文件内容。哈希不包含权限、空目录、镜像、运行时或网络配置。打包时会检查快照的权限和内容是否在检查期间发生变化。
+清单是一个 JSON 对象，其中的 `tasks` 对象以任务目录名为键。每个新条目记录：
+
+- 内容标识：`content_sha256`、`spec_sha256`（`task.toml` 字节的 SHA-256）、`schema_version`。
+- 检查标识：`harbor_version`、`honestenv_version`、`quality_profile`（名称、版本和摘要）、`check_sha256`（按运行顺序排列的检查项和预期 reward 的摘要）。
+- 运行记录：`checked_at`（以 `Z` 结尾的 UTC ISO-8601 时间）、`evidence_sha256`（内容哈希、各检查项结果和总体结果的摘要）、`result`（`passed`）。
+
+早期版本仅包含 `content_sha256`、`schema_version`、`checked_at` 和 `honestenv_version` 的条目仍然有效。对于新条目，`verify-pack` 还会核验 `spec_sha256` 并验证其他新增字段的格式，但不运行 Harbor 就无法重新推导检查及证据记录。SHA-256 是摘要而非签名：通过 `verify-pack` 不能证明数据集由谁发布，也不能证明运行过审计。
+
+内容哈希是对任务文件按 POSIX 相对路径排序后计算的 SHA-256。每个文件的 UTF-8 路径和文件字节分别以其长度作为前缀，长度使用 8 字节大端整数表示。摘要使用小写十六进制。比较检查报告中的 `package.content_hash` 和清单条目，可以确认两者描述的是相同的文件内容。哈希不包含权限、空目录、镜像、运行时或网络配置。打包时会检查快照的权限和内容是否在检查期间发生变化。
 
 </details>
 

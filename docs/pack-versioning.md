@@ -14,3 +14,5 @@ honestenv retract packs/vertical_sql_factory TASK_ID --reason "Invalid task" --d
 Verify before using a pack. If task files change, verification reports the differences and another freeze requires `--revise`, a reason and a new version. Retraction is recorded once per task and does not remove files. The SQL dataset builder skips retracted tasks and reports them to stderr.
 
 Trial records include `task_digest`, a SHA-256 of the canonical JSON file-hash map, and `pack_version`, or null when the parent pack is not frozen. Resume rejects differing configuration other than the trial count and the working-directory-relative task path. A freeze covers task directories in the pack only; datasets and blog content are outside its scope. Retractions remain in the pack and must be honored by consumers; the SQL dataset builder does so.
+
+Datasets created by `honestenv pack` have a separate `dataset-manifest.json` recording the checked content and check provenance. See the [CLI reference](../README.md#cli-reference) for its fields and verification limits.

@@ -173,8 +173,15 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv replay <pack>` verifies the snapshot hash and reruns the retained case through Harbor; compare its reward with the stored report separately. Replay only trusted packs.
 
 The manifest is a JSON object with a `tasks` object keyed by task directory name.
-Each entry contains `content_sha256`, `schema_version`, `checked_at` (UTC
-ISO-8601 ending in `Z`), and `honestenv_version`. The content hash is SHA-256
+Each new entry records:
+
+- Content identity: `content_sha256`, `spec_sha256` (SHA-256 of `task.toml` bytes), `schema_version`.
+- Check identity: `harbor_version`, `honestenv_version`, `quality_profile` (name, version and digest), `check_sha256` (digest of ordered gates and expected rewards).
+- Run record: `checked_at` (UTC ISO-8601 ending in `Z`), `evidence_sha256` (digest of content hash, gate results and overall outcome), `result` (`passed`).
+
+Entries written by earlier versions with only `content_sha256`, `schema_version`, `checked_at` and `honestenv_version` remain valid. For new entries, `verify-pack` also checks `spec_sha256` and validates the shapes of the other new fields; it cannot re-derive the check and evidence records without running Harbor. SHA-256 is a digest, not a signature: passing `verify-pack` does not prove who published the dataset or that an audit ran.
+
+The content hash is SHA-256
 over task files in sorted relative POSIX path order. For each file, the UTF-8
 path and file bytes are each preceded by their length as an 8-byte big-endian
 integer. The digest is lowercase hexadecimal. Compare a check report's `package.content_hash` to the manifest entry to check that they describe the same file content. The hash does not include permissions, empty directories, images, runtime, or network configuration. Packing checks the snapshot's permissions and content for changes during the check.

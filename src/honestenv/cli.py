@@ -1,4 +1,5 @@
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -7,17 +8,19 @@ import tempfile
 import tomllib
 from datetime import datetime, timezone
 from dataclasses import asdict
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from . import __version__
 from .evidence import replay, run_case
+from .freeze import digest_json
 from .gates.baseline import check_baseline
 from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
 from .runner import audit
-from .profile import quality_profile
+from .profile import profile_identity, quality_profile
 from .scaffold import init_task
 from .types import CheckReport
 
@@ -40,25 +43,50 @@ def check_task(task_dir: Path, *, static_only: bool = False) -> CheckReport:
     return report
 
 
+def is_sha256(value) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
+
+
 def read_manifest(dataset: Path) -> dict:
     path = dataset / "dataset-manifest.json"
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict) or set(manifest) != {"tasks"} or not isinstance(manifest["tasks"], dict):
             raise ValueError("expected an object with a tasks object")
+        legacy_keys = {"content_sha256", "schema_version", "checked_at", "honestenv_version"}
+        new_keys = legacy_keys | {"spec_sha256", "harbor_version", "quality_profile", "check_sha256", "evidence_sha256", "result"}
         for name, entry in manifest["tasks"].items():
             if not isinstance(name, str) or name in ("", ".", "..") or Path(name).name != name or "\\" in name:
                 raise ValueError("invalid task directory name")
-            if not isinstance(entry, dict) or set(entry) != {"content_sha256", "schema_version", "checked_at", "honestenv_version"}:
+            if not isinstance(entry, dict):
                 raise ValueError(f"invalid entry for {name}")
-            if any(not isinstance(value, str) or not value for value in entry.values()):
-                raise ValueError(f"invalid entry for {name}")
-            digest = entry["content_sha256"]
-            if len(digest) != 64 or any(character not in "0123456789abcdef" for character in digest):
-                raise ValueError(f"invalid content hash for {name}")
+            keys = set(entry)
+            if keys != legacy_keys and keys != new_keys:
+                expected = new_keys if keys & (new_keys - legacy_keys) else legacy_keys
+                fields = ", ".join(sorted(keys ^ expected))
+                raise ValueError(f"invalid entry for {name}: missing or unexpected fields: {fields}")
+            for field in legacy_keys:
+                if not isinstance(entry[field], str) or not entry[field]:
+                    raise ValueError(f"invalid {field} for {name}")
+            if not is_sha256(entry["content_sha256"]):
+                raise ValueError(f"invalid content_sha256 for {name}")
             timestamp = entry["checked_at"]
             if not timestamp.endswith("Z") or datetime.fromisoformat(timestamp[:-1] + "+00:00").utcoffset() != timezone.utc.utcoffset(None):
                 raise ValueError(f"invalid check timestamp for {name}")
+            if keys == new_keys:
+                for field in ("spec_sha256", "check_sha256", "evidence_sha256"):
+                    if not is_sha256(entry[field]):
+                        raise ValueError(f"invalid {field} for {name}")
+                if not isinstance(entry["harbor_version"], str) or not entry["harbor_version"]:
+                    raise ValueError(f"invalid harbor_version for {name}")
+                profile = entry["quality_profile"]
+                if (not isinstance(profile, dict) or set(profile) != {"name", "version", "digest"}
+                        or not isinstance(profile["name"], str) or not profile["name"]
+                        or type(profile["version"]) is not int or profile["version"] < 1
+                        or not is_sha256(profile["digest"])):
+                    raise ValueError(f"invalid quality_profile for {name}")
+                if entry["result"] != "passed":
+                    raise ValueError(f"invalid result for {name}")
         return manifest
     except (OSError, ValueError) as error:
         raise ValueError(f"invalid or missing manifest {path}: {error}") from error
@@ -75,6 +103,8 @@ def verify_pack(dataset: Path) -> None:
             raise ValueError(f"schema version mismatch for {name}")
         if package.content_hash != entry["content_sha256"]:
             raise ValueError(f"content hash mismatch for {name}")
+        if "spec_sha256" in entry and hashlib.sha256((task / "task.toml").read_bytes()).hexdigest() != entry["spec_sha256"]:
+            raise ValueError(f"spec_sha256 mismatch for {name}")
     for task in dataset.iterdir():
         if task.is_dir() and (task / "task.toml").is_file() and task.name not in manifest["tasks"]:
             raise ValueError(f"unlisted task directory: {task.name}")
@@ -291,11 +321,28 @@ def run() -> int:
                                 or permissions(report.package) != snapshot_permissions
                                 or permissions(load(staged_task)) != snapshot_permissions):
                             raise ValueError("snapshot changed after checks")
+                        try:
+                            harbor_version = version("harbor")
+                        except PackageNotFoundError:
+                            harbor_version = "unknown"
                         manifest["tasks"][destination.name] = {
                             "content_sha256": report.package.content_hash,
                             "schema_version": schema_version,
                             "checked_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                             "honestenv_version": __version__,
+                            "spec_sha256": hashlib.sha256((staged_task / "task.toml").read_bytes()).hexdigest(),
+                            "harbor_version": harbor_version,
+                            "quality_profile": profile_identity(),
+                            "check_sha256": digest_json({
+                                "gates": [gate.name for gate in report.gates],
+                                "expected_rewards": {"oracle": 1.0, "nop": 0.0},
+                            }),
+                            "evidence_sha256": digest_json({
+                                "content_sha256": report.package.content_hash,
+                                "gates": [[gate.name, gate.passed, gate.details] for gate in report.gates],
+                                "passed": report.passed,
+                            }),
+                            "result": "passed",
                         }
                         staged_manifest = Path(staging) / "dataset-manifest.json"
                         staged_manifest.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
