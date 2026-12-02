@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Add an answer-leak observation probe, record solve stdout, and document the audit threat model ([#93](https://github.com/EZfan/honestenv/pull/93)).
+
 ### Fixed
 
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
