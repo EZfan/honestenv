@@ -160,7 +160,7 @@ def _naive_script(package):
             raise ValueError('negative index')
         spec = list(generate(seed, index + 1, source='multi-rule-v1'))[index]
         if spec['id'] != package.root.name:
-            raise ValueError('id check failed')
+            raise ValueError(f"generated id {spec['id']!r} differs from directory {package.root.name!r}")
     except Exception as exc:
         raise ValueError(f'id check failed: {exc}') from exc
     lineage = package.root.parent / 'lineage.json'

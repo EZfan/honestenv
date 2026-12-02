@@ -67,6 +67,13 @@ class FactoryNaiveBaselineTest(unittest.TestCase):
             {'id': self.spec['id'], 'parameters_sha256': factory._hash(self.spec['parameters'])}]}))
         self.assert_script(self.run_gate(), 'generator')
 
+    def test_id_mismatch(self):
+        self.root = factory.materialize(self.spec, self.base / '031-0')
+        shutil.rmtree(self.naive)
+        result = self.run_gate()
+        self.assert_error(result, 'id check')
+        self.assertEqual(result['evidence'], "id check failed: generated id '31-0' differs from directory '031-0'")
+
     def test_content_mismatch(self):
         shutil.rmtree(self.naive)
         path = self.root / 'instruction.md'
