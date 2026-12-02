@@ -103,6 +103,18 @@ class FunnelTests(unittest.TestCase):
             (root / 'lineage.json').write_text(json.dumps(data))
             self.assertFalse(factory.lineage_check(root)['ok'])
 
+    def test_record_exposure_rejects_blank_actor_and_note(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = factory.Path(directory)
+            factory.write_lineage({'config': {'seed': 0, 'count': 0}, 'items': []}, root)
+            path = root / 'lineage.json'
+            before = path.read_bytes()
+            for actor, note in (('', 'review'), (' ', 'review'), ('test', ''), ('test', ' ')):
+                with self.subTest(actor=actor, note=note):
+                    with self.assertRaisesRegex(ValueError, '^actor and note must be non-empty strings$'):
+                        factory.record_exposure(root, split='train', actor=actor, note=note)
+                    self.assertEqual(path.read_bytes(), before)
+
     def test_materialize_deterministic_and_static(self):
         from honestenv.cli import check_task
         with tempfile.TemporaryDirectory() as directory:

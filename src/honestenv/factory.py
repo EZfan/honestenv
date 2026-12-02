@@ -490,8 +490,8 @@ def lineage_check(pack_dir):
 def record_exposure(pack_dir, *, split, actor, note):
     if split not in ('train', 'eval', 'all'):
         raise ValueError('split must be train, eval, or all')
-    if not isinstance(actor, str) or not isinstance(note, str):
-        raise ValueError('actor and note must be strings')
+    if not isinstance(actor, str) or not actor.strip() or not isinstance(note, str) or not note.strip():
+        raise ValueError('actor and note must be non-empty strings')
     data = _read_lineage(pack_dir)
     entry = {'at': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
              'split': split, 'actor': actor, 'note': note}
