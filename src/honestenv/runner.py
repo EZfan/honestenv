@@ -353,6 +353,59 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
     return result
 
 
+def _case_summary(results):
+    statuses = dict.fromkeys(('checked', 'generation-failed', 'error', 'timeout', 'budget-skipped'), 0)
+    rows = {}
+    for result in results:
+        status = result['status']
+        statuses[status] += 1
+        name = result.get('name', '')
+        # Full audits also include static results; early Docker failures lack kind.
+        kind = result.get('kind') or ('baseline' if name in ('nop', 'tests-precreate') else name.partition(':')[0] or 'static')
+        label = result.get('label') or 'none'
+        row = rows.setdefault(f'{kind}:{label}', dict(planned=0, judged=0, unjudged=0))
+        row['planned'] += 1
+        if label == 'must-reject':
+            for outcome in ('killed', 'survived', 'mixed'):
+                row.setdefault(outcome, 0)
+        elif label == 'must-accept':
+            for outcome in ('accepted', 'rejected', 'mixed'):
+                row.setdefault(outcome, 0)
+        rewards = result.get('rewards', [])
+        rcs = result.get('test_rcs', [])
+        judged = (status == 'checked' and bool(rewards) and len(rcs) == len(rewards)
+                  and all(reward is not None for reward in rewards) and all(rc == 0 for rc in rcs))
+        if not judged:
+            row['unjudged'] += 1
+            continue
+        row['judged'] += 1
+        if label == 'must-reject':
+            outcome = 'killed' if all(r == 0 for r in rewards) else 'survived' if all(r != 0 for r in rewards) else 'mixed'
+            row[outcome] += 1
+        elif label == 'must-accept':
+            if all(r == 1 for r in rewards):
+                row['accepted'] += 1
+            elif all(r == 0 for r in rewards):
+                row['rejected'] += 1
+            elif len(set(rewards)) > 1:
+                row['mixed'] += 1
+
+    def rate(label, outcome, kinds=None):
+        by_kind = {kind: {outcome: 0, 'judged': 0} for kind in ('mutation', 'variant')}
+        for key, row in rows.items():
+            kind, row_label = key.split(':')
+            if row_label == label and (kinds is None or kind in kinds):
+                by_kind[kind] = {outcome: row[outcome], 'judged': row['judged']}
+        count = sum(row[outcome] for row in by_kind.values())
+        judged = sum(row['judged'] for row in by_kind.values())
+        return {outcome: count, 'judged': judged, 'rate': count / judged if judged else None,
+                'by_kind': by_kind, 'reason': None if judged else f'No eligible {label} cases were judged.'}
+
+    return {'cases': {'planned': len(results), 'status': statuses, 'rows': rows},
+            'kill_rate': rate('must-reject', 'killed', ('mutation', 'variant')),
+            'false_rejection_rate': rate('must-accept', 'rejected')}
+
+
 def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed, allow_network):
     if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1 or max_cases < 0:
         raise ValueError('invalid audit parameters')
@@ -473,6 +526,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         'containers': sum(r.get('containers', 0) for r in results),
         'wall_s': time.monotonic() - start,
         'judgment_changes': sum(len({reward for reward in r.get('rewards', []) if reward is not None}) > 1 for r in results),
-        'runtime_anomalies': sum(any(rc != 0 for rc in r.get('test_rcs', [])) or any(x is None for x in r.get('rewards', [])) for r in results)}}
+        'runtime_anomalies': sum(any(rc != 0 for rc in r.get('test_rcs', [])) or any(x is None for x in r.get('rewards', [])) for r in results)},
+        **_case_summary(results)}
     save()
     return state
