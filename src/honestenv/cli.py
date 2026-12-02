@@ -150,6 +150,15 @@ def run() -> int:
     profile_parser = subparsers.add_parser("profile", help="Print the versioned audit quality profile")
     profile_parser.add_argument("--digest", action="store_true", help="Print only the profile digest")
 
+    card_parser = subparsers.add_parser("card", help="Write the machine-readable quality card of a frozen pack")
+    card_parser.add_argument("pack_dir", type=Path)
+    card_parser.add_argument("--out", type=Path, required=True)
+    card_parser.add_argument("--purpose", choices=("reference", "qa-challenge", "public-eval", "training"), required=True)
+    card_parser.add_argument("--audit", type=Path, action="append", default=[])
+    card_parser.add_argument("--trials", type=Path)
+    card_parser.add_argument("--notes", type=Path)
+    card_parser.add_argument("--markdown", type=Path)
+
     audit_parser = subparsers.add_parser("audit", help="Run a bounded, resumable audit")
     audit_parser.add_argument("task_dir", type=Path)
     audit_parser.add_argument("--out", type=Path, required=True)
@@ -207,6 +216,18 @@ def run() -> int:
         if args.command == "profile":
             profile = quality_profile()
             print(profile["digest"] if args.digest else json.dumps(profile, indent=2))
+            return 0
+
+        if args.command == "card":
+            from .card import build_card, render_markdown
+            card = build_card(args.pack_dir, purpose=args.purpose, audits=args.audit,
+                              trials=args.trials, notes=args.notes)
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+            if args.markdown is not None:
+                args.markdown.parent.mkdir(parents=True, exist_ok=True)
+                args.markdown.write_text(render_markdown(card), encoding="utf-8")
+            print(json.dumps(card["missing"]))
             return 0
 
         if args.command in ("freeze", "verify-freeze", "retract"):

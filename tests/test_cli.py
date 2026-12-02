@@ -61,6 +61,23 @@ class CLITest(unittest.TestCase):
             self.assertEqual(self.run_cli('trial', self.task, '--base-url', 'http://127.0.0.1:1/v1', '--model', 'm', '--out', out, '--stop-after-identical', value), 2)
             self.assertFalse(out.exists())
 
+    def test_card(self):
+        pack = self.root / "pack"
+        pack.mkdir()
+        shutil.copytree(self.task, pack / "one")
+        shutil.copytree(self.task, pack / "two")
+        self.assertEqual(self.run_cli("freeze", pack, "--version", "1", "--date", "2026-01-01"), 0)
+        out = self.root / "card.json"
+        markdown = self.root / "card.md"
+        self.assertEqual(self.run_cli("card", pack, "--out", out, "--purpose", "reference",
+                                      "--markdown", markdown), 0)
+        card = json.loads(out.read_text())
+        self.assertEqual(card["pack"], "pack")
+        self.assertEqual(card["version"], "1")
+        self.assertEqual(card["missing"], ["exposure", "license", "notes", "source", "splits", "trials"])
+        self.assertTrue(out.read_bytes().endswith(b"\n"))
+        self.assertIn("# pack 1 (reference)", markdown.read_text())
+
     def test_check_writes_report_and_returns_gate_status(self):
         output = self.root / "report.json"
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 0)

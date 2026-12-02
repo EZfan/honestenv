@@ -25,6 +25,7 @@ DOCUMENTS = (
     "docs/technical-report.md",
     "experiments/technical-report/README.md",
     "docs/quality-profile.md",
+    "docs/quality-card.md",
     "docs/calibration.md", "docs/case-schema.md", "docs/task-inventory.md",
     "README.md", "README.zh-CN.md", "CHANGELOG.md", "docs/audit.md",
     "docs/factory-openenv-preview.md", "docs/sql-pack-quality-card.md",
