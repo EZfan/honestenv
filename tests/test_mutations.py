@@ -139,7 +139,6 @@ class MutationTests(unittest.TestCase):
         self.assertTrue({'mutation:boundary-nudge', 'mutation:drop-order-by', 'mutation:drop-having'}
                         <= {c.name for c in mutations(load(self.root))})
 
-
     def test_drop_having_span_ends_at_top_level_terminator(self):
         text = 'SELECT a FROM t GROUP BY a HAVING a IN (SELECT b FROM u ORDER BY b) ORDER BY a LIMIT 3;\n'
         cases = self.sql_cases(text)
