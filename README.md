@@ -2,7 +2,7 @@
 <p align="center">Verifiable agent tasks, checked before they ship.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.2.0/"><img src="https://img.shields.io/badge/PyPI-0.2.0-blue" alt="PyPI 0.2.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.3.0/"><img src="https://img.shields.io/badge/PyPI-0.3.0-blue" alt="PyPI 0.3.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI currently provides 0.2.0. Before 0.3.0 is published, install the development version from main:
+PyPI currently provides 0.3.0. To install the development version from main:
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -105,10 +105,10 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.2.0 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.3.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.2.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.3.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
