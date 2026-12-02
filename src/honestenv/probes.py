@@ -3,7 +3,7 @@ import ast
 import re
 import shlex
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
@@ -15,6 +15,7 @@ class Case:
     label: str
     label_basis: str
     setup: Callable[[Path], None]
+    details: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
