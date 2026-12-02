@@ -1,6 +1,6 @@
 # Reply-budget control
 
-The frozen protocol is unchanged except for the reply limit: 2048 rather than 512 tokens per reply. One local model is served through an OpenAI-compatible endpoint with thinking disabled. Admission at 2048 means only that at most two of three trials solved the task.
+The frozen protocol is unchanged except for the reply limit: 2048 rather than 512 tokens per reply. One local model is served through an OpenAI-compatible endpoint. Thinking is disabled according to the server-side check recorded in docs/difficulty-calibration.md, which ran separately from these trials. Admission at 2048 means only that at most two of three trials solved the task.
 
 | Slice | Probe | Solve rate at 512 | Solve rate at 2048 | Admitted at 2048 | Median turns | Finish | Median wall seconds | Replies cut by the limit | Failure evidence at 2048 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -11,6 +11,6 @@ The frozen protocol is unchanged except for the reply limit: 2048 rather than 51
 
 ## Conclusion
 
-Of the 4 selected probes admitted at 512 tokens, 4 were measured at 2048 tokens. 4 remained admitted and 0 solved all three trials; 0 were not measured.
+Of the 4 selected probes admitted at 512 tokens, 4 were measured at 2048 tokens. 4 remained admitted and 0 solved all three trials; 0 were not measured. No reply reached the 2048-token limit (longest 1,837 tokens); 7 of the 8 unsolved trials end in a repeated command or in a tool-call block sent as the command.
 
 The task packages and their independent implementation checks are the frozen versions.

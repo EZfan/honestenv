@@ -135,6 +135,7 @@ def trial_stats(record):
 
 def failure_modes(records):
     evidence = []
+    ending_failures = 0
     for i, item in enumerate(records, 1):
         turns = item["turns"]
         parts = []
@@ -148,6 +149,10 @@ def failure_modes(records):
         writes = [str(t["turn"]) for t in turns if file_write(t)]
         counts = Counter(t["command"] for t in turns if t["command"])
         repeated = [command for command, count in counts.items() if count > 1]
+        if item["reward"] == 0.0 and (str(turns[-1]["turn"]) in markup or (
+                len(turns) > 1 and turns[-1]["command"] in repeated
+                and turns[-1]["command"] == turns[-2]["command"])):
+            ending_failures += 1
         if item["reward"] == 1.0 and item["finish"] == "done" and not (
                 truncated or empty or timeouts or nonzero or repeated or len(writes) > 1):
             continue
@@ -160,7 +165,7 @@ def failure_modes(records):
             parts.append("identical command at " + ",".join(str(t["turn"]) for t in turns if t["command"] == command))
         parts.append(f'{item["finish"]} at {len(turns)}; reward {item["reward"]}')
         evidence.append(f"T{i}: " + ", ".join(parts))
-    return "; ".join(evidence) or "None observed"
+    return "; ".join(evidence) or "None observed", ending_failures
 
 
 def ledger():
@@ -183,11 +188,14 @@ def ledger():
         records = [read(p) for p in paths]
         for record in records:
             check_record(record, expected)
+        failure_evidence, ending_failures = failure_modes(records)
         row = {
             "solve_rate_512": frozen["solve_rate"],
             "solve_rate_2048": "not measured",
             "completed_trials": len(records),
             "trials": [trial_stats(r) for r in records],
+            "max_completion_tokens": max((t["completion_tokens"] for r in records for t in r["turns"]), default=0),
+            "unsolved_repeated_or_tool_call": ending_failures,
             "record_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
         }
         if len(records) == 3:
@@ -197,7 +205,7 @@ def ledger():
                        finish=dict(sorted(Counter(r["finish"] for r in records).items())),
                        median_wall_seconds=round(statistics.median(r["wall_s"] for r in records), 3),
                        replies_cut_by_limit=sum(t["replies_cut_by_limit"] for t in row["trials"]),
-                       failure_evidence=failure_modes(records))
+                       failure_evidence=failure_evidence)
         result[probe] = row
     return result
 
@@ -207,7 +215,8 @@ def render(summary):
         "# Reply-budget control",
         "",
         "The frozen protocol is unchanged except for the reply limit: 2048 rather than 512 tokens per reply. "
-        "One local model is served through an OpenAI-compatible endpoint with thinking disabled. "
+        "One local model is served through an OpenAI-compatible endpoint. "
+        "Thinking is disabled according to the server-side check recorded in docs/difficulty-calibration.md, which ran separately from these trials. "
         "Admission at 2048 means only that at most two of three trials solved the task.",
         "",
         "| Slice | Probe | Solve rate at 512 | Solve rate at 2048 | Admitted at 2048 | Median turns | Finish | Median wall seconds | Replies cut by the limit | Failure evidence at 2048 |",
@@ -226,10 +235,21 @@ def render(summary):
         lines.append("| " + " | ".join(map(str, values)) + " |")
     measured = sum("admitted_2048" in row for row in summary.values())
     admitted = sum(row.get("admitted_2048") is True for row in summary.values())
+    trials = [trial for row in summary.values() for trial in row["trials"]]
+    longest = max(row["max_completion_tokens"] for row in summary.values())
+    unsolved = sum(trial["reward"] == 0.0 for trial in trials)
+    ending_failures = sum(row["unsolved_repeated_or_tool_call"] for row in summary.values())
+    ending_note = ""
+    if trials:
+        limit_note = (f"No reply reached the 2048-token limit (longest {longest:,} tokens)"
+                      if longest < MAX_TOKENS and not any(t["replies_cut_by_limit"] for t in trials)
+                      else f"The longest reply contained {longest:,} tokens")
+        ending_note = (f" {limit_note}; {ending_failures} of the {unsolved} unsolved trials end in a repeated command "
+                       "or in a tool-call block sent as the command.")
     lines.extend(["", "## Conclusion", "",
                   f"Of the {len(summary)} selected probes admitted at 512 tokens, {measured} were measured at 2048 tokens. "
                   f"{admitted} remained admitted and {measured - admitted} solved all three trials; "
-                  f"{len(summary) - measured} were not measured.",
+                  f"{len(summary) - measured} were not measured." + ending_note,
                   "", "The task packages and their independent implementation checks are the frozen versions.", ""])
     return "\n".join(lines)
 

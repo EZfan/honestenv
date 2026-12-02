@@ -32,6 +32,8 @@
         "first_program_run": 14
       }
     ],
+    "max_completion_tokens": 1618,
+    "unsolved_repeated_or_tool_call": 1,
     "record_sha256": {
       "trial-1.json": "df0b7e668f97bedcf86efcae1c5102b779feb6715008f071b7d92273a54855d6",
       "trial-2.json": "6fa386ceb8fb3888a437964c9a145879294f182980c44a97955264f1d6843d4d",
@@ -80,6 +82,8 @@
         "first_program_run": 1
       }
     ],
+    "max_completion_tokens": 1828,
+    "unsolved_repeated_or_tool_call": 0,
     "record_sha256": {
       "trial-1.json": "a2ff4d4264077d9f02757cec756db196010a5c0ef6da1a357c4de0c3f46969bf",
       "trial-2.json": "a6b450cb0778ecfd553485e07560c648fdfbe6038371e9c5d758952014271a79",
@@ -128,6 +132,8 @@
         "first_program_run": 3
       }
     ],
+    "max_completion_tokens": 1837,
+    "unsolved_repeated_or_tool_call": 3,
     "record_sha256": {
       "trial-1.json": "4b3ab06936d744759bfd457317f0d2b9d532838b74a5b0e8fb53f1c26b9af614",
       "trial-2.json": "919de39ca73dec9612f9db54717f7b36910e5567f549019fa11de0887dd8fb98",
@@ -175,6 +181,8 @@
         "first_program_run": null
       }
     ],
+    "max_completion_tokens": 22,
+    "unsolved_repeated_or_tool_call": 3,
     "record_sha256": {
       "trial-1.json": "98ac32987544ba7f6403ed9686a920ede74a8a853410174f78a339e16e8e836b",
       "trial-2.json": "6440b3b4c002214b6f4be77dbbe2afb7f39b8d9292ba06e5959890cab45dc4d6",
