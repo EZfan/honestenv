@@ -12,6 +12,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add `honestenv profile` to print the versioned quality profile and its canonical digest; record its identity in audits and new or revised freezes. Audit states written before this change cannot resume (exit 2) ([#97](https://github.com/EZfan/honestenv/pull/97)).
 - Run task-supplied alternative and counterexample solutions as labeled variant cases in Docker audits ([#95](https://github.com/EZfan/honestenv/pull/95)).
 - Record the task spec, Harbor version, quality profile, check and evidence digests, and result in dataset manifests while preserving legacy verification ([#98](https://github.com/EZfan/honestenv/pull/98)).
+- Report Docker audit outcomes by case kind and label, including the mutation and variant kill rate and false-rejection rate ([#99](https://github.com/EZfan/honestenv/pull/99)).
 
 ### Fixed
 

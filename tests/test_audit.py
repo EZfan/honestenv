@@ -118,6 +118,98 @@ class DockerAuditTests(unittest.TestCase):
             calls = [call.args[1] for call in fake.exec.call_args_list]
             self.assertLess(calls.index(['mkdir', '-p', '/logs/verifier']), calls.index(['bash', '/tests/test.sh']))
 
+    def test_summary_killed_and_unknown(self):
+        from honestenv.probes import Case, _script
+        candidate = Case('mutation:example', 'mutation', 'must-reject', 'declared', _script('exit 0'))
+        unknown = Case('probe:observation', 'probe', 'unknown', 'observation', _script('exit 0'))
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake()), patch('honestenv.runner.mutations', return_value=[candidate]), patch('honestenv.runner.probes', return_value=[unknown]):
+            state = audit(self.task, self.state, tier='docker')
+        summary = state['summary']
+        self.assertEqual(summary['cases'], {
+            'planned': 4,
+            'status': {'checked': 4, 'generation-failed': 0, 'error': 0, 'timeout': 0, 'budget-skipped': 0},
+            'rows': {
+                'baseline:must-reject': dict(planned=2, judged=2, unjudged=0, killed=2, survived=0, mixed=0),
+                'mutation:must-reject': dict(planned=1, judged=1, unjudged=0, killed=1, survived=0, mixed=0),
+                'probe:unknown': dict(planned=1, judged=1, unjudged=0),
+            },
+        })
+        self.assertEqual(summary['kill_rate'], {'killed': 1, 'judged': 1, 'rate': 1.0, 'reason': None,
+                                                'by_kind': {'mutation': {'killed': 1, 'judged': 1}, 'variant': {'killed': 0, 'judged': 0}}})
+        self.assertEqual(json.loads(self.state.read_text())['summary'], summary)
+
+    def test_summary_survived(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/counterexample.sh').write_text('exit 0\n')
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake(('0', '0', '1'))):
+            summary = audit(self.task, self.state, tier='docker')['summary']
+        self.assertEqual(summary['cases']['rows']['variant:must-reject'],
+                         dict(planned=1, judged=1, unjudged=0, killed=0, survived=1, mixed=0))
+        self.assertEqual(summary['kill_rate']['rate'], 0.0)
+        self.assertEqual(summary['kill_rate']['by_kind']['variant'], {'killed': 0, 'judged': 1})
+
+    def test_summary_mixed(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/counterexample.sh').write_text('exit 0\n')
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake(('0', '0', '0', '0', '0', '1'))):
+            summary = audit(self.task, self.state, tier='docker', repeats=2)['summary']
+        self.assertEqual(summary['cases']['rows']['variant:must-reject'],
+                         dict(planned=1, judged=1, unjudged=0, killed=0, survived=0, mixed=1))
+        self.assertEqual(summary['kill_rate']['rate'], 0.0)
+        self.assertEqual(summary['totals']['judgment_changes'], 1)
+
+    def test_summary_fractional_reward(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/alternative.sh').write_text('exit 0\n')
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake(('0', '0', '0', '0', '0.5', '0.5'))):
+            summary = audit(self.task, self.state, tier='docker', repeats=2)['summary']
+        self.assertEqual(summary['cases']['rows']['variant:must-accept'],
+                         dict(planned=1, judged=1, unjudged=0, accepted=0, rejected=0, mixed=1))
+
+    def test_summary_unjudged(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/counterexample.sh').write_text('exit 0\n')
+        (self.task / 'audit/alternative.sql').write_text('SELECT 1;\n')
+        fake = self.fake()
+        fake.build.return_value = self.result(1)
+        with patch('honestenv.runner.DockerRunner', return_value=fake):
+            summary = audit(self.task, self.state, tier='docker')['summary']
+        self.assertEqual(summary['cases']['status'], dict(checked=0, **{'generation-failed': 1, 'error': 3, 'timeout': 0, 'budget-skipped': 0}))
+        self.assertEqual(summary['cases']['rows']['baseline:must-reject'],
+                         dict(planned=2, judged=0, unjudged=2, killed=0, survived=0, mixed=0))
+        self.assertEqual(summary['cases']['rows']['variant:must-reject'],
+                         dict(planned=1, judged=0, unjudged=1, killed=0, survived=0, mixed=0))
+        self.assertEqual(summary['cases']['rows']['variant:generation-failed'], dict(planned=1, judged=0, unjudged=1))
+        for field in ('kill_rate', 'false_rejection_rate'):
+            self.assertEqual(summary[field]['judged'], 0)
+            self.assertIsNone(summary[field]['rate'])
+            self.assertTrue(summary[field]['reason'])
+
+    def test_summary_false_rejection(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/alternative.sh').write_text('exit 0\n')
+        with patch('honestenv.runner.DockerRunner', return_value=self.fake()):
+            summary = audit(self.task, self.state, tier='docker')['summary']
+        self.assertEqual(summary['cases']['rows']['variant:must-accept'],
+                         dict(planned=1, judged=1, unjudged=0, accepted=0, rejected=1, mixed=0))
+        self.assertEqual(summary['false_rejection_rate'], {'rejected': 1, 'judged': 1, 'rate': 1.0, 'reason': None,
+                                                          'by_kind': {'mutation': {'rejected': 0, 'judged': 0}, 'variant': {'rejected': 1, 'judged': 1}}})
+
+    def test_summary_full_and_invalid_verifier_runs(self):
+        (self.task / 'audit').mkdir()
+        (self.task / 'audit/counterexample.sh').write_text('exit 0\n')
+        (self.task / 'audit/alternative.sh').write_text('exit 0\n')
+        fake = self.fake(('0', '0', '0', None), (0, 0, 1, 0))
+        report = GateReport('test', True, 'ok')
+        with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report):
+            summary = audit(self.task, self.state, tier='full')['summary']
+        self.assertEqual(summary['cases']['planned'], 7)
+        self.assertEqual(summary['cases']['rows']['static:none'], dict(planned=3, judged=0, unjudged=3))
+        self.assertEqual(summary['cases']['rows']['variant:must-reject']['unjudged'], 1)
+        self.assertEqual(summary['cases']['rows']['variant:must-accept']['unjudged'], 1)
+        self.assertIsNone(summary['kill_rate']['rate'])
+        self.assertIsNone(summary['false_rejection_rate']['rate'])
+
     def test_missing_reward_and_timeout_cleanup(self):
         fake = self.fake((None,), (0,))
         with patch('honestenv.runner.DockerRunner', return_value=fake):
