@@ -10,11 +10,11 @@ Docker uses `--network none` by default. `--allow-network` selects `bridge`, inc
 
 ## Cases and labels
 
-`honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice.
+`honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.
 
 The `drop-order-by` mutation removes a qualifying top-level ordering clause.
 
-The `drop-having` mutation removes a qualifying top-level group filter. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.
+The `drop-having` mutation removes a qualifying top-level group filter. Both SQL mutations are deterministic observations.
 
 - `must-reject`: every reward must be 0.
 - `must-accept`: every reward must be 1.

@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file. The format 
 - Report repeated-scoring consistency, the zero-observed-change upper bound and per-scoring timing in Docker and full audit summaries ([#104](https://github.com/EZfan/honestenv/pull/104)).
 
 - Add the `drop-order-by` and
-  `drop-having` observation mutations and maintainer case labels in quality profile v2.
+  `drop-having` observation mutations and maintainer case labels in quality profile v2 ([#105](https://github.com/EZfan/honestenv/pull/105)).
 
 ### Fixed
 
