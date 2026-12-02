@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file. The format 
 - Run task-supplied alternative and counterexample solutions as labeled variant cases in Docker audits ([#95](https://github.com/EZfan/honestenv/pull/95)).
 - Record the task spec, Harbor version, quality profile, check and evidence digests, and result in dataset manifests while preserving legacy verification ([#98](https://github.com/EZfan/honestenv/pull/98)).
 - Report Docker audit outcomes by case kind and label, including the mutation and variant kill rate and false-rejection rate ([#99](https://github.com/EZfan/honestenv/pull/99)).
+- Add `honestenv card` to collect recorded quality facts for a frozen pack in JSON with missing-field paths and an optional Markdown summary ([#102](https://github.com/EZfan/honestenv/pull/102)).
 
 ### Fixed
 
