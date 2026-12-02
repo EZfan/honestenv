@@ -120,6 +120,29 @@ class ReviewGateTests(unittest.TestCase):
                     self.assertEqual(result['evidence'], 'fixture-values probe rc: 1:1, 2:1, 3:1, 4:1, 5:1, 6:1')
                     self.assertFalse(selected)
 
+    def test_fixture_values_probe_unavailable(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from honestenv import factory
+        with tempfile.TemporaryDirectory() as tmp:
+            root = factory.materialize(next(factory.generate(23, 40, 'text-log-v1')), Path(tmp) / 'task')
+            class FakeRunner:
+                def build(self, *args): return SimpleNamespace(returncode=0, stderr='')
+                def rm(self, *args, **kwargs): return SimpleNamespace(returncode=0)
+            seen = []
+            def fake_case(runner, package, case, *args):
+                seen.append(case.name)
+                if case.name == 'fixture-values-probe':
+                    return {'status': 'timeout', 'evidence': 'timed out'}
+                return {'status': 'checked', 'reward': 0, 'rewards': [0, 0],
+                        'evidence': 'solve rc=0;', 'test_rcs': [0, 0]}
+            with patch('honestenv.runner.DockerRunner', FakeRunner), patch('honestenv.runner._docker_case', side_effect=fake_case):
+                result = factory._docker_gates(root)['fixture-values']
+            self.assertEqual(result['status'], 'error')
+            self.assertEqual(result['evidence'], 'fixture-values probe rc: 1:unavailable (timeout)')
+            self.assertEqual(seen.count('fixture-values-probe'), 1)
+            self.assertNotIn('fixture-values', seen)
+
     def test_missing_eval_template_is_violation(self):
         from honestenv import factory
         with tempfile.TemporaryDirectory() as tmp:
