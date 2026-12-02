@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from honestenv.freeze import freeze, verify, retract, digest_json, task_digest
+from honestenv.profile import quality_profile
 import test_trials
 
 
@@ -50,6 +51,20 @@ class FreezeTests(unittest.TestCase):
 
     def test_not_frozen(self):
         self.assertEqual(verify(self.root), (False, ['not frozen'], []))
+
+    def test_quality_profile(self):
+        profile = quality_profile()
+        expected = {key: profile[key] for key in ('name', 'version', 'digest')}
+        path = self.root / 'FREEZE.json'
+        freeze(self.root, '1', '2026-01-01')
+        data = json.loads(path.read_text())
+        self.assertEqual(data.pop('quality_profile'), expected)
+        path.write_text(json.dumps(data))
+        self.assertEqual(verify(self.root), (True, [], []))
+        data['quality_profile'] = {'name': 'old', 'version': 0, 'digest': '0' * 64}
+        path.write_text(json.dumps(data))
+        self.assertEqual(freeze(self.root, '2', '2026-01-02', revise=True, reason='revision'), 'revised')
+        self.assertEqual(json.loads(path.read_text())['quality_profile'], expected)
 
     def test_generated_files_do_not_change_freeze(self):
         freeze(self.root, '1', '2026-01-01')

@@ -17,6 +17,7 @@ from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
 from .runner import audit
+from .profile import quality_profile
 from .scaffold import init_task
 from .types import CheckReport
 
@@ -116,6 +117,9 @@ def run() -> int:
     replay_parser = subparsers.add_parser("replay", help="Replay one retained case")
     replay_parser.add_argument("pack", type=Path)
 
+    profile_parser = subparsers.add_parser("profile", help="Print the versioned audit quality profile")
+    profile_parser.add_argument("--digest", action="store_true", help="Print only the profile digest")
+
     audit_parser = subparsers.add_parser("audit", help="Run a bounded, resumable audit")
     audit_parser.add_argument("task_dir", type=Path)
     audit_parser.add_argument("--out", type=Path, required=True)
@@ -170,6 +174,11 @@ def run() -> int:
 
     args = parser.parse_args()
     try:
+        if args.command == "profile":
+            profile = quality_profile()
+            print(profile["digest"] if args.digest else json.dumps(profile, indent=2))
+            return 0
+
         if args.command in ("freeze", "verify-freeze", "retract"):
             from .freeze import freeze, verify, retract, _read
             if args.command == "freeze":

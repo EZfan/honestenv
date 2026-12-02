@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from honestenv.runner import audit
+from honestenv.profile import quality_profile
 from honestenv.types import GateReport
 import honestenv.cli as cli
 
@@ -29,6 +30,8 @@ class AuditTests(unittest.TestCase):
             self.assertFalse(audit(self.task, self.state, max_cases=2)['complete'])
             result = audit(self.task, self.state, resume=True)
             self.assertTrue(result['complete'])
+            profile = quality_profile()
+            self.assertEqual(result['identity']['profile'], {key: profile[key] for key in ('name', 'version', 'digest')})
             self.assertEqual(json.loads(self.state.read_text()), result)
             (self.task / 'task.toml').write_text('changed')
             with self.assertRaises(ValueError):
@@ -173,6 +176,8 @@ class DockerAuditTests(unittest.TestCase):
         with patch('honestenv.runner.DockerRunner', return_value=fake):
             audit(self.task, self.state, tier='docker')
             state = json.loads(self.state.read_text())
+            profile = quality_profile()
+            self.assertEqual(state['identity']['profile'], {key: profile[key] for key in ('name', 'version', 'digest')})
             state['results']['stray'] = {'status': 'error'}
             self.state.write_text(json.dumps(state))
             self.assertNotIn('stray', audit(self.task, self.state, tier='docker', resume=True)['results'])

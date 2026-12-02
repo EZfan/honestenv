@@ -148,6 +148,7 @@ honestenv verify-pack dataset
 | `verify-freeze` | 校验冻结内容。 |
 | `retract` | 记录题目撤回。 |
 | `audit` | 运行 static、docker 或 full 审计；网络默认为 `none`，`--allow-network` 选择 `bridge`。 |
+| `profile` | 打印版本化审计质量 profile 或其摘要。 |
 | `lineage` | 检查题包切分泄漏和暴露记录。 |
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
@@ -164,7 +165,8 @@ honestenv verify-pack dataset
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
-- `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、tests-precreate、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本和 plan version；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。默认 tier 为 static，`--workers` 为 1，max-cases 为 1000，timeout-sec 为 60，budget 为无限，repeats 为 1，seed 为 0；所有 tier 均要求 `--workers` 至少为 1、max-cases 至少为 0、timeout-sec 大于 0；Docker 和 full tier 还要求 repeats 至少为 1、budget 大于 0。
+- `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 运行有界审计；`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、tests-precreate、`probes(package)` 和 `mutations(package, seed)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本、plan version 和质量 profile；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行。详见[审计指南](docs/audit.md)。默认 tier 为 static，`--workers` 为 1，max-cases 为 1000，timeout-sec 为 60，budget 为无限，repeats 为 1，seed 为 0；所有 tier 均要求 `--workers` 至少为 1、max-cases 至少为 0、timeout-sec 大于 0；Docker 和 full tier 还要求 repeats 至少为 1、budget 大于 0。
+- `honestenv profile [--digest]` 输出 JSON 格式的[质量 profile](docs/quality-profile.md)，或仅输出其摘要。
 - `honestenv trial <task-dir> --base-url <url> --model <model> --out <dir> [--trials N] [--max-turns N] [--max-tokens N] [--temperature T] [--seed N] [--command-timeout S] [--output-chars N] [--stop-after-identical N]`：默认分别为 3、30、512、0.0、0、60 秒、4000 字符和 0（关闭）；次数、上限和超时须为正整数，重复停止阈值为 0 或至少 2。
 - `honestenv calibrate <dir> [<dir> ...] --out <report.json> [--ks 1,5] [--price-in USD_PER_MILLION] [--price-out USD_PER_MILLION]`：只汇总已有记录，不运行试验；见[校准统计](docs/calibration.md)。
 - `honestenv freeze <pack-dir> --version <version> [--date <date>] [--revise] [--reason <reason>]` 冻结或修订题包；`honestenv verify-freeze <pack-dir>` 核验冻结题包；`honestenv retract <pack-dir> <task-id> --reason <reason> [--date <date>]` 记录撤回。
@@ -239,7 +241,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 - 需要联网安装依赖的验证器须显式指定 `--allow-network`。
 - **HE-003：**静态启发式可能误报，例如注释中的 `date`；通过检查也不能证明验证器正确。
 - **v0.1.x：**完善可复现 CLI、规则 ID 与明确的结果状态。
-- **v0.5（规划）：**版本化质量 profile 和独立兼容测试。
+- **v0.5：**已提供[版本化质量 profile](docs/quality-profile.md)，独立兼容测试仍在规划中。
 - **v1.0（规划）：**探索扩展接口、迁移政策和跨实现互操作；多方采用仍需实际证据。
 
 </details>
