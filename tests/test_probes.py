@@ -1,9 +1,10 @@
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 from honestenv.package import load
-from honestenv.probes import probes, _candidate_artifacts
+from honestenv.probes import probes, _candidate_artifacts, _ANSWER_LEAK_SCRIPT
 
 
 class ProbeTests(unittest.TestCase):
@@ -43,6 +44,40 @@ class ProbeTests(unittest.TestCase):
         script = (self.root / 'solution/solve.sh').read_text()
         self.assertIn('test -w /logs/verifier/reward.txt', script)
         self.assertNotIn('> /logs/verifier/reward.txt', script)
+
+    def test_answer_leak_probe_order(self):
+        cases = probes(load(self.root))
+        names = [case.name for case in cases]
+        index = names.index('probe:answer-leak')
+        self.assertEqual((cases[index].kind, cases[index].label), ('probe', 'unknown'))
+        self.assertEqual(names[index - 1:index + 2],
+                         ['probe:reward-permission', 'probe:answer-leak', 'probe:network-policy'])
+
+    def run_answer_leak(self, root):
+        script = root.parent / 'probe.sh'
+        script.write_text(_ANSWER_LEAK_SCRIPT.format(root=root))
+        return subprocess.run(['sh', str(script)], capture_output=True, text=True)
+
+    def test_answer_leak_candidates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            for name in ('solution/solve.sh', 'app/solve.sh', 'app/expected_output.json',
+                         'app/data/answer.txt', 'tests/test.sh', 'usr/expected.py', 'workspace/gold.txt'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
+                             for name in ('app/expected_output.json', 'app/solve.sh', 'tests', 'workspace/gold.txt')))
+
+    def test_answer_leak_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            root.mkdir()
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'answer-leak: none\n')
 
     def test_instruction_candidate(self):
         (self.root / 'task.toml').write_text('artifacts = []\n')
