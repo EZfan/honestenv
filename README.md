@@ -249,6 +249,8 @@ factory gates reject bad tasks. They are not part of the shipped `tasks/` pack.
 
 The Headroom Policy requires an explicit, finite `verifier.timeout_sec` of at least 15 seconds. If `metadata.expected_oracle_runtime_sec` is a finite positive number, the timeout must also be at least three times that value.
 
+See the [method and results technical report](docs/technical-report.md) for the measured task inventory, trial archive, factory gates and audits.
+
 ## Limitations and roadmap
 
 <details>

@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add the method and results technical report with measured task counts, calibration results, factory gates and full audits.
 - Add `honestenv calibrate` to summarize existing per-task trial records with pass@k, pass^k, cost and review leads ([#92](https://github.com/EZfan/honestenv/pull/92)).
 
 ### Fixed
