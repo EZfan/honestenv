@@ -1,12 +1,19 @@
+import hashlib
+import io
 import json
 import os
+import shutil
 import tempfile
 import unittest
+from contextlib import redirect_stderr
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from unittest.mock import patch
 
 import honestenv
 from honestenv import cli
+from honestenv.freeze import digest_json
+from honestenv.profile import profile_identity
 from honestenv.types import GateReport
 
 
@@ -130,7 +137,6 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
         original = (dataset / "dataset-manifest.json").read_bytes()
         second = self.root / "second"
-        import shutil
         shutil.copytree(self.task, second)
         with patch("honestenv.cli.os.replace", side_effect=OSError("write failed")):
             self.assertEqual(self.run_cli("pack", second, "--into", dataset), 1)
@@ -172,13 +178,121 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 1)
         self.assertEqual(manifest_path.read_text(encoding="utf-8"), original)
         second = self.root / "second"
-        import shutil
         shutil.copytree(self.task, second)
         self.assertEqual(self.run_cli("pack", second, "--into", dataset), 0)
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(set(manifest["tasks"]), {"task", "second"})
         self.assertEqual(manifest["tasks"]["task"], json.loads(original)["tasks"]["task"])
         self.assertEqual(self.run_cli("verify-pack", dataset), 0)
+
+    def test_pack_records_check_identity_and_evidence(self):
+        dataset = self.root / "dataset"
+        self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+        self.assertEqual(set(entry), {
+            "content_sha256", "schema_version", "checked_at", "honestenv_version",
+            "spec_sha256", "harbor_version", "quality_profile", "check_sha256", "evidence_sha256", "result",
+        })
+        self.assertEqual(entry["spec_sha256"], hashlib.sha256((dataset / "task/task.toml").read_bytes()).hexdigest())
+        self.assertEqual(entry["quality_profile"], profile_identity())
+        self.assertEqual(entry["check_sha256"], digest_json({
+            "gates": ["schema", "lint", "factory", "oracle", "nop"],
+            "expected_rewards": {"oracle": 1.0, "nop": 0.0},
+        }))
+        self.assertEqual(entry["evidence_sha256"], digest_json({
+            "content_sha256": entry["content_sha256"],
+            "gates": [
+                ["schema", True],
+                ["lint", True],
+                ["factory", True],
+                ["oracle", True],
+                ["nop", True],
+            ],
+            "passed": True,
+        }))
+        self.assertEqual(entry["result"], "passed")
+        self.assertEqual(entry["harbor_version"], version("harbor"))
+
+    def test_pack_records_unknown_harbor_version(self):
+        dataset = self.root / "dataset"
+        with patch("honestenv.cli.version", side_effect=PackageNotFoundError("harbor")):
+            self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+        self.assertEqual(entry["harbor_version"], "unknown")
+
+    def test_pack_identity_is_independent_of_snapshot_path(self):
+        entries = []
+        with patch("honestenv.cli.check_lint", side_effect=lambda package: GateReport("lint", True, f"clean {package.root}")):
+            for name in ("first", "second"):
+                dataset = self.root / name
+                self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+                entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+                del entry["checked_at"]
+                entries.append(entry)
+        self.assertEqual(*entries)
+
+    def test_verify_pack_accepts_legacy_and_mixed_entries(self):
+        dataset = self.root / "dataset"
+        self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        manifest_path = dataset / "dataset-manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        legacy = {key: manifest["tasks"]["task"][key] for key in (
+            "content_sha256", "schema_version", "checked_at", "honestenv_version",
+        )}
+        manifest["tasks"]["task"] = legacy
+        manifest_path.write_text(json.dumps(manifest))
+        self.assertEqual(self.run_cli("verify-pack", dataset), 0)
+        second = self.root / "second"
+        shutil.copytree(self.task, second)
+        self.assertEqual(self.run_cli("pack", second, "--into", dataset), 0)
+        manifest = json.loads(manifest_path.read_text())
+        self.assertEqual(manifest["tasks"]["task"], legacy)
+        self.assertEqual(len(manifest["tasks"]["second"]), 10)
+        self.assertEqual(self.run_cli("verify-pack", dataset), 0)
+
+    def assert_invalid_manifest_entry(self, dataset, entry, field):
+        (dataset / "dataset-manifest.json").write_text(json.dumps({"tasks": {"task": entry}}))
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("verify-pack", dataset), 1)
+        self.assertIn(field, stderr.getvalue())
+        self.assertIn("task", stderr.getvalue())
+
+    def test_verify_pack_rejects_partial_or_extra_fields(self):
+        dataset = self.root / "dataset"
+        self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+        incomplete = entry.copy()
+        for field in ("spec_sha256", "check_sha256", "evidence_sha256", "quality_profile", "result"):
+            with self.subTest(field=field):
+                del incomplete[field]
+                self.assert_invalid_manifest_entry(dataset, incomplete, field)
+        self.assert_invalid_manifest_entry(dataset, {**entry, "extra": "value"}, "extra")
+
+    def test_verify_pack_rejects_spec_hash_mismatch(self):
+        dataset = self.root / "dataset"
+        self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+        self.assert_invalid_manifest_entry(dataset, {**entry, "spec_sha256": "0" * 64}, "spec_sha256")
+
+    def test_verify_pack_rejects_malformed_check_provenance(self):
+        dataset = self.root / "dataset"
+        self.assertEqual(self.run_cli("pack", self.task, "--into", dataset), 0)
+        entry = json.loads((dataset / "dataset-manifest.json").read_text())["tasks"]["task"]
+        profile = entry["quality_profile"]
+        invalid = {
+            "result": ["failed", True, None],
+            "harbor_version": ["", 1],
+            "quality_profile": [None, [], {}, {**profile, "name": ""}, {**profile, "version": 0},
+                                {**profile, "version": True}, {**profile, "version": 1.0},
+                                {**profile, "digest": "A" * 64}, {**profile, "extra": "value"}],
+        }
+        for field in ("content_sha256", "spec_sha256", "check_sha256", "evidence_sha256"):
+            invalid[field] = ["a" * 63, "A" * 64, "g" * 64, 1]
+        for field, values in invalid.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.assert_invalid_manifest_entry(dataset, {**entry, field: value}, field)
 
 
 if __name__ == "__main__":
