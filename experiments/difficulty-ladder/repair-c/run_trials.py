@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import statistics
 import subprocess
@@ -14,6 +15,7 @@ import tempfile
 import time
 import uuid
 from collections import Counter
+from itertools import groupby
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -30,6 +32,7 @@ TITLES = {
     "c3": "Bicycle network report",
 }
 MODEL = "Qwen3.8-27B (MLX 8-bit) served locally via an OpenAI-compatible endpoint"
+DAEMON = "isolated local Docker daemon"
 BASE = "http://127.0.0.1:8770/v1"
 RAW = Path.home() / "difficulty-ladder-raw" / "repair-c"
 ERRORS = RAW.with_name("repair-c-errors")
@@ -263,35 +266,75 @@ def gate_run(probes, record):
     print("Gate checks passed:", ", ".join(probes), flush=True)
 
 
+def file_write(turn):
+    command = turn["command"]
+    shell_lines = []
+    delimiter = None
+    for line in command.splitlines():
+        if delimiter:
+            if line.strip() == delimiter:
+                delimiter = None
+            continue
+        shell_lines.append(line)
+        match = re.search(r"(?<!<)<<-?\s*['\"]?([A-Za-z_][A-Za-z_0-9]*)['\"]?", line)
+        if match:
+            delimiter = match.group(1)
+    try:
+        lexer = shlex.shlex("\n".join(shell_lines), posix=True, punctuation_chars=True)
+        lexer.whitespace_split = True
+        words = list(lexer)
+    except ValueError:
+        words = []
+    redirection = any(word in (">", ">>") and index + 1 < len(words)
+                      and words[index + 1] not in ("/dev/null", "&")
+                      for index, word in enumerate(words))
+    return redirection or bool(re.search(
+        r"\b(?:sed\s+-i\b|tee\b|write_text\(|write_bytes\(|open\([^\n]*,\s*['\"][wax])", command))
+
+
+def trial_stats(record):
+    turns = record["turns"]
+    return dict(reward=record["reward"], finish=record["finish"], turns=len(turns),
+                wall_s=record["wall_s"],
+                first_file_write=next((t["turn"] for t in turns if file_write(t)), None),
+                first_successful_file_write=next((t["turn"] for t in turns if file_write(t) and t["rc"] == 0), None),
+                first_program_run=next((t["turn"] for t in turns if re.search(
+                    r"\bpython(?:3)?\s+(?:/app/)?program\.py\b", t["command"])), None),
+                longest_identical_run=max((len(list(group)) for command, group in groupby(
+                    turns, key=lambda t: t["command"]) if command), default=0),
+                invalid_markup_turns=[t["turn"] for t in turns if t["command"].lstrip().startswith(
+                    ("<tool_call>", "<function="))],
+                replies_cut=sum(t["finish_reason"] == "length" for t in turns))
+
+
 def failure_evidence(records):
-    predicates = {
-        "source read": lambda t: bool(re.search(r"\b(cat|sed|head|tail|nl|grep)\b", t["command"])) and "program.py" in t["command"],
-        "truncated reply": lambda t: t["finish_reason"] == "length",
-        "truncated output": lambda t: "[truncated " in t["output"],
-        "file append": lambda t: ">>" in t["command"],
-        "empty command": lambda t: "[no-op: empty command]" in t["output"],
-        "command timeout": lambda t: t["timed_out"],
-        "nonzero exit": lambda t: t["rc"] not in (None, 0),
-    }
     details = []
     for number, record in enumerate(records, 1):
-        if record["reward"] == 1.0:
-            continue
+        turns = record["turns"]
+        predicates = {
+            "2048-token truncation": lambda t: t["finish_reason"] == "length",
+            "truncated command output": lambda t: "[truncated " in t["output"],
+            "empty command": lambda t: "[no-op: empty command]" in t["output"],
+            "command timeout": lambda t: t["timed_out"],
+            "nonzero command exit": lambda t: t["rc"] not in (None, 0),
+            "invalid tool markup": lambda t: t["command"].lstrip().startswith(("<tool_call>", "<function=")),
+            "file inspection": lambda t: bool(re.search(r"\b(cat|sed|head|tail|nl|grep|ls|wc)\b", t["command"])) and ">" not in t["command"],
+            "file writes": file_write,
+        }
         events = []
         for label, match in predicates.items():
-            seen = [str(turn["turn"]) for turn in record["turns"] if match(turn)]
-            if seen:
-                events.append(label + " " + ",".join(seen))
-        reads = [turn["turn"] for turn in record["turns"] if predicates["source read"](turn)]
-        if len(reads) > 1:
-            events.append("repeated source reads " + ",".join(map(str, reads)))
-        generation = [t for t in record["turns"] if "program.py" in t["command"] and "output.json" in t["command"]]
-        good = [str(t["turn"]) for t in generation if t["rc"] == 0 and not t["timed_out"]]
-        events.append("successful generation commands " + ",".join(good) if good else "no successful generation command observed")
-        events.append(("DONE" if record["finish"] == "done" else record["finish"]) + f" at turn {len(record['turns'])}")
-        details.append(f"trial {number}: " + "; ".join(events))
-    return "; ".join(details).replace("|", "&#124;") or "None"
-
+            indices = [str(turn["turn"]) for turn in turns if match(turn)]
+            if indices:
+                events.append(label + " at " + ",".join(indices))
+        counts = Counter(t["command"] for t in turns if t["command"])
+        repeated = [command for command, count in counts.items() if count > 1]
+        for command in repeated:
+            events.append("identical command at " + ",".join(str(t["turn"]) for t in turns if t["command"] == command))
+        if record["finish"] == "done" and record["reward"] == 0.0:
+            events.append("done with incorrect result")
+        events.append(f"{record['finish']} at {len(turns)}; reward {record['reward']}")
+        details.append(f"T{number}: " + ", ".join(events))
+    return "; ".join(details).replace("|", "&#124;") or "None observed"
 
 def summarize(strict=False, untested_reason=None):
     gates = read(ROOT / "gates.json", {})
@@ -320,7 +363,7 @@ def summarize(strict=False, untested_reason=None):
             expected = dict(model=MODEL, base_url=BASE, trials=3, max_turns=30, max_tokens=2048,
                             temperature=0.0, seed=0, command_timeout=60, output_chars=4000,
                             prompt_version="react-v1", agent_user="agent", task_digest=gates[probe]["task_sha256"],
-                            task=str(task.relative_to(REPO)), pack_version=None, docker_host="docker.sock")
+                            task=str(task.relative_to(REPO)), pack_version=None, docker_host=DAEMON)
             if any(record["config"] != expected or record["status"] != "complete" or record["reward"] not in (0.0, 1.0)
                    for record in records):
                 raise RuntimeError(f"{probe}: record config or status differs")
@@ -332,7 +375,8 @@ def summarize(strict=False, untested_reason=None):
                          median_wall_s=round(statistics.median(record["wall_s"] for record in records), 3),
                          finish=dict(sorted(Counter(record["finish"] for record in records).items())),
                          replies_cut=sum(t["finish_reason"] == "length" for r in records for t in r["turns"]),
-                         failure_evidence=failure_evidence(records))
+                         failure_evidence=failure_evidence(records),
+                         trials=[trial_stats(record) for record in records])
         else:
             reason = untested_reason or previous.get(probe, {}).get("untested_reason", "measurement not complete")
             entry.update(solve_rate="untested", completed_trials=len(records),
@@ -359,9 +403,34 @@ def render(summary):
             untested.append(probe)
     lines.extend(["", "## Conclusion", "",
                   "Admitted at 2048 tokens: " + (", ".join(admitted) or "none") + ".",
-                  "Untested probes: " + (", ".join(untested) or "none") + ".",
-                  "The earlier b3 result was 2/3 at a 512-token reply cap; the different reply cap prevents a direct comparison.",
+                  "The earlier b3 result was 2/3 at a 512-token reply cap and 2/3 in the separately run 2048-token reply-budget control.",
                   "Each row uses a distinct domain, so any difference is directional evidence rather than an isolated causal effect."])
+    if untested:
+        lines.append("Untested probes: " + ", ".join(untested) + ".")
+    for probe in PROBES:
+        if probe not in untested:
+            row = summary[probe]
+            lines.append(f"{probe} solved {row['solve_rate']} at the 2048-token cap.")
+    if not untested:
+        knobs = {"c1": "source length only", "c2": "deviation count only", "c3": "both dimensions"}
+        qualifying = [knobs[p] for p in PROBES if summary[p]["admitted"]]
+        lines.append("Settings meeting the numerical criterion: " + (", ".join(qualifying) or "none") + ".")
+        failures = [trial for row in summary.values() for trial in row["trials"] if trial["reward"] == 0.0]
+        loops = sum(trial["longest_identical_run"] >= 3 for trial in failures)
+        unwritten = sum(trial["first_file_write"] is None for trial in failures)
+        markup = sum(bool(trial["invalid_markup_turns"]) for trial in failures)
+        incorrect = sum(trial["finish"] == "done" for trial in failures)
+        lines.append(f"Among {len(failures)} unsuccessful trials, {loops} contained runs of at least three identical commands and {unwritten} contained no detected file-writing command. Invalid tool markup occurred in {markup} and completion with reward zero in {incorrect}.")
+    lines.append("Admission counts verifier rewards. Command loops, reply truncation and malformed commands are execution failure modes; the records do not isolate implementation difficulty from those failures.")
+    gates = read(ROOT / "gates.json", {})
+    if gates:
+        lines.extend(["", "## Docker gates", "",
+                      "| Probe | Oracle | Nop | Naive | Zero-reward single-deviation variants | Reference seconds | Performance variant timeout |",
+                      "| --- | --- | --- | --- | --- | --- | --- |"])
+        for probe, gate in sorted(gates.items()):
+            variants = gate["defect_variants"]
+            zero = sum(score == 0.0 for score in variants.values())
+            lines.append(f"| {probe} | {gate['oracle']} | {gate['nop']} | {gate['naive']} | {zero}/{len(variants)} | {gate['oracle_seconds']} | {gate['performance_variant']['elapsed_s']} s |")
     independent = read(ROOT / "reimpl.json", {})
     if independent:
         lines.extend(["", "## Independent implementation comparison", ""])
@@ -421,6 +490,10 @@ def archive(probe, model):
         if original.count(old) != 1:
             raise RuntimeError(f"{probe}: unexpected model encoding")
         redacted = original.replace(old, '"model": ' + json.dumps(MODEL), 1)
+        daemon = '"docker_host": ' + json.dumps(data["config"]["docker_host"])
+        if redacted.count(daemon) != 1:
+            raise RuntimeError(f"{probe}: unexpected daemon encoding")
+        redacted = redacted.replace(daemon, '"docker_host": ' + json.dumps(DAEMON), 1)
         target.mkdir(parents=True, exist_ok=True)
         destination = target / path.name
         if destination.exists():
@@ -454,8 +527,14 @@ def run(probes, model, max_tokens):
                            "--out", str(RAW / probe), "--trials", "3"]
                 with (ERRORS / f"{probe}.log").open("a") as log:
                     process = subprocess.Popen(command, cwd=REPO, env=ENV, stdout=log, stderr=subprocess.STDOUT)
+                    archive_error = None
                     while process.poll() is None:
-                        archive(probe, model)
+                        try:
+                            archive(probe, model)
+                        except (OSError, ValueError, RuntimeError) as exc:
+                            if str(exc) != archive_error:
+                                print(f"{probe}: archive pending: {exc}", file=log, flush=True)
+                            archive_error = str(exc)
                         time.sleep(10)
                     archive(probe, model)
                 if process.returncode != 0:

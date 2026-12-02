@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 DIFFICULTY_LADDER_DOCUMENTS = (
     *(f"experiments/difficulty-ladder/{slice_name}/{name}"
-      for slice_name in ("rules", "repair", "spec")
+      for slice_name in ("rules", "repair", "repair-c", "spec")
       for name in ("DESIGN.md", "RESULTS.md", "summary.json")),
 )
 MULTI_RULE_DOCUMENTS = (
