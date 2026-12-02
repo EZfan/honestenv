@@ -28,6 +28,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
 - Connect trial loopback endpoints directly instead of using a proxy ([#75](https://github.com/EZfan/honestenv/issues/75), [#80](https://github.com/EZfan/honestenv/pull/80)).
 
 - Prevent verifier shadowing in Docker audits ([#66](https://github.com/EZfan/honestenv/issues/66), [#68](https://github.com/EZfan/honestenv/pull/68)): remove existing `/tests` before copying, verify copied files, run must-accept cases in the declared verifier mode, and add a tests-precreate must-reject case.
