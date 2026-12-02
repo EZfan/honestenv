@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Add `honestenv calibrate` to summarize existing per-task trial records with pass@k, pass^k, cost and review leads ([#92](https://github.com/EZfan/honestenv/pull/92)).
+
 ### Fixed
 
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
