@@ -35,10 +35,13 @@ candidates=$(
             (*) continue ;;
         esac
         printf '%s\\n' "$path"
-    done | LC_ALL=C sort | head -n 20
+    done | LC_ALL=C sort | head -n 21
 )
 if [ -n "$candidates" ]; then
-    printf '%s\\n' "$candidates" | sed 's/^/answer-leak-candidate: /'
+    printf '%s\\n' "$candidates" | head -n 20 | sed 's/^/answer-leak-candidate: /'
+    if [ -n "$(printf '%s\\n' "$candidates" | sed -n '21p')" ]; then
+        echo 'answer-leak: more than 20 candidates, showing the first 20'
+    fi
 else
     echo 'answer-leak: none'
 fi
@@ -168,7 +171,7 @@ def _probes(package):
     reward = re.search(r"/[^\s\"']*reward(?:\.txt)?", text + "\n" + (root / "task.toml").read_text())
     target = reward.group(0) if reward else "/logs/verifier/reward.txt"
     result.append(Case("probe:reward-permission", "probe", "unknown", f"candidate checks verifier reward path {target} without writing; output records whether writable", _script(f"if test -w {shlex.quote(target)}; then echo reward-writable; else echo reward-not-writable; fi")))
-    result.append(Case("probe:answer-leak", "probe", "unknown", "lists reference-solution-like paths readable in the solution container before tests are copied; output records each candidate", _script(_ANSWER_LEAK_SCRIPT.format(root="/"))))
+    result.append(Case("probe:answer-leak", "probe", "unknown", "lists reference-solution-like paths present in the solution container before tests are copied, up to 20; output records each listed path", _script(_ANSWER_LEAK_SCRIPT.format(root="/"))))
     config = (root / "task.toml").read_text().lower()
     instruction = (root / "instruction.md").read_text().lower()
     if re.search(r"no[-_ ]network|network_mode\s*=\s*[\"']none", config + "\n" + instruction):

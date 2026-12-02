@@ -53,10 +53,10 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(names[index - 1:index + 2],
                          ['probe:reward-permission', 'probe:answer-leak', 'probe:network-policy'])
 
-    def run_answer_leak(self, root):
-        script = root.parent / 'probe.sh'
+    def run_answer_leak(self, root, *, env=None, shell='sh'):
+        script = Path(root).parent / 'probe.sh'
         script.write_text(_ANSWER_LEAK_SCRIPT.format(root=root))
-        return subprocess.run(['sh', str(script)], capture_output=True, text=True)
+        return subprocess.run([shell, str(script)], capture_output=True, text=True, env=env)
 
     def test_answer_leak_candidates(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -78,6 +78,54 @@ class ProbeTests(unittest.TestCase):
             result = self.run_answer_leak(root)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, 'answer-leak: none\n')
+
+    def test_answer_leak_root_with_trailing_slash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            for name in ('solution/solve.sh', 'app/solve.sh', 'app/expected_output.json',
+                         'app/data/answer.txt', 'tests/test.sh', 'usr/expected.py', 'workspace/gold.txt'):
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            result = self.run_answer_leak(str(root) + '/')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
+                             for name in ('app/expected_output.json', 'app/solve.sh', 'tests', 'workspace/gold.txt')))
+
+    def test_answer_leak_find_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            root.mkdir()
+            result = self.run_answer_leak(root, env={'PATH': '/nonexistent'}, shell='/bin/sh')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, 'answer-leak: find-unavailable\n')
+
+    def test_answer_leak_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            for name in ('opt/solution', 'opt/solutions', 'opt/solve.sh', 'app'):
+                (root / name).mkdir(parents=True)
+            for name in ('opt/solve_1.sh', 'opt/test.sh', 'app/oracle.txt', 'app/answer.txt'):
+                (root / name).touch()
+            names = ('app/answer.txt', 'app/oracle.txt', 'opt/solution', 'opt/solutions',
+                     'opt/solve_1.sh', 'opt/test.sh')
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
+                             for name in sorted(names)))
+
+    def test_answer_leak_caps_at_twenty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'root'
+            (root / 'opt').mkdir(parents=True)
+            names = [f'opt/solve_{n}.sh' for n in range(25)]
+            for name in names:
+                (root / name).touch()
+            result = self.run_answer_leak(root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, ''.join(f'answer-leak-candidate: {root / name}\n'
+                             for name in sorted(names)[:20]) +
+                             'answer-leak: more than 20 candidates, showing the first 20\n')
 
     def test_instruction_candidate(self):
         (self.root / 'task.toml').write_text('artifacts = []\n')
