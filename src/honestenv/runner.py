@@ -22,6 +22,7 @@ from .package import load, content_hash
 from .probes import probes
 from .mutations import mutations
 from .profile import profile_identity
+from .variants import variants
 
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
@@ -261,6 +262,7 @@ def _docker_case(runner, package, case, tag, timeout, repeats, deadline, network
                   label_basis=case.label_basis, status='error', reward=None,
                   rewards=[], test_rc=None, test_rcs=[], evidence='', passed=None,
                   duration_s=0, solve_s=0, verify_s=0, containers=0, details={'network': network})
+    result['details'].update(getattr(case, 'details', {}))
     if started >= deadline:
         result['status'] = 'budget-skipped'
         return result
@@ -415,13 +417,13 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         tag = 'honestenv-audit-' + package.content_hash[:12]
         costs[str(package.root)] = {'build_s': 0}
         pending = []
-        cases = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed))
+        cases = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package))
         for case in cases:
             key = f'{package.root}:{case.name}'
             planned.add(key)
             previous = state['results'].get(key, {})
             if case.label == 'generation-failed':
-                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'label_basis': case.label_basis, 'status': 'generation-failed', 'passed': None, 'details': {'network': network, 'label_basis': case.label_basis}, 'content_hash': package.content_hash, 'repeats': repeats}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'label_basis': case.label_basis, 'status': 'generation-failed', 'passed': None, 'details': {**getattr(case, 'details', {}), 'network': network, 'label_basis': case.label_basis}, 'content_hash': package.content_hash, 'repeats': repeats}
                 continue
             if previous.get('status') != 'checked' or previous.get('content_hash') != package.content_hash or previous.get('repeats') != repeats:
                 if remaining_cases:
