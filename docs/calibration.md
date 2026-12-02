@@ -17,6 +17,7 @@ The command prints a Markdown table and writes a JSON report with per-record and
 per-task statistics. An empty or unreadable record directory, malformed JSON,
 missing configuration or status, inconsistent configuration or invalid option
 causes exit code 2.
+The `--out` option creates missing parent directories.
 
 ## Estimators
 
@@ -32,8 +33,9 @@ For a task with n valid trials and c solved trials:
 - pass^k = C(c, k) / C(n, k): all k trials solve.
 
 C(a, k) denotes the binomial coefficient, with C(a, k) = 0 for a < k.
-Both estimators are null when k > n or k < 1; at k = 1 both equal c/n.
-The comma-separated `--ks` option defaults to `1,5`. The estimators assume
+Both estimators are null when k > n; at k = 1 both equal c/n.
+The comma-separated `--ks` option defaults to `1,5`. A repeated k or a k
+below 1 causes exit code 2. The estimators assume
 independent trials, which repeated deterministic trajectories may violate.
 The mean solve rate weights each task with valid trials equally, not each
 trial equally.

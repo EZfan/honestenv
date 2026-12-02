@@ -52,11 +52,11 @@ class CalibrateTest(unittest.TestCase):
             self.directory("four-of-five", [1, 1, 1, 1, 0]),
             self.directory("two-of-three", [1, 1, 0]),
         ]
-        report = summarize(dirs, ks=[1, 2, 5, 0, -1])
+        report = summarize(dirs, ks=[1, 2, 5])
         self.assertEqual(report["tool_version"], __version__)
         a, b, c = report["tasks"]
-        self.assertEqual(a["pass_at_k"], {"1": 2/5, "2": 7/10, "5": 1, "0": None, "-1": None})
-        self.assertEqual(a["pass_pow_k"], {"1": 2/5, "2": 1/10, "5": 0, "0": None, "-1": None})
+        self.assertEqual(a["pass_at_k"], {"1": 2/5, "2": 7/10, "5": 1})
+        self.assertEqual(a["pass_pow_k"], {"1": 2/5, "2": 1/10, "5": 0})
         self.assertEqual(b["pass_at_k"]["5"], 1)
         self.assertEqual(b["pass_pow_k"]["1"], 4/5)
         self.assertEqual(b["pass_pow_k"]["5"], 0)
@@ -164,7 +164,17 @@ class CalibrateTest(unittest.TestCase):
                 self.assertEqual(self.cli(malformed, "--out", self.root / "report.json")[0], 2)
         for directory in (empty, self.root / "absent"):
             self.assertEqual(self.cli(directory, "--out", self.root / "report.json")[0], 2)
+        code, _, error = self.cli(path, "--out", self.root / "report.json")
+        self.assertEqual(code, 2)
+        self.assertIn("not a directory", error)
         valid = self.directory("valid", [1])
+        for ks, message in (("0", "ks must be integers of at least 1"),
+                            ("-1", "ks must be integers of at least 1"),
+                            ("1,1", "ks must not repeat")):
+            with self.subTest(ks=ks):
+                code, _, error = self.cli(valid, "--out", self.root / "report.json", "--ks", ks)
+                self.assertEqual(code, 2)
+                self.assertIn(f"honestenv: {message}", error)
         for options in (("--ks", "1,abc"), ("--ks", ""), ("--price-in", "-1"), ("--price-out", "nan")):
             with self.subTest(options=options):
                 self.assertEqual(self.cli(valid, "--out", self.root / "report.json", *options)[0], 2)
@@ -172,18 +182,21 @@ class CalibrateTest(unittest.TestCase):
     def test_cli_report_and_stdout(self):
         a = self.directory("first", [1, 1])
         b = self.directory("second", [0, 0])
+        self.config["trials"] = 16
+        c = self.directory("precision", [1] * 13 + [0] * 3)
         out = self.root / "nested" / "report.json"
-        code, table, error = self.cli(b, a, "--ks", "1,2", "--out", out)
+        code, table, error = self.cli(b, a, c, "--ks", "1,2", "--out", out)
         self.assertEqual((code, error), (0, ""))
         self.assertIn("| second |", table)
         self.assertIn("| first |", table)
+        self.assertIn("| precision | 16 | 16 | 13 | 0.8125 |", table)
         self.assertLess(table.index("| second |"), table.index("| first |"))
         report = json.loads(out.read_text(encoding="utf-8"))
-        self.assertEqual(report, summarize([b, a], ks=[1, 2]))
+        self.assertEqual(report, summarize([b, a, c], ks=[1, 2]))
         self.assertEqual(report["summary"]["all_solved"], ["first"])
         self.assertEqual(report["summary"]["none_solved"], ["second"])
         previous = out.read_bytes()
-        self.assertEqual(self.cli(b, a, "--ks", "1,2", "--out", out)[0], 0)
+        self.assertEqual(self.cli(b, a, c, "--ks", "1,2", "--out", out)[0], 0)
         self.assertEqual(out.read_bytes(), previous)
 
 

@@ -20,7 +20,7 @@ VALID_CLASSES = ("solved", "unsolved")
 
 
 def estimate(n, c, k):
-    if not 1 <= k <= n:
+    if k > n:
         return None, None
     denominator = math.comb(n, k)
     return (denominator - math.comb(n - c, k)) / denominator, math.comb(c, k) / denominator
@@ -136,15 +136,20 @@ def summarize_task(directory, ks, price_in, price_out):
 
 def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
     ks = list(ks)
-    if not ks or any(type(k) is not int for k in ks):
-        raise ValueError("ks must be a nonempty list of integers")
+    if not ks or any(type(k) is not int or k < 1 for k in ks):
+        raise ValueError("ks must be integers of at least 1")
+    if len(set(ks)) != len(ks):
+        raise ValueError("ks must not repeat")
     for price in (price_in, price_out):
         if price is not None and (not math.isfinite(price) or price < 0):
             raise ValueError("Prices must be finite and nonnegative")
     tasks = []
     for directory in directories:
+        directory = Path(directory)
+        if not directory.is_dir():
+            raise ValueError(f"{directory}: not a directory")
         try:
-            tasks.append(summarize_task(Path(directory), ks, price_in, price_out))
+            tasks.append(summarize_task(directory, ks, price_in, price_out))
         except (TypeError, AttributeError) as error:
             raise ValueError(f"{directory}: malformed trial record: {error}") from error
     if not tasks:
