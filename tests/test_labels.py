@@ -87,9 +87,11 @@ class LabelTests(unittest.TestCase):
         self.assertEqual((rate['judged'], rate['rejected'], rate['rate']), (1, 1, 1.0))
 
     def test_result_records_label_status(self):
-        self.path.write_text(self.entry())
+        self.path.write_text(self.entry() + self.entry(case='nop', status='candidate'))
         with self.fake_audit():
             state = audit(self.task, self.state, tier='docker')
+        baseline = next(row for row in state['results'].values() if row['name'] == 'nop')
+        self.assertEqual((baseline['label'], baseline['details']['label_status']), ('unknown', 'candidate'))
         row = next(row for row in state['results'].values() if row['name'] == self.case.name)
         self.assertEqual(row['status'], 'checked')
         self.assertEqual(row['label'], 'must-reject')

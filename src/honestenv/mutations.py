@@ -14,7 +14,7 @@ def _noop(root):
 def _mutations(package, seed: int = 0):
     root = package.root
     try:
-        original = (root / "solution/solve.sh").read_text()
+        original = (root / "solution/solve.sh").read_bytes().decode("utf-8")
     except OSError as exc:
         return [Case("mutation:generation-failed:reference", "mutation", "generation-failed", f"cannot read reference solution: {exc}", _noop)]
     lines = original.splitlines(keepends=True)

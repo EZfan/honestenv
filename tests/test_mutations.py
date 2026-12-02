@@ -60,7 +60,7 @@ class MutationTests(unittest.TestCase):
 
     def test_reference_unreadable(self):
         package = load(self.root)
-        with patch.object(Path, 'read_text', side_effect=PermissionError('denied')):
+        with patch.object(Path, 'read_bytes', side_effect=PermissionError('denied')):
             case = mutations(package)[0]
         self.assertEqual(case.name, 'mutation:generation-failed:reference')
         self.assertEqual(case.label, 'generation-failed')
@@ -96,6 +96,10 @@ class MutationTests(unittest.TestCase):
         self.assertEqual(case.setup.text, original.replace('ORDER BY rn;', ';', 1))
         self.assertIn('line 2', case.label_basis)
         self.assertIn('ORDER BY rn', case.label_basis)
+        original = original.replace('\n', '\r\n')
+        (self.root / 'solution/solve.sh').write_bytes(original.encode())
+        case = next(c for c in mutations(load(self.root)) if c.name == 'mutation:drop-order-by')
+        self.assertEqual(case.setup.text, original.replace('ORDER BY rn;', ';', 1))
 
     def test_drop_order_by_skips_window_and_comment_lines(self):
         for text in ('SELECT row_number() OVER (ORDER BY day) FROM t;\n',

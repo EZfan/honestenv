@@ -19,7 +19,7 @@ def apply_labels(package, cases):
         data = tomllib.loads(path.read_text())
     except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
         invalid(str(error))
-    for key in data.keys() - {"label"}:
+    for key in sorted(data.keys() - {"label"}):
         invalid(f"unexpected key {key!r}")
     entries = data.get("label")
     if not isinstance(entries, list) or not entries or not all(isinstance(entry, dict) for entry in entries):
