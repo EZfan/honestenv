@@ -90,12 +90,12 @@ class PluginTests(unittest.TestCase):
         report = GateReport('test', True, 'ok')
         with patch.multiple('honestenv.runner', check_schema=lambda *a, **k: report,
                             check_lint=lambda *a, **k: report, check_baseline=lambda *a, **k: report):
-            key = f'{self.task.resolve()}:static:schema'
-            old = self.audit(tier='full')['results'][key]
+            keys = [f'{self.task.resolve()}:static:{name}' for name in ('schema', 'lint', 'baseline')]
+            old = self.audit(tier='full')['results']
             spec = 'example_audit_plugin:static_collision'
             result = self.audit(spec, tier='full')
-            self.assert_plugin_error(result, spec, 'ValueError: name already reserved: static:schema')
-            self.assertEqual(result['results'][key], old)
+            self.assert_plugin_error(result, spec, 'ValueError: name already reserved: static:baseline, static:lint, static:schema')
+            self.assertEqual({key: result['results'][key] for key in keys}, {key: old[key] for key in keys})
 
     def test_cross_plugin_collision(self):
         first, second = 'example_audit_plugin', 'example_audit_plugin:cases'

@@ -30,7 +30,8 @@ def collision(package):
 
 
 def static_collision(package):
-    return [replace(cases(package)[0], name='static:schema')]
+    return [replace(cases(package)[0], name='static:' + name)
+            for name in ('schema', 'lint', 'baseline')]
 
 
 def setup_failure(root):

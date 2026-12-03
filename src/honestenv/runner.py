@@ -399,7 +399,7 @@ def _case_summary(results):
         status = result['status']
         statuses[status] += 1
         name = result.get('name', '')
-        # Full audits include static results; older Docker states may lack kind.
+        # Full audits include static rows, which carry no name or kind.
         kind = result.get('kind') or ('baseline' if name in ('nop', 'tests-precreate') else name.partition(':')[0] or 'static')
         label = result.get('label') or 'none'
         row = rows.setdefault(f'{kind}:{label}', dict(planned=0, judged=0, unjudged=0))
