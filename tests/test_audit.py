@@ -504,6 +504,8 @@ class VerifierIsolationTests(unittest.TestCase):
             self.assertEqual(runner.copy_tests.call_args.args[1], verifier)
             scorings = [c.args[0] for c in runner.exec.call_args_list if c.args[1] == ['bash', '/tests/test.sh']]
             self.assertEqual(scorings, [verifier])
+            reads = [c.args[0] for c in runner.exec.call_args_list if c.args[1] == ['cat', '/logs/verifier/reward.txt']]
+            self.assertEqual(reads, [verifier])
 
     def test_copy_tests_clears_and_detects_mismatch(self):
         import io
