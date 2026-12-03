@@ -77,6 +77,25 @@ class PluginTests(unittest.TestCase):
         self.assertEqual({k: row[k] for k in ('name', 'kind', 'label', 'passed', 'reward', 'status')},
                          {k: old[k] for k in ('name', 'kind', 'label', 'passed', 'reward', 'status')})
 
+    def test_cross_plugin_collision(self):
+        first, second = 'example_audit_plugin', 'example_audit_plugin:cases'
+        result = self.audit(first, second)
+        self.assert_plugin_error(result, second, 'ValueError: name already reserved: my-check')
+        self.assertEqual(result['results'][f'{self.task.resolve()}:my-check']['status'], 'checked')
+
+    def test_plugin_label_declaration(self):
+        labels = self.task / 'audit/labels.toml'
+        labels.parent.mkdir()
+        labels.write_text('[[label]]\ncase = "my-check"\nlabel = "must-reject"\n'
+                          'status = "confirmed"\nbasis = "test declaration"\n'
+                          'confirmed_by = "test"\nconfirmed_on = "2026-01-01"\n')
+        result = self.audit('example_audit_plugin')
+        row = result['results'][f'{self.task.resolve()}:my-check']
+        self.assertEqual(row['label'], 'must-reject')
+        self.assertTrue(row['passed'])
+        self.assertIn('plugin:must-reject', result['summary']['cases']['rows'])
+        self.assertEqual(result['summary']['kill_rate']['judged'], 0)
+
     def test_missing_module_and_attribute(self):
         for spec, prefix in (('nope_missing', 'ModuleNotFoundError:'), ('example_audit_plugin:nope', 'AttributeError:')):
             with self.subTest(spec=spec):
