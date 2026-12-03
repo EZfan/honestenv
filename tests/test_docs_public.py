@@ -23,6 +23,7 @@ DOCUMENTS = (
     "CONTRIBUTING.md",
     "docs/compatibility.md",
     "docs/technical-report.md",
+    "docs/failure-analysis.md",
     "experiments/technical-report/README.md",
     "docs/quality-profile.md",
     "docs/quality-card.md",
