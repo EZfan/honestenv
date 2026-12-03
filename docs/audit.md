@@ -27,26 +27,29 @@ A checked must-* case passes only when all rewards match its expected value. Aud
 
 Maintainers can add `audit/labels.toml` to a task with a non-empty array of `[[label]]` tables containing `case`, `label` (must-reject or must-accept), `status`, and `basis`; confirmed entries also require `confirmed_by` and `confirmed_on` (a quoted YYYY-MM-DD calendar date). An entry overrides the generator label: candidate and disputed set it to unknown, confirmed applies the declared label, and deprecated removes the case from the plan. A candidate or disputed entry on a generated must-reject mutation or variant moves it to the corresponding unknown row of `summary.cases` and out of `kill_rate`. A judged confirmed must-reject mutation or variant counts in `kill_rate`; a judged confirmed must-accept case counts in `false_rejection_rate`. An invalid file or unknown case name exits 2 and names the file. Only Docker and full tiers read these declarations. Adding or changing the file changes the task content hash, so case results from before that change cannot be reused on `--resume`; run a new audit if the state identity no longer matches.
 
-A custom probe or mutation can return a `Case` like this:
+## Plugins
+
+For additional Docker or full audit cases, place a trusted Python module on the import path (for example a directory added to `PYTHONPATH`) and expose `cases(package) -> Iterable[Case]`. Import `Case` from `honestenv.plugins`; `package` is the loaded task package, whose `root` points to its source.
 
 ```python
-from pathlib import Path
-from honestenv.probes import Case
+from honestenv.plugins import Case
 
 
-def setup(root: Path) -> None:
-    script = root / "solution" / "solve.sh"
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text("#!/bin/sh\nexit 0\n")
-    script.chmod(0o755)
+def setup(root):
+    pass
 
 
-def custom_probe(package):
-    return Case("probe:custom", "probe", "must-reject",
-                "a no-op must be rejected", setup)
+def cases(package):
+    return [Case("my-check", "plugin", "unknown", "example check", setup)]
 ```
 
-`package` is a loaded task package, with `package.root` pointing to its source. The example's setup changes the copied task, not the source. To run it in the current implementation, integrate the returned case into the case list in `runner._docker_audit` alongside `probes(package)` and `mutations(package, seed=seed)`; there is no CLI registration hook. A mutation can use the same protocol with `kind="mutation"` and derive its setup from the package and seed.
+Select it with `honestenv audit TASK --tier docker --plugin my_module --out state.json`. `--plugin MODULE[:ATTR]` is repeatable; the default attribute is `cases`. An optional `.py` suffix on the importable module name is accepted. Plugins run trusted Python code on the host. Setup receives a copied task path, must be quick, must not use Docker or the network, and has no timeout. The source task must not be modified.
+
+Plugin cases use the same result rows, labels file and summary as built-ins. Rows that were skipped for the case limit, timed out or ended in an error carry their case kind, so they appear under their kind in the summary. Any kind is allowed except the reserved prefixes below; only `mutation` and `variant` count in `kill_rate`, so a plugin case never does, while a `must-accept` plugin case counts in `false_rejection_rate` like a built-in. Names must be unique, nonempty strings; kinds must be nonempty strings without `:`. Neither may start with the reserved prefixes `probe`, `mutation`, `variant`, `baseline`, `nop`, `tests-precreate`, or `plugin:`; the names of the task's built-in cases, including its static checks, are reserved as well. Use one of the four labels above, a string basis, callable setup and JSON-serializable dict details. `honestenv.plugins.run_case(runner, package, case, tag, timeout, repeats, deadline, network)` is the public alias for the Docker case runner.
+
+Only when supplied, plugin specs and the contract version enter the audit identity. Resume matches the specs, not their code, and reuses compatible checked results. When changing plugin code, change the spec and start a new audit, or change the affected case names to prevent reuse.
+
+A load failure, generation exception or malformed output produces one `error` row per failing plugin in each audited task, named `plugin:<spec>`, retained in results and summary. The audit is incomplete (exit 1), rather than raising a traceback for the plugin failure. Execution exceptions and Docker timeouts follow the built-in case mapping (`error` and `timeout`). Static and fast audits do not accept plugins (exit 2).
 
 ## Variant cases
 

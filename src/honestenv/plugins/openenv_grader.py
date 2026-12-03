@@ -76,7 +76,8 @@ class BehaviorProbeGrader:
     def _run_default(self, subject, result_type, started):
         from honestenv.package import load
         from honestenv.probes import probes
-        from honestenv.runner import DockerRunner, _docker_case
+        from honestenv.runner import DockerRunner
+        from honestenv.plugins import run_case
         runner = None
         tag = None
         evidence = []
@@ -95,7 +96,8 @@ class BehaviorProbeGrader:
                 raise RuntimeError('Docker build failed: ' + built.stderr)
             status = 'pass'
             for case in selected:
-                result = _docker_case(runner, package, case, tag, 120, 1, time.monotonic() + 300, 'none')
+                result = run_case(runner=runner, package=package, case=case, tag=tag, timeout=120,
+                                  repeats=1, deadline=time.monotonic() + 300, network='none')
                 evidence.append(f"{case.label}: {case.name}: {result['status']} reward={result['reward']} {result['evidence']}")
                 if result['status'] != 'checked':
                     status = 'skip'
@@ -104,15 +106,20 @@ class BehaviorProbeGrader:
         except (OSError, ValueError, RuntimeError) as exc:
             status = 'skip'
             evidence.append(f'Docker/probe unavailable: {type(exc).__name__}: {exc}')
+        except Exception as exc:
+            status = 'error'
+            evidence.append(f'{type(exc).__name__}: {exc}')
         finally:
             if runner is not None and tag is not None:
                 try:
                     removed = runner.rm(tag, 120, image=True)
                     if removed.returncode:
-                        status = 'skip'
+                        if status != 'error':
+                            status = 'skip'
                         evidence.append('Docker image cleanup failed: ' + removed.stderr)
                 except Exception as exc:
-                    status = 'skip'
+                    if status != 'error':
+                        status = 'skip'
                     evidence.append(f'Docker image cleanup failed: {exc}')
         return result_type(check_id=self.check_id, status=status, evidence=evidence,
                            measured={'probe_count': len(selected)}, duration_s=time.monotonic() - started)

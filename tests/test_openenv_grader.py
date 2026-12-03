@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import types
@@ -76,8 +77,35 @@ class GraderTests(unittest.TestCase):
                 with self.subTest(early_reward=early_reward, empty_reward=empty_reward):
                     results = [{'status': 'checked', 'reward': value, 'evidence': ''}
                                for value in (early_reward, empty_reward)]
-                    with patch('honestenv.runner._docker_case', side_effect=results):
+                    with patch('honestenv.plugins.run_case', side_effect=results):
                         result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
                     self.assertEqual(result.status, expected)
                     self.assertTrue(any('unknown' in entry for entry in result.evidence))
                     self.assertTrue(any('must-reject' in entry for entry in result.evidence))
+
+    def test_default_build_errors(self):
+        modules = {name: types.ModuleType(name) for name in
+                   ('openenv', 'openenv.validation', 'openenv.validation.report')}
+        modules['openenv.validation.report'].CheckResult = Result
+        package = types.SimpleNamespace(root=Path('/task'), content_hash='abc123')
+        cases = [types.SimpleNamespace(name='probe:early-exit'), types.SimpleNamespace(name='probe:empty-artifact')]
+        with patch.dict(sys.modules, modules), \
+             patch('honestenv.package.load', return_value=package), \
+             patch('honestenv.probes.probes', return_value=cases), \
+             patch('honestenv.runner.DockerRunner') as runner:
+            runner.return_value.rm.return_value = types.SimpleNamespace(returncode=0)
+            for exc in (subprocess.TimeoutExpired('docker build', 120), KeyError('build')):
+                with self.subTest(exc=exc):
+                    runner.return_value.build.side_effect = exc
+                    result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
+                    self.assertEqual(result.status, 'error')
+                    self.assertTrue(result.evidence[0].startswith(type(exc).__name__ + ':'))
+            for cleanup_error in (None, OSError('cleanup')):
+                with self.subTest(cleanup_error=cleanup_error):
+                    runner.return_value.build.side_effect = subprocess.TimeoutExpired('docker build', 120)
+                    runner.return_value.rm.return_value = types.SimpleNamespace(returncode=1, stderr='cleanup')
+                    runner.return_value.rm.side_effect = cleanup_error
+                    result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
+                    self.assertEqual(result.status, 'error')
+                    self.assertTrue(result.evidence[0].startswith('TimeoutExpired:'))
+                    self.assertIn('Docker image cleanup failed: cleanup', result.evidence)

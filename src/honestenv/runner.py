@@ -29,10 +29,12 @@ from .labels import apply_labels
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
-          budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False) -> dict:
+          budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False, plugins: tuple = ()) -> dict:
     if tier in ('docker', 'full'):
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
-                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network)
+                             timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network, plugins=plugins)
+    if plugins:
+        raise ValueError("plugins require the docker or full tier")
     if tier == 'static':
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
@@ -397,7 +399,7 @@ def _case_summary(results):
         status = result['status']
         statuses[status] += 1
         name = result.get('name', '')
-        # Full audits also include static results; early Docker failures lack kind.
+        # Full audits include static rows, which carry no name or kind.
         kind = result.get('kind') or ('baseline' if name in ('nop', 'tests-precreate') else name.partition(':')[0] or 'static')
         label = result.get('label') or 'none'
         row = rows.setdefault(f'{kind}:{label}', dict(planned=0, judged=0, unjudged=0))
@@ -440,7 +442,9 @@ def _case_summary(results):
             'false_rejection_rate': rate('must-accept', 'rejected')}
 
 
-def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed, allow_network):
+def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, budget, repeats, max_cases, seed, allow_network, plugins=()):
+    from .plugins import CONTRACT_VERSION, plugin_cases
+
     if workers < 1 or timeout_sec <= 0 or budget <= 0 or repeats < 1 or max_cases < 0:
         raise ValueError('invalid audit parameters')
     dirs = [task_dir] if (task_dir / 'task.toml').is_file() else sorted(
@@ -454,6 +458,8 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
                 'tier': tier, 'version': __version__, 'plan_version': '4-fresh-verifier-each-case', 'seed': seed, 'network': network,
                 'profile': profile_identity()}
+    if plugins:
+        identity['plugins'] = [[spec, CONTRACT_VERSION] for spec in plugins]
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -504,7 +510,14 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         tag = 'honestenv-audit-' + package.content_hash[:12]
         costs[str(package.root)] = {'build_s': 0}
         pending = []
-        cases = apply_labels(package, [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package)))
+        built_ins = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package))
+        extra, failed = plugin_cases(package, plugins, reserved={case.name for case in built_ins} | {'static:' + name for name in ('schema', 'lint', 'baseline')})
+        for row in failed:
+            key = f"{package.root}:{row['name']}"
+            planned.add(key)
+            row['details']['network'] = network
+            state['results'][key] = {**row, 'content_hash': package.content_hash}
+        cases = apply_labels(package, built_ins + extra)
         for case in cases:
             key = f'{package.root}:{case.name}'
             planned.add(key)
@@ -517,12 +530,12 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                     pending.append((key, case))
                     remaining_cases -= 1
                 else:
-                    state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
+                    state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
         if not pending:
             continue
         if time.monotonic() >= deadline:
             for key, case in pending:
-                state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
             continue
         build_start = time.monotonic()
         try:
@@ -540,7 +553,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         except (subprocess.TimeoutExpired, OSError, RuntimeError) as error:
             costs[str(package.root)]['build_s'] = time.monotonic() - build_start
             for key, case in pending:
-                state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
     state['results'] = {k: v for k, v in state['results'].items() if k in planned}
     for result in state['results'].values():
         result.setdefault('details', {'network': network})
