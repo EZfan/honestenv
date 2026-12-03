@@ -21,6 +21,7 @@ MULTI_RULE_DOCUMENTS = (
 )
 DOCUMENTS = (
     "CONTRIBUTING.md",
+    "CITATION.cff",
     "docs/compatibility.md",
     "docs/technical-report.md",
     "docs/failure-analysis.md",
