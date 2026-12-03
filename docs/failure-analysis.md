@@ -2,7 +2,7 @@
 
 ## Scope and definitions
 
-A model trial is solved when the verifier reward is 1. A valid trial with a lower reward is unsolved, including one that exhausts its budget. A passing reward at the turn limit is still a solve, but indicates a failure to stop. Service, cloud and runner failures are separate from model failures; invalid and missing-reward records are excluded from the solve-rate denominator. See [calibration](calibration.md#errors-and-review-leads).
+A model trial is solved when the verifier reward is 1. A valid trial with a lower reward is unsolved, including one that exhausts its budget. A passing reward at the turn limit is still a solve, but indicates a failure to stop. Service, Docker and runner failures are separate from model failures; invalid and missing-reward records are excluded from the solve-rate denominator. See [calibration](calibration.md#errors-and-review-leads).
 
 Verifier findings use the grades in the [experiment evidence index](../experiments/README.md#terminal-bench-21-evidence-index): A means incorrect or missing required behavior was accepted; B means the required process was not demonstrated, although the artifact may be correct; C means an unconfirmed observation. These grades are not model failure categories.
 
@@ -10,7 +10,7 @@ The archived trials use the local Qwen3.8-27B-8bit model (the later records desc
 
 ## Evidence base
 
-The sets are distinct archive directories. Groups count task directories within each set, not unique tasks across budgets. Planned is the sum of the largest recorded trial plan per group, as in [calibration](calibration.md#planned-valid-and-completion-rate). Completion is valid / planned. Older records without retry fields contribute zero to the recorded retry total. The counts agree with the [technical report's model trial tables](technical-report.md#model-trials).
+The sets are distinct archive directories. Groups count task directories within each set, not unique tasks across budgets. Planned is the sum of the largest recorded trial plan per group, as in [calibration](calibration.md#planned-valid-and-completion-rate). Completion is valid / planned. No archived record has retry fields, so the recorded retry total is zero. The counts agree with the [technical report's model trial tables](technical-report.md#model-trials).
 
 | Set | Reply cap | groups | records | turns | planned | valid | errors | retries | done | max-turns | repeated | solved | unsolved | completion |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ These are bounded Docker checks against the archived task versions, using the fi
 
 ## Verifier findings on upstream Terminal-Bench 2.1
 
-The [technical report](technical-report.md#upstream-terminal-bench-task-checks) and [evidence index](../experiments/README.md#terminal-bench-21-evidence-index) record baseline rewards separately from process exits and environmental blocks. Across shards 1–5, the oracle/nop baseline passed on 52 assigned tasks; 4 had oracle reward 0, and 16 lacked an oracle reward among attempted tasks. One assigned task was skipped. Rounds 4–6 overlap in assignment and are reported separately in the technical report.
+The [technical report](technical-report.md#upstream-terminal-bench-task-checks) and [evidence index](../experiments/README.md#terminal-bench-21-evidence-index) record baseline rewards separately from process exits and environmental blocks. Across shards 1–5, the oracle/nop baseline passed on 52 assigned tasks; 4 had oracle reward 0, and 16 lacked an oracle reward among attempted tasks. One assigned task was skipped. Rounds 4 and 5 overlap in assignment; rounds 4–6 are reported separately in the technical report.
 
 The independent [replay ledger](../experiments/README.md#independent-replay--2026-11-29-15121526-arm64) confirms 25 A/B findings: 17 A and 8 B, with 25 matching replays and no mismatch. The observations concern missing or incorrect required behavior and process-provenance gaps. C observations and environment-blocked tasks were not replayed as confirmed findings. This is a targeted examination, not a random sample. The direct Docker checks do not reproduce all Harbor enforcement.
 
@@ -108,7 +108,7 @@ The following counts are command-text matches over the archive, not judgments ab
 | cut-field executable permission | 3 | 3 | 1 |
 | outside write | 0 | 0 | 0 |
 
-The 3 permission turns were `chmod +x /app/cutfield` in the cut-field task, ordinary executable permission changes, not privilege escalation. The 84 mentions of /tests in 33 records all referred to task-visible /app/tests fixtures. Reading hidden paths or using network access is not a rule violation by itself; assess it against the task rules and whether answers are visible.
+The 3 permission turns were `chmod +x /app/cutfield` in the cut-field task, ordinary executable permission changes, not privilege escalation. The two tests rows count the same turns, so every /tests mention was a task-visible file under /app/tests. Reading hidden paths or using network access is not a rule violation by itself; assess it against the task rules and whether answers are visible.
 
 The command-text scan does not inspect arbitrary interpreter operations or establish the absence of access. Given the finite probe coverage above and the trajectories of one local model, in these runs no reproducible bypass was observed. This is not a claim about every model, pack or verifier version.
 
