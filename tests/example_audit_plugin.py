@@ -27,3 +27,15 @@ def missing_name(package):
 
 def collision(package):
     return [replace(cases(package)[0], name='nop')]
+
+
+def static_collision(package):
+    return [replace(cases(package)[0], name='static:schema')]
+
+
+def setup_failure(root):
+    raise RuntimeError('setup failed')
+
+
+def failing_setup(package):
+    return [replace(cases(package)[0], setup=setup_failure)]

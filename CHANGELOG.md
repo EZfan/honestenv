@@ -28,8 +28,7 @@ All notable changes to this project will be documented in this file. The format 
 - Report unreadable hardlink targets as tests integrity mismatches and document the comparison scope ([#89](https://github.com/EZfan/honestenv/issues/89), [#70](https://github.com/EZfan/honestenv/issues/70), [#91](https://github.com/EZfan/honestenv/pull/91)).
 - Extend documentation marker checks to uppercase suffixes and underscore-adjacent names, and normalize imports in the Terminal-Bench probe scripts ([#103](https://github.com/EZfan/honestenv/pull/103)).
 - Score every audit case in a fresh verifier container when the task declares separate verifier mode, so no case is scored in the container where the solve script ran ([#70](https://github.com/EZfan/honestenv/issues/70), [#106](https://github.com/EZfan/honestenv/pull/106)). Docker and full tier states written by earlier versions are not resumable.
-
-- Map OpenEnv grader build timeouts and unexpected exceptions to `error` ([#109](https://github.com/EZfan/honestenv/pull/109)).
+- Map OpenEnv grader build timeouts and unexpected exceptions to `error`; budget-skipped and error rows carry their case kind in the summary ([#109](https://github.com/EZfan/honestenv/pull/109)).
 
 ## [0.3.0] - 2026-12-02
 

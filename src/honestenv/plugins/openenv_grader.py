@@ -1,5 +1,4 @@
 """OpenEnv v0.15 grader protocol; OpenEnv is imported only when run."""
-import subprocess
 import time
 import tomllib
 from pathlib import Path
@@ -104,9 +103,6 @@ class BehaviorProbeGrader:
                     status = 'skip'
                 elif case.label == 'must-reject' and result['reward'] != 0 and status != 'skip':
                     status = 'fail'
-        except subprocess.TimeoutExpired as exc:
-            status = 'error'
-            evidence.append(f'{type(exc).__name__}: {exc}')
         except (OSError, ValueError, RuntimeError) as exc:
             status = 'skip'
             evidence.append(f'Docker/probe unavailable: {type(exc).__name__}: {exc}')

@@ -399,7 +399,7 @@ def _case_summary(results):
         status = result['status']
         statuses[status] += 1
         name = result.get('name', '')
-        # Full audits also include static results; early Docker failures lack kind.
+        # Full audits include static results; older Docker states may lack kind.
         kind = result.get('kind') or ('baseline' if name in ('nop', 'tests-precreate') else name.partition(':')[0] or 'static')
         label = result.get('label') or 'none'
         row = rows.setdefault(f'{kind}:{label}', dict(planned=0, judged=0, unjudged=0))
@@ -530,12 +530,12 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                     pending.append((key, case))
                     remaining_cases -= 1
                 else:
-                    state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
+                    state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
         if not pending:
             continue
         if time.monotonic() >= deadline:
             for key, case in pending:
-                state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'budget-skipped', 'passed': None, 'content_hash': package.content_hash}
             continue
         build_start = time.monotonic()
         try:
@@ -553,7 +553,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         except (subprocess.TimeoutExpired, OSError, RuntimeError) as error:
             costs[str(package.root)]['build_s'] = time.monotonic() - build_start
             for key, case in pending:
-                state['results'][key] = {'name': case.name, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
+                state['results'][key] = {'name': case.name, 'kind': case.kind, 'label': case.label, 'status': 'timeout' if isinstance(error, subprocess.TimeoutExpired) else 'error', 'passed': None, 'evidence': str(error), 'content_hash': package.content_hash}
     state['results'] = {k: v for k, v in state['results'].items() if k in planned}
     for result in state['results'].values():
         result.setdefault('details', {'network': network})

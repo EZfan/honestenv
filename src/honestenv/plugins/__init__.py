@@ -31,7 +31,7 @@ def check_cases(items) -> list[str]:
         if not isinstance(name, str) or not name.strip():
             problems.append(f'item {index} needs a non-empty string name')
         else:
-            if name.startswith(_RESERVED_PREFIXES):
+            if name.startswith((*_RESERVED_PREFIXES, 'plugin:')):
                 problems.append(f'reserved name prefix: {name}')
             if name in names:
                 problems.append(f'duplicate name: {name}')
@@ -59,7 +59,7 @@ def check_cases(items) -> list[str]:
 
 def plugin_cases(package, specs, reserved=frozenset()):
     cases, errors = [], []
-    occupied = set(reserved) | {'plugin:' + spec for spec in specs}
+    occupied = set(reserved)
     for spec in specs:
         try:
             items = list(load_plugin(spec)(package))

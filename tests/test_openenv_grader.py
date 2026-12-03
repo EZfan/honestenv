@@ -100,3 +100,12 @@ class GraderTests(unittest.TestCase):
                     result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
                     self.assertEqual(result.status, 'error')
                     self.assertTrue(result.evidence[0].startswith(type(exc).__name__ + ':'))
+            for cleanup_error in (None, OSError('cleanup')):
+                with self.subTest(cleanup_error=cleanup_error):
+                    runner.return_value.build.side_effect = subprocess.TimeoutExpired('docker build', 120)
+                    runner.return_value.rm.return_value = types.SimpleNamespace(returncode=1, stderr='cleanup')
+                    runner.return_value.rm.side_effect = cleanup_error
+                    result = BehaviorProbeGrader().run(types.SimpleNamespace(root='/task'))
+                    self.assertEqual(result.status, 'error')
+                    self.assertTrue(result.evidence[0].startswith('TimeoutExpired:'))
+                    self.assertIn('Docker image cleanup failed: cleanup', result.evidence)
