@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it using the metadata in this file.
+title: honestenv
+type: software
+authors:
+  - family-names: Fan
+    given-names: Zihao
+version: 0.3.0
+date-released: "2026-12-02"
+license: Apache-2.0
+repository-code: https://github.com/EZfan/honestenv
+url: https://github.com/EZfan/honestenv
+abstract: A Harbor-compatible factory for verifiable agent tasks.
+keywords:
+  - Harbor
+  - evaluation tasks
+  - quality gates
