@@ -19,7 +19,7 @@ All notable changes to this project will be documented in this file. The format 
 - Add `honestenv card` to collect recorded quality facts for a frozen pack in JSON with missing-field paths and an optional Markdown summary ([#102](https://github.com/EZfan/honestenv/pull/102)).
 - Add the `drop-order-by` and `drop-having` observation mutations and maintainer case labels in quality profile v2 ([#105](https://github.com/EZfan/honestenv/pull/105)).
 - Add a failure analysis of archived trials and verifier probes with a recomputable count script ([#107](https://github.com/EZfan/honestenv/pull/107)).
-- Add repeatable `honestenv audit --plugin MODULE[:ATTR]`, the versioned Python plugin contract in `honestenv.plugins`, and contract tests.
+- Add repeatable `honestenv audit --plugin MODULE[:ATTR]`, the versioned Python plugin contract in `honestenv.plugins`, and contract tests ([#109](https://github.com/EZfan/honestenv/pull/109)).
 
 ### Fixed
 
@@ -29,7 +29,7 @@ All notable changes to this project will be documented in this file. The format 
 - Extend documentation marker checks to uppercase suffixes and underscore-adjacent names, and normalize imports in the Terminal-Bench probe scripts ([#103](https://github.com/EZfan/honestenv/pull/103)).
 - Score every audit case in a fresh verifier container when the task declares separate verifier mode, so no case is scored in the container where the solve script ran ([#70](https://github.com/EZfan/honestenv/issues/70), [#106](https://github.com/EZfan/honestenv/pull/106)). Docker and full tier states written by earlier versions are not resumable.
 
-- Map OpenEnv grader build timeouts and unexpected exceptions to `error`.
+- Map OpenEnv grader build timeouts and unexpected exceptions to `error` ([#109](https://github.com/EZfan/honestenv/pull/109)).
 
 ## [0.3.0] - 2026-12-02
 
