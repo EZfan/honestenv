@@ -36,6 +36,7 @@ DOCUMENTS = (
     "docs/behavior-acceptance.md", "docs/verifier-comparison.md",
     "experiments/terminal-bench-issue-audit/RESULTS.md", "experiments/terminal-bench-shard4/REPORT.md",
     "experiments/verifier-boundary-rewards/RESULTS.md",
+    "experiments/pack-gate-timing/RESULTS.md",
     "experiments/terminal-bench-shard2/REPORT.md", "experiments/terminal-bench-shard3/REPORT.md",
     "experiments/terminal-bench-shard5/REPORT.md", "experiments/factory-sample-funnel/RESULTS.md",
     "experiments/terminal-bench-shard1/REPORT.md",
