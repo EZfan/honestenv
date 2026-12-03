@@ -24,6 +24,7 @@ from .probes import probes
 from .mutations import mutations
 from .profile import profile_identity
 from .variants import variants
+from .labels import apply_labels
 
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
@@ -503,7 +504,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         tag = 'honestenv-audit-' + package.content_hash[:12]
         costs[str(package.root)] = {'build_s': 0}
         pending = []
-        cases = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package))
+        cases = apply_labels(package, [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package)))
         for case in cases:
             key = f'{package.root}:{case.name}'
             planned.add(key)

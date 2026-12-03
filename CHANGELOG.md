@@ -17,7 +17,7 @@ All notable changes to this project will be documented in this file. The format 
 - Report trial retries, end-to-end completion rates and insufficient coverage in calibration reports ([#100](https://github.com/EZfan/honestenv/pull/100)).
 - Report repeated-scoring consistency, the zero-observed-change upper bound and per-scoring timing in Docker and full audit summaries ([#104](https://github.com/EZfan/honestenv/pull/104)).
 - Add `honestenv card` to collect recorded quality facts for a frozen pack in JSON with missing-field paths and an optional Markdown summary ([#102](https://github.com/EZfan/honestenv/pull/102)).
-
+- Add the `drop-order-by` and `drop-having` observation mutations and maintainer case labels in quality profile v2 ([#105](https://github.com/EZfan/honestenv/pull/105)).
 ### Fixed
 
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
