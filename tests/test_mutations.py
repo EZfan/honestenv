@@ -60,7 +60,7 @@ class MutationTests(unittest.TestCase):
 
     def test_reference_unreadable(self):
         package = load(self.root)
-        with patch.object(Path, 'read_text', side_effect=PermissionError('denied')):
+        with patch.object(Path, 'read_bytes', side_effect=PermissionError('denied')):
             case = mutations(package)[0]
         self.assertEqual(case.name, 'mutation:generation-failed:reference')
         self.assertEqual(case.label, 'generation-failed')
@@ -84,3 +84,73 @@ class MutationTests(unittest.TestCase):
         cases = mutations(load(self.root))
         case = next(c for c in cases if c.name == 'mutation:restore-artifact:/app/pkg/out')
         self.assertEqual(case.label, 'must-reject')
+
+    def sql_cases(self, text, seed=0):
+        (self.root / 'solution/solve.sh').write_text(text)
+        return {c.name: c for c in mutations(load(self.root), seed) if c.name.startswith('mutation:drop-')}
+
+    def test_drop_order_by_removes_first_top_level_clause(self):
+        original = ("ranked AS (SELECT user,total,row_number() OVER (ORDER BY total DESC,user) AS rn FROM totals)\n"
+                    "SELECT user,total FROM ranked WHERE rn<=3 ORDER BY rn;\nSELECT x FROM t ORDER BY x;\n")
+        case = self.sql_cases(original)['mutation:drop-order-by']
+        self.assertEqual(case.setup.text, original.replace('ORDER BY rn;', ';', 1))
+        self.assertIn('line 2', case.label_basis)
+        self.assertIn('ORDER BY rn', case.label_basis)
+        original = original.replace('\n', '\r\n')
+        (self.root / 'solution/solve.sh').write_bytes(original.encode())
+        case = next(c for c in mutations(load(self.root)) if c.name == 'mutation:drop-order-by')
+        self.assertEqual(case.setup.text, original.replace('ORDER BY rn;', ';', 1))
+
+    def test_drop_order_by_skips_window_and_comment_lines(self):
+        for text in ('SELECT row_number() OVER (ORDER BY day) FROM t;\n',
+                     '-- ORDER BY x;\n', '# ORDER BY x;\n', '"ORDER BY x"\n',
+                     "SELECT x FROM t ORDER BY 'x';\n"):
+            with self.subTest(text=text):
+                self.assertNotIn('mutation:drop-order-by', self.sql_cases(text))
+
+    def test_drop_having_removes_top_level_clause(self):
+        text = 'SELECT user, SUM(amount) AS total FROM events GROUP BY user HAVING SUM(amount) >= 5991 ORDER BY total DESC, user ASC LIMIT 1;\n'
+        case = self.sql_cases(text)['mutation:drop-having']
+        self.assertEqual(case.setup.text, text.replace('HAVING SUM(amount) >= 5991 ', ''))
+        self.assertIn('line 1', case.label_basis)
+        self.assertIn('HAVING SUM(amount) >= 5991', case.label_basis)
+        for end in ('LIMIT 1;', 'OFFSET 2;', 'FETCH FIRST 1 ROW ONLY;', ';'):
+            original = f'SELECT x FROM t GROUP BY x having sum(x) > 3 {end}\n'
+            self.assertEqual(self.sql_cases(original)['mutation:drop-having'].setup.text,
+                             f'SELECT x FROM t GROUP BY x {end}\n')
+
+    def test_drop_having_absent_without_having(self):
+        for text in ('SELECT x FROM (SELECT x FROM t GROUP BY x HAVING count(*) > 1);\n',
+                     'SELECT x FROM t GROUP BY x HAVING count(*) > 1\n',
+                     '-- HAVING count(*) > 1;\n'):
+            with self.subTest(text=text):
+                self.assertNotIn('mutation:drop-having', self.sql_cases(text))
+
+    def test_sql_mutations_are_unknown_and_seed_independent(self):
+        original = 'SELECT x FROM t GROUP BY x HAVING count(*) > 1 ORDER BY x;\n'
+        first, second = self.sql_cases(original, 0), self.sql_cases(original, 7)
+        self.assertEqual(set(first), {'mutation:drop-order-by', 'mutation:drop-having'})
+        self.assertEqual(first, second)
+        self.assertEqual({c.label for c in first.values()}, {'unknown'})
+
+    def test_sql_mutations_keep_other_operators(self):
+        solution = self.root / 'solution/solve.sh'
+        solution.write_text(solution.read_text() + 'SELECT x FROM t GROUP BY x HAVING count(*) > 1 ORDER BY x;\n')
+        self.assertTrue({'mutation:boundary-nudge', 'mutation:drop-order-by', 'mutation:drop-having'}
+                        <= {c.name for c in mutations(load(self.root))})
+
+    def test_drop_having_span_ends_at_top_level_terminator(self):
+        text = 'SELECT a FROM t GROUP BY a HAVING a IN (SELECT b FROM u ORDER BY b) ORDER BY a LIMIT 3;\n'
+        cases = self.sql_cases(text)
+        self.assertEqual(cases['mutation:drop-having'].setup.text,
+                         text.replace('HAVING a IN (SELECT b FROM u ORDER BY b) ', ''))
+        self.assertEqual(cases['mutation:drop-order-by'].setup.text,
+                         text.replace('ORDER BY a LIMIT 3;', ';'))
+
+    def test_sql_mutation_text_matching_limits(self):
+        for text in ("echo 'ORDER BY x;'\n", 'SELECT 1; -- ORDER BY x;\n', '/* ORDER BY x; */\n'):
+            with self.subTest(text=text):
+                cases = self.sql_cases(text)
+                self.assertEqual(set(cases), {'mutation:drop-order-by'})
+                self.assertEqual(cases['mutation:drop-order-by'].label, 'unknown')
+        self.assertEqual(self.sql_cases('-- )\nSELECT x FROM t ORDER BY x;\n'), {})

@@ -14,7 +14,7 @@ def _noop(root):
 def _mutations(package, seed: int = 0):
     root = package.root
     try:
-        original = (root / "solution/solve.sh").read_text()
+        original = (root / "solution/solve.sh").read_bytes().decode("utf-8")
     except OSError as exc:
         return [Case("mutation:generation-failed:reference", "mutation", "generation-failed", f"cannot read reference solution: {exc}", _noop)]
     lines = original.splitlines(keepends=True)
@@ -63,6 +63,36 @@ def _mutations(package, seed: int = 0):
             changed = int(literal) + rng.choice((-1, 1))
             mutated = original[:match.start(group)] + str(changed) + original[match.end(group):]
             cases.append(Case("mutation:boundary-nudge", "mutation", "unknown", f"reference comparison literal {literal} changed to {changed}; seed={seed}", _script(mutated)))
+    depths = []
+    depth = 0
+    for char in original:
+        depths.append(depth)
+        depth += (char == "(") - (char == ")")
+    for stem, keyword, terminator in (
+        ("drop-order-by", r"\bORDER\s+BY\b", r";"),
+        ("drop-having", r"\bHAVING\b", r"\b(?:ORDER\s+BY|LIMIT|OFFSET|FETCH)\b|;"),
+    ):
+        offset = 0
+        for line_number, line in enumerate(lines, 1):
+            for match in re.finditer(keyword, line, re.I):
+                start = offset + match.start()
+                if depths[start] != 0 or line[:match.start()].lstrip().startswith(("#", "--")):
+                    continue
+                end = next((offset + stop.start()
+                            for stop in re.finditer(terminator, line, re.I)
+                            if stop.start() >= match.end()
+                            and (stem == "drop-order-by" or depths[offset + stop.start()] == 0)), None)
+                if end is None or any(char in original[start:end] for char in ("'", '"', "`", "#")):
+                    continue
+                clause = original[start:end]
+                mutated = original[:start] + original[end:]
+                cases.append(Case(f"mutation:{stem}", "mutation", "unknown",
+                                  f"reference line {line_number}: removed {clause!r}", _script(mutated)))
+                break
+            else:
+                offset += len(line)
+                continue
+            break
     return cases
 
 

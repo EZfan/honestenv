@@ -27,7 +27,7 @@ class ProfileTests(unittest.TestCase):
 
     def test_digest(self):
         self.assertEqual(self.profile['name'], 'honestenv-core')
-        self.assertEqual(self.profile['version'], 1)
+        self.assertEqual(self.profile['version'], 2)
         profile = copy.deepcopy(self.profile)
         digest = profile.pop('digest')
         self.assertRegex(digest, r'^[0-9a-f]{64}$')
@@ -79,7 +79,7 @@ class ProfileTests(unittest.TestCase):
         (self.root / 'task.toml').write_text('schema_version = "1.4"\nartifacts = ["/app/out"]\n')
         (self.root / 'instruction.md').write_text('Fix /app/out.\n')
         (self.root / 'tests/test.sh').write_text('#!/bin/sh\n')
-        (self.root / 'solution/solve.sh').write_text('#!/bin/bash\npython3 -c "print(1 < 2)"\n')
+        (self.root / 'solution/solve.sh').write_text('#!/bin/bash\npython3 -c "print(1 < 2)"\nSELECT x FROM t GROUP BY x HAVING count(*) > 1 ORDER BY x;\n')
         (self.root / 'environment/out').write_text('old')
         # List case families, not generation-failed sentinel names: failures are labels, not checks.
         stems = {c.name.split(':')[1] for c in mutations(load(self.root))}
