@@ -4,7 +4,7 @@ from pathlib import Path
 
 from honestenv.package import load
 from honestenv.probes import Case
-from honestenv.runner import _docker_case
+from honestenv.runner import NopCase, _docker_case
 
 
 class Runner:
@@ -13,20 +13,27 @@ class Runner:
         self.rm_error = rm_error
         self.verifier = None
         self.removed = []
+        self.copied_app = []
 
     def run(self, tag, name, timeout):
         if name.endswith('-verifier'):
             self.verifier = name
             if isinstance(self.run_error, Exception):
                 raise self.run_error
-            return subprocess.CompletedProcess([], 1, '', self.run_error)
+            return subprocess.CompletedProcess([], int(bool(self.run_error)), '', self.run_error)
         return subprocess.CompletedProcess([], 0, '', '')
 
     def cp(self, *args):
         return subprocess.CompletedProcess([], 0, '', '')
 
-    def exec(self, *args):
-        return subprocess.CompletedProcess([], 0, '', '')
+    def copy_app(self, agent, verifier):
+        self.copied_app.append((agent, verifier))
+
+    def copy_tests(self, *args):
+        pass
+
+    def exec(self, cid, args, timeout):
+        return subprocess.CompletedProcess([], 0, '0' if args[0] == 'cat' else '', '')
 
     def rm(self, name, timeout):
         self.removed.append(name)
@@ -63,3 +70,15 @@ class VerifierCleanupTests(unittest.TestCase):
         result = self.run_case('start failed', 'daemon unavailable')
         self.assertEqual(result['status'], 'error')
         self.assertEqual(result['evidence'], 'run verifier: start failed; container cleanup failed: daemon unavailable')
+
+    def test_must_reject_verifier_cleanup(self):
+        runner = Runner('', '')
+        package = load(Path(__file__).resolve().parents[1] / 'packs/multi_rule_factory/31-1')
+        result = _docker_case(runner, package, NopCase(), 'tag', 10, 1, float('inf'), 'none')
+        self.assertIsNotNone(runner.verifier)
+        self.assertEqual((result['status'], result['containers'], result['details']['mode'], result['passed']),
+                         ('checked', 2, 'separate', True))
+        agent = runner.verifier.removesuffix('-verifier')
+        self.assertIn(runner.verifier, runner.removed)
+        self.assertIn(agent, runner.removed)
+        self.assertEqual(runner.copied_app, [(agent, runner.verifier)])
