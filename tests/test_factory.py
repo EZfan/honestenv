@@ -130,20 +130,28 @@ class FunnelTests(unittest.TestCase):
         from honestenv.mutations import mutations
         from honestenv.package import load
 
+        top_k_count = 0
         with tempfile.TemporaryDirectory() as directory:
             for spec in generate(17, 50):
                 with self.subTest(task=spec['id']):
                     root = factory.materialize(spec, factory.Path(directory) / spec['id'])
                     solution = (root / 'solution/solve.sh').read_text()
-                    mutation = next(c for c in mutations(load(root)) if c.name == 'mutation:drop-order-by')
+                    cases = {c.name: c for c in mutations(load(root))}
                     verifier = (root / 'tests/verify.py').read_text().replace(
                         "query = Path('/app/query.sql').read_text()", 'query = QUERY')
                     def verify(script):
                         query = script.split("<<'SQL'\n", 1)[1].split('\nSQL', 1)[0]
                         exec(verifier, {'QUERY': query})
                     verify(solution)
-                    with self.assertRaises(AssertionError):
-                        verify(mutation.setup.text)
+                    names = ['mutation:drop-order-by']
+                    if spec['structure'].startswith('1-'):
+                        top_k_count += 1
+                        names.append('mutation:drop-having')
+                    for name in names:
+                        with self.subTest(mutation=name):
+                            with self.assertRaises(AssertionError):
+                                verify(cases[name].setup.text)
+        self.assertGreater(top_k_count, 0)
 
     def test_funnel_counts_and_resume(self):
         from types import SimpleNamespace
