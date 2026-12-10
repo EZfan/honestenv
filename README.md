@@ -98,7 +98,7 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 - [`packs/text_log_factory`](packs/text_log_factory/): 40 text-log tasks.
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/): 40 CSV-transform tasks.
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/): 40 multi-rule tasks; see the [quality card](docs/multi-rule-quality-card.md).
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the four published files are byte-for-byte identical to their counterparts in `datasets/honestenv-sql-vertical/` (the Hub also has a platform-provided `.gitattributes`). The dataset is built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md): The dataset is published on [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical); the repository copy in `datasets/honestenv-sql-vertical/` is pack revision 1.0.1. The Hub copy matches the earlier repository content: `README.md` and `build.py` still match, while `data/train.jsonl` and `data/eval.jsonl` contain the older rows (the Hub also has a platform-provided `.gitattributes`). The dataset is built deterministically from the two SQL packs, with 45 train and 10 eval rows including reference solutions and verifiers. See the [publication guide](docs/hf-dataset.md).
 
 ## Checkout examples
 

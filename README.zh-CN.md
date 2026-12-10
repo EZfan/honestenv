@@ -100,7 +100,7 @@ flowchart TD
 - [`packs/text_log_factory`](packs/text_log_factory/)：40 道文本日志题。
 - [`packs/csv_transform_factory`](packs/csv_transform_factory/)：40 道 CSV 转换题。
 - [`packs/multi_rule_factory`](packs/multi_rule_factory/)：40 道多规则任务，详见[质量卡](docs/multi-rule-quality-card.md)。
-- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已发布在 [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical)；4 个已发布文件与 `datasets/honestenv-sql-vertical/` 中的对应文件逐字节相同（Hub 平台另有一个 .gitattributes）。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[发布指南](docs/hf-dataset.md)。
+- [`datasets/honestenv-sql-vertical`](datasets/honestenv-sql-vertical/README.md)：数据集已发布在 [Hugging Face](https://huggingface.co/datasets/D11PMINDER/honestenv-sql-vertical)；仓库中 `datasets/honestenv-sql-vertical/` 的副本对应题包修订版 1.0.1。Hub 副本与仓库之前的内容一致：`README.md` 和 `build.py` 仍然相同，而 `data/train.jsonl` 和 `data/eval.jsonl` 包含旧数据（Hub 平台另有一个 .gitattributes）。数据集由两个 SQL 题包确定性生成，train 45 条、eval 10 条，包含参考解和验证器。详见[发布指南](docs/hf-dataset.md)。
 
 ## 检出示例
 
