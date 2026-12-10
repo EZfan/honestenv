@@ -19,6 +19,10 @@ missing configuration or status, inconsistent configuration or invalid option
 causes exit code 2.
 The `--out` option creates missing parent directories.
 
+## Screening trials
+
+Use `honestenv trial --screening` for the screening protocol. It sets a 2048-token reply cap and stops after three consecutive identical nonempty commands with identical outputs. Conflicting overrides are rejected. The verifier runs at the cutoff. Keep screening records separate from full-budget records when comparing results.
+
 ## Estimators
 
 A valid trial has status `complete` and a numeric reward equal to or below
