@@ -34,6 +34,48 @@ def error_class(error):
     return "other"
 
 
+def screening(record, classification):
+    turns = record.get("turns")
+    missing = []
+    if not isinstance(turns, list) or not all(isinstance(turn, dict) for turn in turns):
+        turns = []
+        missing.extend(("finish_reason", "command"))
+    else:
+        for field in ("finish_reason", "command"):
+            if any(field not in turn or not isinstance(turn[field], str) for turn in turns):
+                missing.append(field)
+    length = any(turn.get("finish_reason") == "length" for turn in turns)
+    commands = [command.rstrip() if isinstance(command := turn.get("command"), str) else command
+                for turn in turns]
+    repeated_at = next((i for i in range(2, len(commands))
+                        if isinstance(commands[i], str) and commands[i].strip()
+                        and commands[i] == commands[i - 1] == commands[i - 2]), None)
+    repeated = repeated_at is not None or record.get("finish") == "repeated"
+    markup = any(isinstance(command, str) and command.lstrip().startswith(("<tool_call>", "<function="))
+                 for command in commands)
+    if classification == "solved":
+        outcome = "solved"
+    elif classification != "unsolved":
+        outcome = "unavailable"
+    elif length:
+        outcome = "length-truncation"
+    elif repeated:
+        outcome = "repeated-command"
+    elif markup:
+        outcome = "tool-markup"
+    elif missing:
+        outcome = "missing-evidence"
+    else:
+        outcome = "other-unsolved"
+    return {
+        "outcome": outcome,
+        "length_truncation": True if length else None if "finish_reason" in missing else False,
+        "repeated_command": True if repeated else None if "command" in missing else False,
+        "tool_markup": True if markup else None if "command" in missing else False,
+        "missing_evidence": missing,
+    }
+
+
 def read_trial(path):
     record = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(record, dict) or not isinstance(record.get("config"), dict) or "status" not in record:
@@ -59,6 +101,7 @@ def read_trial(path):
     trial = {
         "file": path.name,
         "class": classification,
+        "screening": screening(record, classification),
         "reward": reward,
         "finish": record.get("finish"),
         "turns": len(record.get("turns", [])),
@@ -144,6 +187,7 @@ def summarize_task(directory, ks, price_in, price_out):
         if price_in is not None and price_out is not None else None,
         "finish": finish,
         "error_classes": errors,
+        "screening_outcomes": dict(sorted(Counter(t["screening"]["outcome"] for t in trials).items())),
         "review_leads": leads,
         "trials": trials,
     }
@@ -193,6 +237,7 @@ def summarize(directories, *, ks=(1, 5), price_in=None, price_out=None):
             "tasks_with_invalid_trials": [t["task"] for t in tasks if t["error_classes"]],
         },
         "notes": [
+            "Screening outcome precedence is solved, length truncation, repeated command, tool markup, then other unsolved; missing evidence is reported separately.",
             "The combinatorial pass@k and pass^k estimators assume independent trials.",
             "A reward other than 1.0 does not count as solved.",
             "Cost requires both prompt and completion token prices.",
@@ -226,4 +271,8 @@ def render_markdown(report):
                     ", ".join(f"{key}: {value}" for key, value in task["error_classes"].items()),
                     ", ".join(lead.split(":", 1)[0] for lead in task["review_leads"])]
         lines.append(row(columns))
+    lines.extend(["", "Screening outcomes", "", row(["Task", "Outcomes"]), row(["---", "---"])])
+    for task in report["tasks"]:
+        counts = ", ".join(f"{key}: {value}" for key, value in task["screening_outcomes"].items())
+        lines.append(row([task["task"], counts]))
     return "\n".join(lines)
