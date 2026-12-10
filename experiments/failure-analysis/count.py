@@ -125,6 +125,7 @@ def records():
 def analyze(groups):
     inventory, failures = [], []
     examples = {}
+    cutoffs = []
     overall_probes = defaultdict(list)
     task_mechanisms = defaultdict(set)
     task_counts = defaultdict(Counter)
@@ -169,6 +170,14 @@ def analyze(groups):
                 if length >= 3:
                     f[label] += 1
                     mark(label, path, task, end)
+            for index in range(2, len(turns)):
+                recent = turns[index - 2:index + 1]
+                if recent[-1]["command"] and all(
+                    (turn["command"], turn["output"]) ==
+                    (recent[-1]["command"], recent[-1]["output"]) for turn in recent
+                ):
+                    cutoffs.append((name, path, recent[-1]["turn"], len(turns) - index - 1))
+                    break
             seen = set()
             for turn in turns:
                 command = turn["command"]
@@ -233,6 +242,14 @@ def analyze(groups):
     table(("Command-text probe", "Turns", "Records", "Distinct tasks"),
           [(label, len(hits := overall_probes[label]), len({p for p, _, _ in hits}),
             len({task for _, task, _ in hits})) for label in (*PROBES, "outside write")])
+    table(("Set", "Archive root", "Cutoff records", "Subsequent archived turns"),
+          [(name, f"experiments/{directory}",
+            sum(row[0] == name for row in cutoffs),
+            sum(row[3] for row in cutoffs if row[0] == name))
+           for name, directory in SETS.items()])
+    table(("Set", "Record", "Cutoff turn", "Subsequent archived turns"), cutoffs)
+    print("Cutoff-3 records:", len(cutoffs))
+    print("Subsequent archived turns:", sum(row[3] for row in cutoffs))
     print("Archived excluded records:", total["errors"])
     print("Distinct tasks:", len({r["config"]["task"] for records in groups.values() for _, r in records}))
 

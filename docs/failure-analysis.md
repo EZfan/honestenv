@@ -68,6 +68,24 @@ Examples identify an archived record and the relevant turn, or the final turn fo
 
 An all-solved or none-solved group is an investigation lead, not a conclusion about difficulty or verifier quality. Related templates and repeated trajectories are not independent observations.
 
+## Retrospective cutoff
+
+Across the 256 valid archived records, 57 contain an F2 exact command loop. Applying the runner's cutoff of three consecutive identical nonempty commands and identical outputs to the archived turns identifies 57 records and 1,086 subsequent archived turns. This is a retrospective count, not a measured saving or a prediction of verifier rewards at the cutoff. The F2 definition strips trailing whitespace and compares commands alone; the cutoff compares recorded commands and outputs exactly.
+
+| Set | Archive root | Cutoff records | Subsequent archived turns |
+| --- | --- | --- | --- |
+| pilot | experiments/pilot-model-trials/results | 4 | 68 |
+| calibration-baseline | experiments/calibration-baseline/results | 8 | 165 |
+| multi-rule | experiments/multi-rule/trials | 25 | 463 |
+| rules-512 | experiments/difficulty-ladder/rules/records | 7 | 161 |
+| rules-2048 | experiments/difficulty-ladder/rules/records-reply-budget | 6 | 133 |
+| repair-512 | experiments/difficulty-ladder/repair/records | 0 | 0 |
+| repair-2048 | experiments/difficulty-ladder/repair/records-reply-budget | 1 | 18 |
+| repair-c | experiments/difficulty-ladder/repair-c/records | 6 | 78 |
+| spec-512 | experiments/difficulty-ladder/spec/records | 0 | 0 |
+
+Run `python3 experiments/failure-analysis/count.py` from the repository root to list each matching record path, its first cutoff turn, and its subsequent archived turns. The archive uses full-budget trials. New `--screening` trials use a 2048-token reply cap and cutoff 3; compare them separately.
+
 ## Specification and fixture mismatches
 
 The [difficulty calibration](difficulty-calibration.md#results) records three unsolved examples. In quoted-csv the model's smoke test returned `[['']]` for a single empty line where the task requires `[[]]`; all three trials received reward 0. Both text_log 23-0 trials used the seventh field for host and the ninth for status where the fixture uses the first and eighth. Both received reward 0. The text_log 23-3 study records repeated log inspection through the final turns and reward 0; it does not establish a specification conflict.

@@ -46,6 +46,37 @@ class CalibrateTest(unittest.TestCase):
                 cli.main()
         return exit.exception.code, stdout.getvalue(), stderr.getvalue()
 
+    def test_screening_outcomes_and_evidence(self):
+        self.config.update(max_tokens=2048, screening=True, stop_after_identical=3)
+        directory = self.directory("screening")
+        def turn(command, reason="stop"):
+            return {"command": command, "finish_reason": reason}
+        cases = [
+            (1, [turn("x", "length")], "solved"),
+            (0, [turn("", "length")], "length-truncation"),
+            (0, [turn("x"), turn("x "), turn("x\n"), turn("y")], "repeated-command"),
+            (0, [turn("  <tool_call>abc")], "tool-markup"),
+            (0, [turn("<function=foo>")], "tool-markup"),
+            (0, [turn("x"), turn("y"), turn("x")], "other-unsolved"),
+            (0, [{}], "missing-evidence"),
+            (None, [turn("x")], "unavailable"),
+        ]
+        for index, (reward, turns, _) in enumerate(cases, 1):
+            self.record(directory, index, reward=reward, turns=turns)
+        self.record(directory, 9, reward=0, turns=[turn("")] * 3, finish="repeated")
+        task = summarize([directory], ks=[1])["tasks"][0]
+        self.assertEqual(task["config"]["screening"], True)
+        self.assertEqual(task["config"]["stop_after_identical"], 3)
+        views = [trial["screening"] for trial in task["trials"]]
+        self.assertEqual([view["outcome"] for view in views],
+                         [case[2] for case in cases] + ["repeated-command"])
+        self.assertTrue(views[0]["length_truncation"])
+        self.assertEqual(views[6]["missing_evidence"], ["finish_reason", "command"])
+        self.assertIsNone(views[6]["length_truncation"])
+        self.assertIsNone(views[6]["tool_markup"])
+        self.assertEqual(task["screening_outcomes"]["tool-markup"], 2)
+        self.assertEqual((task["valid"], task["solved"]), (8, 1))
+
     def test_estimators_and_equal_task_weighting(self):
         dirs = [
             self.directory("two-of-five", [1, 1, 0, 0, 0]),
@@ -273,6 +304,8 @@ class CalibrateTest(unittest.TestCase):
         self.assertEqual((code, error), (0, ""))
         self.assertIn("| Solve rate | Completion rate |", table.splitlines()[0])
         self.assertIn("| Retries | Errors |", table.splitlines()[0])
+        self.assertIn("Screening outcomes", table)
+        self.assertIn("solved: 2", table)
         self.assertIn("| second |", table)
         self.assertIn("| first |", table)
         self.assertIn("| precision | 16 | 16 | 13 | 0.8125 |", table)

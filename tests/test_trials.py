@@ -110,6 +110,16 @@ class TrialTests(unittest.TestCase):
         self.assertIn('repeated', (self.args.out / 'summary.md').read_text())
         self.assertEqual(record['config']['stop_after_identical'], 3)
 
+    def test_screening_configuration_and_request(self):
+        self.args.screening = True
+        self.args.max_tokens, self.args.stop_after_identical, self.args.max_turns = 2048, 3, 10
+        _, record = self.run_script(['echo a'] * 3)
+        self.assertEqual(record['finish'], 'repeated')
+        self.assertEqual(self.server.requests[0]['max_tokens'], 2048)
+        self.assertEqual({k: record['config'][k] for k in ('screening', 'max_tokens', 'stop_after_identical')},
+                         {'screening': True, 'max_tokens': 2048, 'stop_after_identical': 3})
+        self.assertEqual(json.loads((self.args.out / 'summary.json').read_text())['config'], record['config'])
+
     def test_repeated_empty_commands_do_not_stop(self):
         self.args.stop_after_identical, self.args.max_turns = 3, 4
         code, record = self.run_script([('echo unsafe', 'length')] * 3 + ['DONE'])
