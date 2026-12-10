@@ -171,7 +171,8 @@ def summarize_task(directory, ks, price_in, price_out):
         leads.append(f"coverage-insufficient: Fewer valid trials than planned ({n}/{planned}).")
     return {
         "task": directory.name,
-        "config": {key: config.get(key) for key in CONFIG_KEYS},
+        "config": {**{key: config.get(key) for key in CONFIG_KEYS},
+                   **{key: config[key] for key in ("screening", "stop_after_identical") if key in config}},
         "planned": planned,
         "valid": n,
         "solved": c,

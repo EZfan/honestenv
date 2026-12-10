@@ -47,6 +47,7 @@ class CalibrateTest(unittest.TestCase):
         return exit.exception.code, stdout.getvalue(), stderr.getvalue()
 
     def test_screening_outcomes_and_evidence(self):
+        self.config.update(max_tokens=2048, screening=True, stop_after_identical=3)
         directory = self.directory("screening")
         def turn(command, reason="stop"):
             return {"command": command, "finish_reason": reason}
@@ -64,6 +65,8 @@ class CalibrateTest(unittest.TestCase):
             self.record(directory, index, reward=reward, turns=turns)
         self.record(directory, 9, reward=0, turns=[turn("")] * 3, finish="repeated")
         task = summarize([directory], ks=[1])["tasks"][0]
+        self.assertEqual(task["config"]["screening"], True)
+        self.assertEqual(task["config"]["stop_after_identical"], 3)
         views = [trial["screening"] for trial in task["trials"]]
         self.assertEqual([view["outcome"] for view in views],
                          [case[2] for case in cases] + ["repeated-command"])
