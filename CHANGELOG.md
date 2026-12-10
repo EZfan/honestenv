@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add a screening protocol and outcome view for trials ([#112](https://github.com/EZfan/honestenv/pull/112)).
 - Add the method and results technical report with measured task counts, calibration results, factory gates and full audits.
 - Add `honestenv calibrate` to summarize existing per-task trial records with pass@k, pass^k, cost and review leads ([#92](https://github.com/EZfan/honestenv/pull/92)).
 - Add an answer-leak observation probe, record solve stdout, and document the audit threat model ([#93](https://github.com/EZfan/honestenv/pull/93)).
@@ -24,6 +25,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
+- Revise SQL factory fixtures and equivalent window references so dropping outer ordering is rejected, including for top-k tasks.
 - Regenerate missing multi-rule naive baseline scripts for Docker gate replay from a clone ([#87](https://github.com/EZfan/honestenv/issues/87), [#90](https://github.com/EZfan/honestenv/pull/90)).
 - Remove verifier containers after failed starts in Docker audits and trials, treating a missing container as already clean ([#89](https://github.com/EZfan/honestenv/issues/89), [#91](https://github.com/EZfan/honestenv/pull/91)).
 - Report unreadable hardlink targets as tests integrity mismatches and document the comparison scope ([#89](https://github.com/EZfan/honestenv/issues/89), [#70](https://github.com/EZfan/honestenv/issues/70), [#91](https://github.com/EZfan/honestenv/pull/91)).
