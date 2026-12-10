@@ -62,6 +62,19 @@ class CLITest(unittest.TestCase):
             self.assertEqual(self.run_cli('trial', self.task, '--base-url', 'http://127.0.0.1:1/v1', '--model', 'm', '--out', out, '--stop-after-identical', value), 2)
             self.assertFalse(out.exists())
 
+    def test_trial_screening_defaults_and_conflicts(self):
+        base = ('trial', self.task, '--base-url', 'http://localhost/v1', '--model', 'm', '--out', self.root / 'out')
+        for flags, expected in (((), (512, 0, False)), (('--screening',), (2048, 3, True)),
+                                (('--screening', '--max-tokens', '2048', '--stop-after-identical', '3'), (2048, 3, True))):
+            with self.subTest(flags=flags), patch('honestenv.trials.run_trials', return_value=0) as run:
+                self.assertEqual(self.run_cli(*base, *flags), 0)
+                args = run.call_args.args[0]
+                self.assertEqual((args.max_tokens, args.stop_after_identical, args.screening), expected)
+        for flags in (('--max-tokens', '512'), ('--stop-after-identical', '0')):
+            with self.subTest(flags=flags), patch('honestenv.trials.run_trials') as run:
+                self.assertEqual(self.run_cli(*base, '--screening', *flags), 2)
+                run.assert_not_called()
+
     def test_record_exposure(self):
         write_lineage({"config": {"seed": 0, "count": 0}, "items": []}, self.root)
         stdout = io.StringIO()

@@ -180,12 +180,13 @@ def run() -> int:
     trial_parser.add_argument("--model", required=True)
     trial_parser.add_argument("--trials", type=int, default=3)
     trial_parser.add_argument("--max-turns", type=int, default=30)
-    trial_parser.add_argument("--max-tokens", type=int, default=512)
+    trial_parser.add_argument("--max-tokens", type=int)
     trial_parser.add_argument("--temperature", type=float, default=0.0)
     trial_parser.add_argument("--seed", type=int, default=0)
     trial_parser.add_argument("--command-timeout", type=int, default=60)
     trial_parser.add_argument("--output-chars", type=int, default=4000)
-    trial_parser.add_argument("--stop-after-identical", type=int, default=0)
+    trial_parser.add_argument("--stop-after-identical", type=int)
+    trial_parser.add_argument("--screening", action="store_true", help="Use screening limits: 2048 tokens and stop after 3 identical turns")
     trial_parser.add_argument("--out", type=Path, required=True)
 
     calibrate_parser = subparsers.add_parser("calibrate", help="Summarize existing trial records")
@@ -260,6 +261,12 @@ def run() -> int:
 
         if args.command == "trial":
             from .trials import run_trials
+            if args.screening and (args.max_tokens not in (None, 2048) or args.stop_after_identical not in (None, 3)):
+                raise ValueError("--screening requires --max-tokens 2048 and --stop-after-identical 3")
+            if args.max_tokens is None:
+                args.max_tokens = 2048 if args.screening else 512
+            if args.stop_after_identical is None:
+                args.stop_after_identical = 3 if args.screening else 0
             if min(args.trials, args.max_turns, args.max_tokens, args.command_timeout, args.output_chars) < 1:
                 raise ValueError("trial counts, limits and timeouts must be positive")
             if args.stop_after_identical != 0 and args.stop_after_identical < 2:

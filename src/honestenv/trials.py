@@ -74,6 +74,8 @@ def run_trials(args):
     agent_user = task_config.get('agent', {}).get('user', 'root')
     instruction = (root / 'instruction.md').read_text(encoding='utf-8')
     config = {key: getattr(args, key) for key in ('model', 'base_url', 'trials', 'max_turns', 'max_tokens', 'temperature', 'seed', 'command_timeout', 'output_chars')}
+    if getattr(args, "screening", False):
+        config["screening"] = True
     if args.stop_after_identical:
         config["stop_after_identical"] = args.stop_after_identical
     freeze_path = root.parent / 'FREEZE.json'
