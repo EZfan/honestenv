@@ -103,7 +103,7 @@ def materialize(spec, out_dir, source=None):
         query = f'SELECT user, SUM(amount) AS total FROM events GROUP BY user HAVING SUM(amount) >= {threshold} ORDER BY total DESC, user ASC LIMIT {k};'
     else:
         description = f'Return (user, day, rolling) for each row, where rolling is the sum for that user over the current and preceding {window - 1} days; retain rows whose rolling sum is at least {threshold}, ordered by user then day.'
-        query = f'SELECT user, day, rolling FROM (SELECT user, day, SUM(amount) OVER (PARTITION BY user ORDER BY day RANGE BETWEEN {window - 1} PRECEDING AND CURRENT ROW) AS rolling FROM events) WHERE rolling >= {threshold} ORDER BY user, day;'
+        query = f'SELECT user, day, rolling FROM (SELECT user, day, SUM(amount) OVER (PARTITION BY user ORDER BY day DESC RANGE BETWEEN CURRENT ROW AND {window - 1} FOLLOWING) AS rolling FROM events) WHERE rolling >= {threshold} ORDER BY user, day;'
     files = {
         'task.toml': '''schema_version = "1.4"\nartifacts = ["/app/query.sql"]\n\n[metadata]\ncategory = "data-processing"\ntags = ["sql", "sqlite"]\n\n[verifier]\nenvironment_mode = "separate"\ntimeout_sec = 60.0\n\n[agent]\ntimeout_sec = 120.0\nuser = "agent"\n\n[environment]\nnetwork_mode = "no-network"\ncpus = 1\nmemory_mb = 512\nstorage_mb = 1024\n''',
         'instruction.md': f'# SQL aggregation\n\nWrite a SQLite SELECT statement to /app/query.sql. The table events(user INTEGER, day INTEGER, amount INTEGER) has unique (user, day) rows. {description}\n',
@@ -122,8 +122,10 @@ from pathlib import Path
 
 window, threshold, k, top = {window}, {threshold}, {k}, {top}
 fixtures = [
+    [(1, 1, threshold), (1, 2, threshold)] + [(u, 1, threshold * (u + 1)) for u in range(2, 6)],
     [(1, 1, 2), (1, 3, threshold), (2, 1, threshold), (2, 4, 1), (3, 2, threshold + 1)],
     [(u, d, (threshold * (u + d) + window) % (threshold + 3)) for u in range(1, 6) for d in (1, 2, window + 2)],
+    [(u, 1, 0) for u in range(1, 6)],
 ]
 query = Path('/app/query.sql').read_text()
 for rows in fixtures:
@@ -139,7 +141,9 @@ for rows in fixtures:
             total = sum(a for x, day, a in rows if x == u and d - window + 1 <= day <= d)
             if total >= threshold:
                 expected.append((u, d, total))
-    assert db.execute(query).fetchall() == expected
+    actual = db.execute(query).fetchall()
+    db.close()
+    assert actual == expected
 '''}
     for name, content in files.items():
         target = root / name

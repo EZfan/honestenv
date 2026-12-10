@@ -126,6 +126,33 @@ class FunnelTests(unittest.TestCase):
                              {str(p.relative_to(b)): p.read_bytes() for p in b.rglob('*') if p.is_file()})
             self.assertTrue(check_task(a, static_only=True).passed)
 
+    def test_sql_order_mutation_rejected_for_generated_tasks(self):
+        from honestenv.mutations import mutations
+        from honestenv.package import load
+
+        top_k_count = 0
+        with tempfile.TemporaryDirectory() as directory:
+            for spec in generate(17, 50):
+                with self.subTest(task=spec['id']):
+                    root = factory.materialize(spec, factory.Path(directory) / spec['id'])
+                    solution = (root / 'solution/solve.sh').read_text()
+                    cases = {c.name: c for c in mutations(load(root))}
+                    verifier = (root / 'tests/verify.py').read_text().replace(
+                        "query = Path('/app/query.sql').read_text()", 'query = QUERY')
+                    def verify(script):
+                        query = script.split("<<'SQL'\n", 1)[1].split('\nSQL', 1)[0]
+                        exec(verifier, {'QUERY': query})
+                    verify(solution)
+                    names = ['mutation:drop-order-by']
+                    if spec['structure'].startswith('1-'):
+                        top_k_count += 1
+                        names.append('mutation:drop-having')
+                    for name in names:
+                        with self.subTest(mutation=name):
+                            with self.assertRaises(AssertionError):
+                                verify(cases[name].setup.text)
+        self.assertGreater(top_k_count, 0)
+
     def test_funnel_counts_and_resume(self):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as directory:
