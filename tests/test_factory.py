@@ -126,6 +126,25 @@ class FunnelTests(unittest.TestCase):
                              {str(p.relative_to(b)): p.read_bytes() for p in b.rglob('*') if p.is_file()})
             self.assertTrue(check_task(a, static_only=True).passed)
 
+    def test_sql_order_mutation_rejected_for_generated_tasks(self):
+        from honestenv.mutations import mutations
+        from honestenv.package import load
+
+        with tempfile.TemporaryDirectory() as directory:
+            for spec in generate(17, 50):
+                with self.subTest(task=spec['id']):
+                    root = factory.materialize(spec, factory.Path(directory) / spec['id'])
+                    solution = (root / 'solution/solve.sh').read_text()
+                    mutation = next(c for c in mutations(load(root)) if c.name == 'mutation:drop-order-by')
+                    verifier = (root / 'tests/verify.py').read_text().replace(
+                        "query = Path('/app/query.sql').read_text()", 'query = QUERY')
+                    def verify(script):
+                        query = script.split("<<'SQL'\n", 1)[1].split('\nSQL', 1)[0]
+                        exec(verifier, {'QUERY': query})
+                    verify(solution)
+                    with self.assertRaises(AssertionError):
+                        verify(mutation.setup.text)
+
     def test_funnel_counts_and_resume(self):
         from types import SimpleNamespace
         with tempfile.TemporaryDirectory() as directory:
