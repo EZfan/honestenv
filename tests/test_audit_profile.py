@@ -55,6 +55,31 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("unconditional reward 1 write", result.stdout)
 
+    def test_loop_and_case_reward_paths(self):
+        write = "echo 1 > /logs/verifier/reward.txt"
+        unconditional = "unconditional reward 1 write"
+        failed = "reward 1 after failed check"
+        cases = [
+            (f"for f in a; do {write}; done", unconditional),
+            (f"while true; do {write}; break; done", unconditional),
+            (f"case x in x) {write};; esac", unconditional),
+            (f"pytest /tests || true\nfor f in a; do {write}; done", failed),
+            (f"until pytest /tests; do {write}; break; done", failed),
+            (f"for f in a; do case $f in a) until false; do {write}; break; done;; esac; done", unconditional),
+            (f"for f in a; do if pytest /tests; then {write}; fi; done", None),
+            (f"while pytest /tests; do {write}; break; done", None),
+            (f"pytest /tests; case $? in 0) {write};; *) exit 1;; esac", None),
+            (f"for f in; do {write}; done\nwhile false; do {write}; done\nuntil true; do {write}; done", None),
+            (f"case x in y) {write};; x) :;; esac", None),
+        ]
+        for script, failure in cases:
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text(script + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, int(bool(failure)), result.stdout + result.stderr)
+                if failure:
+                    self.assertIn(failure, result.stdout)
+
     def test_unreachable_reward_does_not_precede_failure(self):
         (self.task / "tests/test.sh").write_text(
             "if false; then echo 1 > /logs/verifier/reward.txt; fi\nexit 1\n"
