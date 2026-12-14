@@ -103,8 +103,9 @@ def _shell_line(line, lines, substitutions):
     start = 0
     parts = []
     while True:
-        for match in re.finditer(r"""\\.|\$\(\(\s*\d+\s*\)\)|\$\(|\$|\(\)|\bcase(?=\s+\S+\s+in\b)|\besac\b|"""
-                                 r"""(?<!\S)2>>?&?\s*[\w./-]+(?=\s|[;)]|$)|[()'"`#]""", line):
+        for match in re.finditer(r"""\\.|\$\(\(\s*(\d+)\s*(?:([+-])\s*(\d+)\s*)?\)\)|\$\(|\$|\(\)|"""
+                                 r"""\bcase(?=\s+\S+\s+in\b)|\besac\b|"""
+                                 r"""(?<!\S)\d+(?=>)|[()'"`#]""", line):
             token = match[0]
             if token == quote:
                 quote = None
@@ -116,12 +117,16 @@ def _shell_line(line, lines, substitutions):
             elif not quote and token in ("'", '"'):
                 quote = token
             elif token.startswith("$(("):
-                parts.append(line[start:match.start()] + token[3:-2].strip())
+                left, sign, right = match.groups()
+                value = int(left)
+                if sign:
+                    value += int(right) if sign == "+" else -int(right)
+                parts.append(line[start:match.start()] + str(value))
                 start = match.end()
-            elif not quote and token.startswith("2>"):
-                parts.append(line[start:match.start()])
+            elif not quote and token.isdecimal():
+                parts.append(line[start:match.start()] + "\0fd" + token + " ")
                 start = match.end()
-            elif not quote and token == "#":
+            elif not quote and token == "#" and (not match.start() or line[match.start()-1] in " \t;|&("):
                 line = line[:match.start()]
                 break
             elif stack and not quote and token == stack[-1][0]:
@@ -159,7 +164,6 @@ def _statements(script, substitutions):
     pattern = None
     command = []
     for line in lines:
-        line = re.sub(r"(?<=\s)1(?=>)", "", line)
         if re.search(r"\bfor\s*\(\(", line):
             while "))" not in line:
                 continuation = next(lines, None)
@@ -171,6 +175,7 @@ def _statements(script, substitutions):
         if pattern is not None or "case" in line or ";;" in line:
             line = re.sub(r"""(["'])([^"']*)\1(?=\s*\x00\))""", lambda match: match[1] + escape(match[2]) + match[1], line)
         lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|<>")
+        lexer.commenters = ""
         lexer.whitespace_split = True
         words = list(lexer)
         for index in range(len(words)):
@@ -179,19 +184,20 @@ def _statements(script, substitutions):
                 if expression.isdecimal():
                     words[index:index+5] = ["false" if int(expression) == 0 else "true"]
                 elif re.search(r"\+\+|--|=", expression):
-                    words[index:index+5] = ["\0arithmetic"]
+                    words[index:index+5] = ["\0arithmetic", expression]
         for index, word in enumerate(words):
             if word != "<<":
                 continue
             delimiter = words[index + 1]
             strip_tabs = delimiter.startswith("-")
+            quoted = re.search(r"""<<-?\s*['"\\]""" + re.escape(delimiter.lstrip("-")), line)
             body = []
             for line in lines:
                 if strip_tabs:
                     line = line.lstrip("\t")
                 if line == delimiter.removeprefix("-"):
                     break
-                body.append(line + "\n")
+                body.append((line.replace("$", "\0literal") if quoted else line) + "\n")
             else:
                 raise ValueError("unterminated heredoc")
             words[index + 1] = "".join(body)
@@ -253,7 +259,7 @@ class _Path:
     success: bool = True
     check: bool | None = None
     reward: str | None = None
-    argument_status: bool | None = None
+    argument: str | None = None
     errexit: bool = False
     saved: tuple[str, bool] | None = None
     predicate: tuple[tuple[str, ...], bool] | None = None
@@ -276,10 +282,16 @@ class _Path:
         return replace(self, variables=frozenset(variables.items()))
 
     def resolve(self, word):
+        if word in ("$1", "${1}"):
+            return self.argument
         if "$" not in word:
             return word
         if re.fullmatch(r"\$\x00\d+\x00", word):
             return self.captured.rstrip("\n") if self.captured is not None else None
+        length = re.fullmatch(r"\${#(\w+)}", word)
+        if length:
+            value = dict(self.variables).get(length[1])
+            return str(len(value)) if value is not None else None
         match = re.fullmatch(r"\$(?:([a-zA-Z_]\w*)|\{(\w+)(?:(:?)([-+])([^$}]*))?\})", word)
         if not match:
             return None
@@ -297,7 +309,7 @@ class _Path:
         return value or ""
 
 
-_REDIRECTS = (">", ">>", "<", "<<", "<<<", "&>")
+_REDIRECTS = (">", ">>", ">|", ">&", "<", "<<", "<<<", "&>")
 
 
 def _compound(token):
@@ -308,9 +320,14 @@ def _compound(token):
 
 def _redirects(words):
     args = []
-    stdin = destination = None
+    stdin = None
+    descriptors = {"1": None}
     tokens = iter(words)
     for word in tokens:
+        descriptor = "1"
+        if word.startswith("\0fd"):
+            descriptor = word[3:]
+            word = next(tokens, None)
         if word not in _REDIRECTS:
             args.append(word)
             continue
@@ -321,27 +338,38 @@ def _redirects(words):
             stdin = target + ("\n" if word == "<<<" else "")
         elif word == "<":
             stdin = None
+        elif word == ">&" and target.isdecimal():
+            descriptors[descriptor] = descriptors.get(target, "")
         else:
-            destination = target
-    return args, stdin, destination
+            descriptors[descriptor] = target
+    return args, stdin, descriptors["1"]
 
 
 def _output(name, args, stdin):
     if None in args:
         return None
+    if name == "head" and args in (["-n0"], ["-n", "0"], ["-c", "0"]):
+        return ""
+    if name == "date" and not args:
+        return "\0date\n"
     if name == "tee" or (name == "cat" and args in ([], ["-"])):
         return stdin
     if name == "echo":
-        if args and args[0] in ("-n", "-e", "-ne"):
+        if args and re.fullmatch(r"-[neE]+", args[0]):
             option, *args = args
+            if "e" in option and any("\\" in arg for arg in args):
+                return None
             if "n" in option:
                 return " ".join(args)
         return " ".join(args) + "\n"
     if name == "printf" and args:
-        if len(args) == 1 and "%" not in args[0]:
-            return args[0].replace("\\n", "\n")
-        if len(args) == 2 and re.fullmatch(r"%[sd](?:\\n)?", args[0]):
-            return args[1] + ("\n" if args[0].endswith("n") else "")
+        template = args[0].replace("\\n", "\n")
+        if "\\" in template:
+            return None
+        if len(args) == 1 and "%" not in template:
+            return template
+        if len(args) == 2 and re.fullmatch(r"[^%]*%[sd][^%]*", template):
+            return template.replace("%d", "%s").replace("%s", args[1])
     if name == "seq" and (args == ["1"] or len(args) == 2 and args[0] == args[1] and args[0].isdecimal()):
         return args[0] + "\n"
     if name == "head" and args in (["-1"], ["-n1"], ["-n", "1"]) and stdin is not None:
@@ -390,15 +418,18 @@ class _RewardAnalysis:
             if isinstance(token, list):
                 assignment = len(token) == 1 and bool(re.match(r"\w+=.*\$\x00", token[0]))
                 active = self.expand(token, active, tested and assignment)
-            redirects = []
-            if _compound(token):
-                redirects = self.group_redirect(tokens)
-                if redirects:
-                    end = redirects.index("|") if "|" in redirects else len(redirects)
-                    _, stdin, destination = _redirects(redirects[:end])
-                    pipeline = redirects[end+1:]
-                    active = {replace(p, streams=p.streams + ((p.stdin, p.capture_buffer),),
-                                      stdin=p.stdin if stdin is None else stdin, capture_buffer="") for p in active}
+            redirects = self.group_redirect(tokens) if _compound(token) else []
+            if isinstance(token, list) and token[0] in self.functions:
+                for index, word in enumerate(token):
+                    if word in (*_REDIRECTS, "|") or word.startswith("\0fd"):
+                        token, redirects = token[:index], token[index:]
+                        break
+            if redirects:
+                end = redirects.index("|") if "|" in redirects else len(redirects)
+                _, stdin, destination = _redirects(redirects[:end])
+                pipeline = redirects[end+1:]
+                active = {replace(p, streams=p.streams + ((p.stdin, p.capture_buffer),),
+                                  stdin=p.stdin if stdin is None else stdin, capture_buffer="") for p in active}
             if token == "if":
                 active = self.branch(tokens, active)
             elif token in ("(", "!(", "{"):
@@ -460,7 +491,7 @@ class _RewardAnalysis:
                 depth -= 1
                 if depth == 0:
                     redirect = tokens[index-1]
-                    if isinstance(redirect, list) and redirect[0] in (*_REDIRECTS, "|"):
+                    if isinstance(redirect, list) and (redirect[0] in (*_REDIRECTS, "|") or redirect[0].startswith("\0fd")):
                         return tokens.pop(index-1)
                     break
         return []
@@ -658,10 +689,14 @@ class _RewardAnalysis:
         if name == "!":
             return {replace(p, success=not p.success) for p in self.command(args, path, True)}
         if name in self.functions:
-            argument_status = self.status(args[0], path) if args else None
-            local = replace(path, argument_status=argument_status)
+            argument = path.resolve(args[0]) if args else None
+            if args and argument is None:
+                status = self.status(args[0], path)
+                if status is not None:
+                    argument = "0" if status else "1"
+            local = replace(path, argument=argument)
             results = self.block(self.functions[name].copy(), {local}, condition=tested)
-            return {replace(p, argument_status=path.argument_status, control=None if p.control == "return" else p.control)
+            return {replace(p, argument=path.argument, control=None if p.control == "return" else p.control)
                     for p in results}
         if name in ("break", "continue"):
             return {replace(path, control=name, success=True)}
@@ -672,6 +707,12 @@ class _RewardAnalysis:
             return {replace(path, control="return", success=ok, explicit_failure=success is False)
                     for ok in (True, False) if success is None or success == ok}
         if name == "\0arithmetic":
+            mutation = re.fullmatch(r"(\w+)(\+\+|--)", args[0])
+            if mutation:
+                value = dict(path.variables).get(mutation[1])
+                if value and value.isdecimal():
+                    updated = int(value) + (1 if mutation[2] == "++" else -1)
+                    return {path.assign(mutation[1], str(updated))}
             self.unknown = True
             return {replace(path, variables=frozenset(), saved=None)}
         if name == "set":
@@ -724,19 +765,20 @@ class _RewardAnalysis:
             return self.test(args if name == "test" else args[:-1], path)
         if name in ("eval", "source", ".", "trap") or "|" in words or "$(" in name:
             self.unknown = True
-        if path.streams and name not in (":", "true", "set", "export") and not re.match(r"\w+=", name):
-            _, _, destination = _redirects(words)
-            if destination is None:
-                path = replace(path, capture_buffer=None)
         command = " ".join(words)
         verifier = re.search(
             r"\bpytest\b|(?:/tests/|\b(?:verify|checks|test_)\w*)[\w./-]*\.(?:py|mjs|js)\b|\brewardkit\b",
             command, re.I,
         )
         executable = re.search(r"(?:^|[ /])(?:pytest|python[\d.]*|node|rewardkit|[\w.-]+\.py)(?: |$)", command)
-        if verifier and executable and name not in ("trap", "rm", "chmod", "cp"):
+        delegated = verifier and executable and name not in ("trap", "rm", "chmod", "cp")
+        if delegated:
             self.delegated = True
-        elif not (tested and re.search(r"\b(?:python[\d.]*|grep|cmp|diff|verify|check)\b", name)):
+        elif name not in (":", "true", "set", "export") and (
+            path.streams or "|" in words or any(word in _REDIRECTS for word in words)
+        ):
+            path = self.pipeline(words, path, path.stdin)
+        if not delegated and not (tested and re.search(r"\b(?:python[\d.]*|grep|cmp|diff|verify|check)\b", name)):
             if tested and name not in ("true", ":", "set") and "=" not in name:
                 self.unknown = True
                 return {replace(path, success=ok, check=path.check if path.check is not None else True)
@@ -755,13 +797,15 @@ class _RewardAnalysis:
             words = words[end+1:]
             if source is not None:
                 stdin = source
-                if "<<<" in stage:
+                if "<<<" in stage or "$" in source:
                     value = path.resolve(source[:-1])
                     stdin = None if value is None else value + "\n"
-            if not command:
+            for index, name in enumerate(command):
+                if not re.match(r"\w+=", name):
+                    break
+            else:
                 return path
-            name, *args = command
-            args = [path.resolve(arg) for arg in args]
+            args = [path.resolve(arg) for arg in command[index+1:]]
             if name == "yes" and words[:1] == ["head"] and destination is None and None not in args:
                 stdin = " ".join(args) + "\n"
                 continue
@@ -785,6 +829,12 @@ class _RewardAnalysis:
             return replace(path, capture_buffer=buffer + value)
         destination = path.resolve(destination) or destination
         if not _reward_path(destination):
+            return path
+        if value is None and not path.check:
+            if path.check is None:
+                self.failures.append("reward: unconditional write with unknown reward content")
+            else:
+                self.failures.append("reward: unknown reward content after failed check")
             return path
         if value is not None:
             value = value.strip()
@@ -826,7 +876,7 @@ class _RewardAnalysis:
     @staticmethod
     def status(value, path):
         if value == "$1":
-            return path.argument_status
+            value = path.argument or ""
         if value == "$?":
             return path.success
         if value.isdecimal():

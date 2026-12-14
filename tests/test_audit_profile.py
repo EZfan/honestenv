@@ -199,6 +199,10 @@ class AuditProfileRegressionTest(unittest.TestCase):
             f"generate_score > {reward}",
             f"generate_score | tee {reward}",
             f'echo "$SCORE" > {reward}',
+            f"A=b expr 2 - 1 > {reward}",
+            f"score() {{ expr 2 - 1; }}; score > {reward}",
+            f'printf "\\061" > {reward}',
+            f'echo -e "\\x31" > {reward}',
         ):
             guarded = f"if pytest /tests; then\n{producer}\nelse echo 0 > {reward}; fi"
             for script, expected in ((producer, 1), (guarded, 0)):
@@ -209,6 +213,17 @@ class AuditProfileRegressionTest(unittest.TestCase):
                     if expected:
                         self.assertIn("integrity: reward: unconditional", result.stdout)
 
+    def test_unknown_output_after_failed_check(self):
+        for script in (
+            "pytest /tests || true; expr 2 - 1 > /logs/verifier/reward.txt",
+            "if pytest /tests; then :; else expr 2 - 1 > /logs/verifier/reward.txt; fi",
+        ):
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text(script + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("unknown reward content after failed check", result.stdout)
+
     def test_guarded_or_non_reward_producers(self):
         reward = "/logs/verifier/reward.txt"
         for script in (
@@ -218,6 +233,7 @@ class AuditProfileRegressionTest(unittest.TestCase):
             f"x=0; cat <<EOF > {reward}\n$x\nEOF",
             f"x=1; cat <<'EOF' > {reward}\n$x\nEOF",
             f"echo 0 3> {reward} >&3",
+            f"echo $((2-2)) > {reward}",
             f"echo 1 3> {reward}",
             f"if false; then generate_score > {reward}; fi",
             f"python3 /tests/verify.py > {reward}",
