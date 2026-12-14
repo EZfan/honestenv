@@ -1,0 +1,84 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from honestenv.gates.audit_profile import check_audit_lint
+from honestenv.package import load
+
+
+class AuditProfileRegressionTest(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.task = Path(self.directory.name) / "task"
+        shutil.copytree(Path("tasks/reservation-window"), self.task)
+
+    def check(self):
+        return subprocess.run(
+            ["honestenv", "check", str(self.task), "--profile", "audit", "--static-only"],
+            capture_output=True, text=True, check=False,
+        )
+
+    def test_real_cli_reaches_audit_gates(self):
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("schema", result.stdout)
+        self.assertNotIn("TypeError", result.stderr)
+
+    def test_reward_then_failure_is_integrity_failure(self):
+        for failure in ("false", "exit 1"):
+            with self.subTest(failure=failure):
+                (self.task / "tests/test.sh").write_text(
+                    "#!/bin/sh\nif true; then\n echo 1 > /logs/verifier/reward.txt\n " + failure + "\nfi\n"
+                )
+                result = self.check()
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("reward 1 can be followed by a non-zero exit", result.stdout)
+
+    def test_reward_on_failed_check(self):
+        (self.task / "tests/test.sh").write_text(
+            "if python -m pytest /tests; then echo 0 > /logs/verifier/reward.txt; "
+            "else echo 1 > /logs/verifier/reward.txt; fi\n"
+        )
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("reward 1 after failed check", result.stdout)
+
+    def test_closed_inline_if_does_not_guard_reward(self):
+        (self.task / "tests/test.sh").write_text(
+            "if true; then :; fi\necho 1 > /logs/verifier/reward.txt\n"
+        )
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("unconditional reward 1 write", result.stdout)
+
+    def test_unreachable_reward_does_not_precede_failure(self):
+        (self.task / "tests/test.sh").write_text(
+            "if false; then echo 1 > /logs/verifier/reward.txt; fi\nexit 1\n"
+        )
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("followed by a non-zero exit", result.stdout)
+
+    @patch("honestenv.gates.audit_profile.harbor_cli.lint")
+    def test_lint_crash_fails_audit(self, lint):
+        lint.return_value = subprocess.CompletedProcess(["harbor", "lint"], 1, "", "Traceback: harbor crashed")
+        report = check_audit_lint(load(self.task))
+        self.assertFalse(report.passed)
+        self.assertIn("harbor crashed", report.details)
+
+    def test_broken_compose_is_not_excused(self):
+        (self.task / "environment/docker-compose.yaml").write_text(
+            "services: {app: {image: alpine, networks: [missing]}}\n"
+        )
+        result = self.check()
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("compose", result.stdout.lower())
+        self.assertNotIn("host limitation", result.stdout.lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

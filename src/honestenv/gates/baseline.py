@@ -165,12 +165,38 @@ def nondeterministic_material(script):
 
 
 def check_baseline(package: TaskPackage) -> GateReport:
-    violations = []
     try:
         with (package.root / "task.toml").open("rb") as task_file:
             config = tomllib.load(task_file)
     except (OSError, UnicodeError, tomllib.TOMLDecodeError):
         return GateReport("factory", False, "Cannot parse task.toml")
+
+    violations, script, artifacts = policy_findings(package, config, audit=False)
+    rewards = list(REWARD_ONE.finditer(script))
+    delegated = delegated_verifier(package.root, script, artifacts)
+    references_artifact = any(isinstance(item, str) and (item in script or item.rsplit("/", 1)[-1].removesuffix(".py") in script) for item in artifacts)
+    if not rewards and not delegated:
+        violations.append("reward: no reward 1 write found")
+    elif rewards:
+        for reward in rewards:
+            before = script[:reward.start()]
+            condition = re.search(r"\bif\b((?:(?!\bfi\b).)*?)\bthen\b(?:(?!\b(?:fi|else|elif)\b).)*$", before, re.S)
+            if not condition or not any(isinstance(item, str) and (item in condition.group(1) or item.rsplit("/", 1)[-1].removesuffix(".py") in condition.group(1)) for item in artifacts):
+                violations.append("reward: reward 1 is not conditional on a check of a packaged artifact")
+            if re.search(r"\bexit\s+[1-9][0-9]*\b", script[reward.end():]):
+                violations.append("reward: reward 1 can be followed by a non-zero exit")
+    if not references_artifact and not delegated:
+        violations.append("reward: test does not reference a packaged artifact")
+    nondeterministic, exemptions = nondeterministic_material(script)
+    violations.extend(nondeterministic)
+    details = "; ".join(violations) if violations else "Factory policy checks passed"
+    if exemptions:
+        details += "; " + "; ".join(exemptions)
+    return GateReport("factory", not violations, details)
+
+
+def policy_findings(package: TaskPackage, config: dict, *, audit: bool):
+    violations = []
 
     def table(name):
         value = config.get(name, {})
@@ -197,6 +223,8 @@ def check_baseline(package: TaskPackage) -> GateReport:
         dockerfiles.append((name, contents))
         stages = set()
         for line in contents.splitlines():
+            if audit and re.match(r"\s*from\s+\S+\s+import\s", line):
+                continue
             match = re.match(r"\s*FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", line, re.I)
             if match:
                 reference, stage = match.groups()
@@ -239,6 +267,7 @@ def check_baseline(package: TaskPackage) -> GateReport:
         violations.append("reward: cannot read tests/test.sh")
 
     for name, contents in dockerfiles + [("tests/test.sh", script)]:
+        category = "build-network" if audit and name.endswith("Dockerfile") else "test-network"
         for line in contents.splitlines():
             if line.lstrip().startswith("#") or not re.search(r"\b(?:curl|wget|git\s+clone|fetch|httpie)\b", line, re.I):
                 continue
@@ -250,7 +279,7 @@ def check_baseline(package: TaskPackage) -> GateReport:
                 except ValueError:
                     local = host is not None and host.lower() == "localhost"
                 if not local:
-                    violations.append(f"test-network: {name} fetches a public host")
+                    violations.append(f"{category}: {name} fetches a public host")
             if not urls:
                 target = re.search(r"\b(?:curl|wget|fetch|httpie|git\s+clone)\s+(?:-\S+\s+)*([^\s;]+)", line, re.I)
                 if target:
@@ -260,30 +289,10 @@ def check_baseline(package: TaskPackage) -> GateReport:
                     except ValueError:
                         local = host.lower() == "localhost"
                     if not local:
-                        violations.append(f"test-network: {name} fetches a public host")
+                        violations.append(f"{category}: {name} fetches a public host")
 
-    rewards = list(REWARD_ONE.finditer(script))
     artifacts = config.get("artifacts", [])
     artifacts = artifacts if isinstance(artifacts, list) else []
     violations.extend(grep_warnings(script, artifacts))
     violations.extend(python_verifier_warnings(package.root))
-    delegated = delegated_verifier(package.root, script, artifacts)
-    references_artifact = any(isinstance(item, str) and (item in script or item.rsplit("/", 1)[-1].removesuffix(".py") in script) for item in artifacts)
-    if not rewards and not delegated:
-        violations.append("reward: no reward 1 write found")
-    elif rewards:
-        for reward in rewards:
-            before = script[:reward.start()]
-            condition = re.search(r"\bif\b((?:(?!\bfi\b).)*?)\bthen\b(?:(?!\b(?:fi|else|elif)\b).)*$", before, re.S)
-            if not condition or not any(isinstance(item, str) and (item in condition.group(1) or item.rsplit("/", 1)[-1].removesuffix(".py") in condition.group(1)) for item in artifacts):
-                violations.append("reward: reward 1 is not conditional on a check of a packaged artifact")
-            if re.search(r"\bexit\s+[1-9][0-9]*\b", script[reward.end():]):
-                violations.append("reward: reward 1 can be followed by a non-zero exit")
-    if not references_artifact and not delegated:
-        violations.append("reward: test does not reference a packaged artifact")
-    nondeterministic, exemptions = nondeterministic_material(script)
-    violations.extend(nondeterministic)
-    details = "; ".join(violations) if violations else "Factory policy checks passed"
-    if exemptions:
-        details += "; " + "; ".join(exemptions)
-    return GateReport("factory", not violations, details)
+    return violations, script, artifacts
