@@ -103,7 +103,8 @@ def _shell_line(line, lines, substitutions):
     start = 0
     parts = []
     while True:
-        for match in re.finditer(r"""\\.|\$\(|\(\)|\bcase(?=\s+\S+\s+in\b)|\besac\b|[()'"`#]""", line):
+        for match in re.finditer(r"""\\.|\$\(|\(\)|\bcase(?=\s+\S+\s+in\b)|\besac\b|"""
+                                 r"""(?<!\S)2>>?&?\s*[\w./-]+(?=\s|[;)]|$)|[()'"`#]""", line):
             token = match[0]
             if token == quote:
                 quote = None
@@ -111,6 +112,9 @@ def _shell_line(line, lines, substitutions):
                 continue
             elif not quote and token in ("'", '"'):
                 quote = token
+            elif not quote and token.startswith("2>"):
+                parts.append(line[start:match.start()])
+                start = match.end()
             elif not quote and token == "#":
                 line = line[:match.start()]
                 break
@@ -234,6 +238,19 @@ class _Path:
     predicate: tuple[tuple[str, ...], bool] | None = None
     control: str | None = None
     explicit_failure: bool = False
+    variables: frozenset[tuple[str, bool | None]] = frozenset()
+    capture_buffer: str | None = ""
+    captured: str | None = None
+
+    def assign(self, name, value=None, *, unset=False):
+        variables = dict(self.variables)
+        if unset:
+            variables[name] = None
+        elif value is None or "$" in value:
+            variables.pop(name, None)
+        else:
+            variables[name] = bool(value)
+        return replace(self, variables=frozenset(variables.items()))
 
 
 class _RewardAnalysis:
@@ -247,6 +264,7 @@ class _RewardAnalysis:
         self.delegated = False
         self.wrote = False
         self.steps = 0
+        self.stdout_target = ""
 
     def block(self, tokens, paths, *, condition=False):
         operator = ";"
@@ -273,12 +291,8 @@ class _RewardAnalysis:
                 active = self.branch(tokens, active)
             elif token in ("(", "!(", "{"):
                 closing = "}" if token == "{" else ")"
-                if len(tokens) >= 3 and isinstance(tokens[-1], list):
-                    end = -3 if tokens[-2] == ";" else -2
-                    if len(tokens) > -end and tokens[end] == closing:
-                        redirect = tokens[end-1]
-                        if isinstance(redirect, list) and redirect[0] in (">", ">>"):
-                            tokens[-1] = tokens[-1] + redirect
+                outer_stdout = self.stdout_target
+                self.stdout_target = self.group_redirect(tokens)
                 if closing == ")":
                     active = self.subshell(tokens, active, condition or token == "!(")
                     if token == "!(":
@@ -287,6 +301,7 @@ class _RewardAnalysis:
                         active = {p for p in active if p.success or not p.errexit}
                 else:
                     active = self.block(tokens, active)
+                self.stdout_target = outer_stdout
                 if tokens.pop() != closing:
                     raise ValueError("missing " + closing)
             elif isinstance(token, str) and token.endswith("()"):
@@ -304,7 +319,8 @@ class _RewardAnalysis:
                 active = self.case(token[1], tokens, active)
             elif isinstance(token, list):
                 if assignment:
-                    active = {p for p in active if p.success or tested or not p.errexit}
+                    variable = token[0].split("=", 1)[0]
+                    active = {p.assign(variable) for p in active if p.success or tested or not p.errexit}
                 else:
                     active = {result for path in active for result in self.command(token, path, tested)}
             else:
@@ -313,19 +329,64 @@ class _RewardAnalysis:
             operator = ";"
         return paths
 
+    def group_redirect(self, tokens):
+        depth = 1
+        for index in range(len(tokens) - 1, 0, -1):
+            if tokens[index] in ("(", "!(", "{"):
+                depth += 1
+            elif tokens[index] in (")", "}"):
+                depth -= 1
+                if depth == 0:
+                    redirect = tokens[index-1]
+                    if isinstance(redirect, list) and redirect[0] in (">", ">>"):
+                        tokens.pop(index-1)
+                        return redirect[1]
+                    break
+        return self.stdout_target
+
     def expand(self, words, paths, tested):
         for word in words:
-            for match in re.finditer(r"\x00(\d+)\x00", word):
-                if re.search(r"\$\{[^}]*$", word[:match.start()]):
-                    self.unknown = True
+            if "\0" not in word:
+                continue
+            parameters = []
+            for match in re.finditer(r"\$\{(?:(\w+)(:?)([-+=?]))?|\}|\$\x00(\d+)\x00", word):
+                if match[0] == "}":
+                    if parameters:
+                        parameters.pop()
                     continue
-                script = self.substitutions[int(match[1])]
+                if not match[4]:
+                    parameters.append(match.groups()[:3])
+                    continue
+                selected = paths.copy()
+                for variable, colon, operator in parameters:
+                    for path in selected.copy():
+                        variables = dict(path.variables)
+                        if variable not in variables:
+                            self.unknown = True
+                            selected.remove(path)
+                        else:
+                            nonempty = variables[variable]
+                            present = nonempty if colon else nonempty is not None
+                            if bool(present) != (operator == "+"):
+                                selected.remove(path)
+                if not selected:
+                    continue
+                script = self.substitutions[int(match[4])]
                 body = list(_statements(script, self.substitutions))
-                paths = self.subshell(body[::-1], paths, tested, capture=True)
+                expanded = self.subshell(body[::-1], selected, tested, capture=True)
+                for variable, _, operator in reversed(parameters):
+                    if operator == "?":
+                        expanded = set()
+                    elif operator == "=":
+                        expanded = {p.assign(variable, p.captured) for p in expanded}
+                paths = (paths - selected) | expanded
         return paths
 
     def subshell(self, tokens, paths, tested, *, capture=False):
         functions = self.functions
+        outer_stdout = self.stdout_target
+        if capture:
+            self.stdout_target = None
         result = set()
         if not paths:
             self.block(tokens, set(), condition=tested)
@@ -333,11 +394,15 @@ class _RewardAnalysis:
             self.functions = functions.copy()
             body = tokens.copy() if index < len(paths) else tokens
             initial = replace(path, errexit=path.errexit and not (capture and self.bash),
+                              capture_buffer="" if capture else path.capture_buffer,
                               reward=path.reward and not capture)
             for child in self.block(body, {initial}, condition=tested):
                 result.add(replace(path, success=child.success, check=child.check,
                                    reward=child.reward or (capture and path.reward),
+                                   capture_buffer=path.capture_buffer if capture else child.capture_buffer,
+                                   captured=child.capture_buffer if capture else path.captured,
                                    explicit_failure=child.explicit_failure))
+        self.stdout_target = outer_stdout
         self.functions = functions
         return result
 
@@ -384,6 +449,7 @@ class _RewardAnalysis:
                 result.update(paths)
                 paths = choices.copy()
             if isinstance(header, list) and not header[1].startswith("(("):
+                paths = {p.assign(header[1], value) for p in paths}
                 self.loop_values = outer_values.copy()
                 for variable in ("$" + header[1], "${" + header[1] + "}"):
                     self.loop_values[variable] = variable if value is None else value
@@ -485,6 +551,14 @@ class _RewardAnalysis:
             for arg in args:
                 if re.fullmatch(r"[-+]\w*e\w*", arg):
                     path = replace(path, errexit=arg.startswith("-"))
+        if name == "unset":
+            for variable in args:
+                path = path.assign(variable, unset=True)
+            return {replace(path, success=True)}
+        if name == "export" or all(re.match(r"\w+=", word) for word in words):
+            for word in words:
+                if re.match(r"\w+=", word):
+                    path = path.assign(*word.split("=", 1))
         if name.endswith("=$?"):
             path = replace(path, saved=(name[:-3], path.success))
         elif re.fullmatch(r"\w+=\d+", name):
@@ -528,24 +602,35 @@ class _RewardAnalysis:
         return {replace(path, success=ok, check=ok) for ok in (True, False) if ok or tested or not path.errexit}
 
     def write(self, name, args, path):
+        destination = self.stdout_target
         for index, arg in enumerate(args[:-1]):
-            if arg in (">", ">>", "|") and any(_reward_path(item) for item in args[index+1:]):
-                value = args[:index]
-                if name == "echo" and value and value[0] in ("-n", "-e", "-ne"):
-                    value = value[1:]
-                if name == "printf" and value and value[0].startswith(("%s", "%d")):
-                    value = value[1:]
-                if len(value) == 1 and re.fullmatch(r"1(?:\.0+)?(?:\\n)?", value[0]):
-                    self.wrote = True
-                    if path.check is None:
-                        self.failures.append("reward: unconditional reward 1 write")
-                    elif not path.check:
-                        self.failures.append("reward: reward 1 after failed check")
-                    path = replace(path, reward=True)
-                elif value == ["0"]:
-                    path = replace(path, reward=False)
-                else:
-                    self.unknown = True
+            if arg in (">", ">>", "|"):
+                destination = next((item for item in args[index+1:] if _reward_path(item)), args[index+1])
+                args = args[:index]
+                break
+        if destination is not None and not _reward_path(destination):
+            return path
+        if name == "echo" and args and args[0] in ("-n", "-e", "-ne"):
+            args = args[1:]
+        if name == "printf" and args and re.fullmatch(r"%[sd](?:\\n)?", args[0]):
+            args = args[1:]
+        if name == "echo" and not args and destination is None:
+            return path
+        value = args[0] if len(args) == 1 else None
+        if value and re.fullmatch(r"\$\x00\d+\x00", value):
+            value = path.captured
+        if destination is None:
+            return replace(path, capture_buffer=value if path.capture_buffer == "" else None)
+        if value and re.fullmatch(r"1(?:\.0+)?(?:\\n)?", value):
+            self.wrote = True
+            if path.check is None:
+                self.failures.append("reward: unconditional reward 1 write")
+            elif not path.check:
+                self.failures.append("reward: reward 1 after failed check")
+            return replace(path, reward=True)
+        if value == "0":
+            return replace(path, reward=False)
+        self.unknown = True
         return path
 
     def test(self, args, path):
