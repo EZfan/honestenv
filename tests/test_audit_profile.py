@@ -234,8 +234,12 @@ class AuditProfileRegressionTest(unittest.TestCase):
         generator = self.task / "tests/generate_score"
         generator.write_text("#!/bin/sh\nprintf 1\n")
         generator.chmod(0o755)
+        zero = self.task / "tests/zero"
+        zero.write_text("#!/bin/sh\nprintf 0\n")
+        zero.chmod(0o755)
         for producer, expected in (
             ("echo ${#PWD}", 0),
+            ("cd /; echo ${#OLDPWD}", 0),
             ("cd /; echo ${#PWD}", 1),
             ("PWD=x; echo ${#PWD}", 1),
             ("CDPATH= cd /; echo ${#PWD}", 1),
@@ -244,14 +248,19 @@ class AuditProfileRegressionTest(unittest.TestCase):
             ("missing_verifier_executable --score", 0),
             ("./generate_score", 0),
             ("cd /; ./missing_verifier_executable", 0),
-            ("cd tests; ./generate_score", 1),
+            ("cd tests; ./generate_score", 0),
+            ("PWD=/tests; ./generate_score", 0),
+            ("cd /tests; cd - >/dev/null; ./generate_score", 0),
+            ("cd /tests; ./zero", 0),
+            ("sh /tests/zero", 0),
             ("cd /tests; ./generate_score", 1),
             ("cd /tests && ./generate_score", 1),
             ("cd /tests; ./missing_verifier_executable", 0),
-            ("./tests/generate_score --score", 1),
+            ("./tests/generate_score --score", 0),
             ("bash /tests/generate_score", 1),
             ("missing_verifier_executable() { printf 1; }; missing_verifier_executable --score", 1),
-            ("cp tests/generate_score ./generate_score; ./generate_score", 1),
+            ("cp tests/generate_score ./generate_score; ./generate_score", 0),
+            ("cp /tests/generate_score ./generate_score; ./generate_score", 1),
             ('SCORE=1; echo "$SCORE"', 1),
         ):
             with self.subTest(producer=producer):
@@ -262,10 +271,21 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 if expected:
                     self.assertIn("integrity: reward: unconditional", result.stdout)
 
-    def test_missing_command_branches(self):
+    def test_failed_command_branches(self):
         reward = "/logs/verifier/reward.txt"
         missing = "missing_verifier_executable --score"
+        write = f"echo 1 > {reward}"
         for script, expected in (
+            (f"cat /nonexistent-file || {write}", 1),
+            (f"cat /nonexistent-file && {write}", 0),
+            (f"if false; then :; elif ! sh -c 'exit 3'; then {write}; fi", 1),
+            (f"if pytest /tests; then cat /nonexistent-file || {write}; else echo 0 > {reward}; fi", 0),
+            (f"false | cat || {write}", 0),
+            (f"set -o pipefail; false | cat; if [ $? -ne 0 ]; then {write}; fi", 1),
+            (f"set -e; trap '{write}' ERR; false", 1),
+            (f"trap '{write}' EXIT; true", 1),
+            (f"{missing} || {write} && echo 0 > {reward}", 0),
+            (f"{write}; {missing} > {reward}", 0),
             (f"{missing} > {reward} || echo 1 > {reward}", 1),
             (f"./generate_score > {reward} || echo 1 > {reward}", 1),
             (f"if {missing}; then :; else echo 1 > {reward}; fi", 1),
