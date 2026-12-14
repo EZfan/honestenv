@@ -269,6 +269,7 @@ _Descriptors = frozenset[tuple[str, str | None]]
 @dataclass(frozen=True)
 class _Path:
     success: bool = True
+    command_not_found: bool = False
     check: bool | None = None
     reward: str | None = None
     argument: str | None = None
@@ -460,7 +461,9 @@ _SHELL_BUILTINS = frozenset("""
 
 class _RewardAnalysis:
     def __init__(self, script, root):
-        self.lookup_root = root
+        self.root = root
+        self.can_lookup = True
+        self.ignore_errexit = False
         self.bash = bool(re.match(r"#!.*\bbash\b", script))
         self.failures = []
         self.functions = {}
@@ -492,7 +495,7 @@ class _RewardAnalysis:
             if isinstance(token, list):
                 assignment = len(token) == 1 and bool(re.match(r"\w+=.*\$\x00", token[0]))
                 active = self.expand(token, active, tested and assignment)
-            redirects = self.group_redirect(tokens) if _compound(token) else []
+            redirects, group_tested = self.group_suffix(tokens) if _compound(token) else ([], False)
             if isinstance(token, list) and token[0] in self.functions:
                 for index, word in enumerate(token):
                     if word in (*_REDIRECTS, "|") or word.startswith("\0fd"):
@@ -506,14 +509,17 @@ class _RewardAnalysis:
                 active = self.branch(tokens, active)
             elif token in ("(", "!(", "{"):
                 closing = "}" if token == "{" else ")"
+                outer_ignore = self.ignore_errexit
+                self.ignore_errexit = outer_ignore or group_tested or condition or token == "!("
                 if closing == ")":
                     active = self.subshell(tokens, active, condition or token == "!(")
                     if token == "!(":
                         active = {replace(p, success=not p.success) for p in active}
-                    elif not condition and tokens[-2:-1] not in (["&&"], ["||"]):
+                    elif not self.ignore_errexit:
                         active = {p for p in active if p.success or not p.errexit}
                 else:
                     active = self.block(tokens, active)
+                self.ignore_errexit = outer_ignore
                 if tokens.pop() != closing:
                     raise ValueError("missing " + closing)
             elif isinstance(token, str) and token.endswith("()"):
@@ -536,8 +542,8 @@ class _RewardAnalysis:
                     active = {p.assign(variable, p.resolve(value)) for p in active if p.success or tested or not p.errexit}
                 else:
                     active = {result for path in active for result in self.command(token, path, tested)}
-                    if active and token[0] not in (":", "true", "set", "cd"):
-                        self.lookup_root = None
+                    if token[0] not in (":", "true", "set", "cd") and any(not p.command_not_found for p in active):
+                        self.can_lookup = False
             else:
                 raise ValueError("unsupported syntax")
             if redirects:
@@ -557,7 +563,7 @@ class _RewardAnalysis:
         return paths
 
     @staticmethod
-    def group_redirect(tokens):
+    def group_suffix(tokens):
         depth = 1
         for index in range(len(tokens) - 1, 0, -1):
             if _compound(tokens[index]):
@@ -567,9 +573,12 @@ class _RewardAnalysis:
                 if depth == 0:
                     redirect = tokens[index-1]
                     if isinstance(redirect, list) and (redirect[0] in (*_REDIRECTS, "|") or redirect[0].startswith("\0fd")):
-                        return tokens.pop(index-1)
-                    break
-        return []
+                        redirects = tokens.pop(index-1)
+                        index -= 1
+                    else:
+                        redirects = []
+                    return redirects, index > 0 and tokens[index-1] in ("&&", "||")
+        return [], False
 
     def expand(self, words, paths, tested):
         for word in words:
@@ -754,8 +763,10 @@ class _RewardAnalysis:
             return result
 
     def command(self, words, path, tested):
+        if path.command_not_found and not path.success:
+            words = ["127" if word == "$?" else word for word in words]
         name, *args = words
-        path = replace(path, explicit_failure=False)
+        path = replace(path, explicit_failure=False, command_not_found=False)
         if name in ("command", "builtin") and args and not args[0].startswith("-"):
             return self.command(args, path, tested)
         if name == "!":
@@ -791,9 +802,21 @@ class _RewardAnalysis:
             for arg in args:
                 if re.fullmatch(r"[-+]\w*e\w*", arg):
                     path = replace(path, errexit=arg.startswith("-"))
-        if name == "cd" and len(args) == 1 and args[0].startswith("/") and os.path.isdir(args[0]):
-            path = path.assign("PWD", os.path.normpath(args[0]))
-        elif name in ("pushd", "popd", "eval", "source", ".") or (name == "cd" and args != ["."]):
+        if name == "cd" and "|" not in args:
+            targets, _, _ = _redirects(args, path)
+            if len(targets) == 1 and targets[0].startswith("/"):
+                directory = Path(targets[0])
+                normalized = os.path.normpath(directory)
+                if directory.is_relative_to("/tests") and Path(normalized).is_relative_to("/tests"):
+                    if (self.root / directory.relative_to("/")).is_dir():
+                        return {replace(path.assign("PWD", normalized), success=True)}
+                    if self.can_lookup and re.fullmatch(r"[/\w.-]+", targets[0]):
+                        control = "exit" if path.errexit and not tested and not self.ignore_errexit else None
+                        return {replace(path, success=False, control=control)}
+                path = path.assign("PWD", normalized if directory.is_dir() else None)
+            elif targets != ["."]:
+                path = path.assign("PWD")
+        elif name in ("pushd", "popd", "eval", "source", "."):
             path = path.assign("PWD")
         if name == "unset":
             for variable in args:
@@ -861,6 +884,9 @@ class _RewardAnalysis:
         delegated = verifier and executable and name not in ("trap", "rm", "chmod", "cp")
         if delegated:
             self.delegated = True
+        elif "|" not in words and self.missing_command(name, path):
+            control = "exit" if path.errexit and not tested and not self.ignore_errexit else None
+            return {replace(path, success=False, command_not_found=True, control=control)}
         elif name not in (":", "true", "set", "export") and (
             path.streams or dict(path.descriptors)["1"] is not None or "|" in words
             or any(word in _REDIRECTS for word in words)
@@ -876,7 +902,7 @@ class _RewardAnalysis:
 
     def missing_command(self, name, path):
         directory = path.resolve("$PWD")
-        if self.lookup_root is None or not directory or "PATH" in dict(path.variables):
+        if not self.can_lookup or not directory or "PATH" in dict(path.variables):
             return False
         if name in self.functions or name in _SHELL_BUILTINS:
             return False
@@ -884,7 +910,10 @@ class _RewardAnalysis:
             return False
         if f"BASH_FUNC_{name}%%" in os.environ or "BASH_FUNC_command_not_found_handle%%" in os.environ:
             return False
-        roots = (self.lookup_root, Path(directory))
+        directory = Path(directory)
+        roots = (self.root, directory)
+        if directory.is_relative_to("/tests"):
+            roots = (self.root / directory.relative_to("/"),)
         if re.fullmatch(r"[a-zA-Z_][\w.-]*", name):
             return shutil.which(name) is None and not any(
                 (root / folder / name).exists()
@@ -922,7 +951,7 @@ class _RewardAnalysis:
             output = _output(name, args, stdin)
             if output is None and index == 0 and self.missing_command(name, path):
                 output = ""
-            self.lookup_root = None
+            self.can_lookup = False
             if name == "tee":
                 for target in args:
                     if target and _reward_path(target):

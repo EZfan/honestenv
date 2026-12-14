@@ -271,6 +271,11 @@ class AuditProfileRegressionTest(unittest.TestCase):
             (f"if {missing}; then :; else echo 1 > {reward}; fi", 1),
             (f"{missing} > {reward} || echo 0 > {reward}", 0),
             (f"{missing} > {reward} && echo 1 > {reward}", 0),
+            (f"{missing} || ./generate_score > {reward}", 0),
+            (f"{missing} || echo $? > {reward}", 0),
+            (f"set -e; ({missing} > {reward}) || echo 1 > {reward}", 1),
+            (f"set -e; ({missing}; echo 1 > {reward}) || :", 1),
+            (f"set -e; {{ {missing}; echo 0 > {reward}; }} || echo 1 > {reward}", 0),
             (f"if {missing}; then echo 1 > {reward}; else echo 0 > {reward}; fi", 0),
         ):
             with self.subTest(script=script):
