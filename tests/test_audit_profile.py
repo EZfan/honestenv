@@ -55,7 +55,7 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("unconditional reward 1 write", result.stdout)
 
-    def test_loop_and_case_reward_paths(self):
+    def test_compound_reward_paths(self):
         write = "echo 1 > /logs/verifier/reward.txt"
         unconditional = "unconditional reward 1 write"
         failed = "reward 1 after failed check"
@@ -71,6 +71,26 @@ class AuditProfileRegressionTest(unittest.TestCase):
             (f"pytest /tests; case $? in 0) {write};; *) exit 1;; esac", None),
             (f"for f in; do {write}; done\nwhile false; do {write}; done\nuntil true; do {write}; done", None),
             (f"case x in y) {write};; x) :;; esac", None),
+            (f"for ((i=0;i<1;i++)); do {write}; done", unconditional),
+            (f"for ((i=0;i<1;i++)); do\n {write}\ndone", unconditional),
+            (f"select f in a; do {write}; break; done", unconditional),
+            (f"select f in a; do\n {write}\n break\ndone", unconditional),
+            (f"({write})", unconditional),
+            (f"for f in a; do ({write}); done", unconditional),
+            (f"while true; do ({write}); break; done", unconditional),
+            (f"case x in x) ({write});; esac", unconditional),
+            (f"if true; then ({write}); fi", unconditional),
+            (f"{{ ({write}); }}", unconditional),
+            (f"x=$({write})", unconditional),
+            (f"x=`{write}`", unconditional),
+            (f'echo "$({write})"', unconditional),
+            (f"if pytest /tests; then ({write}); fi", None),
+            (f"if pytest /tests; then ({write}); else echo 0 > /logs/verifier/reward.txt; fi", None),
+            (f"if pytest /tests; then for ((i=0;i<1;i++)); do {write}; done; fi", None),
+            (f"x=$(pytest /tests && {write})", None),
+            (f"if false; then x=$({write}); fi", None),
+            (f"false && x=`{write}`", None),
+            (f"echo '$({write})'", None),
         ]
         for script, failure in cases:
             with self.subTest(script=script):
