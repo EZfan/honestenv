@@ -95,7 +95,7 @@ def check_audit_baseline(package: TaskPackage) -> GateReport:
         config = tomllib.load(task_file)
     warnings, script, _ = policy_findings(package, config, audit=True)
     warnings.extend(nondeterministic_material(script)[0])
-    failures = _reward_failures(script, warnings)
+    failures = _reward_failures(script, warnings, package.root)
     return _report("factory", failures, warnings)
 
 
@@ -450,8 +450,17 @@ def _output(name, args, stdin):
     return None
 
 
+_SHELL_BUILTINS = frozenset("""
+    alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo
+    enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile
+    popd printf pushd pwd read readarray readonly return set shift shopt source suspend test times trap true
+    type typeset ulimit umask unalias unset wait
+""".split())
+
+
 class _RewardAnalysis:
-    def __init__(self, script):
+    def __init__(self, script, root):
+        self.lookup_root = root
         self.bash = bool(re.match(r"#!.*\bbash\b", script))
         self.failures = []
         self.functions = {}
@@ -527,6 +536,8 @@ class _RewardAnalysis:
                     active = {p.assign(variable, p.resolve(value)) for p in active if p.success or tested or not p.errexit}
                 else:
                     active = {result for path in active for result in self.command(token, path, tested)}
+                    if active and token[0] not in (":", "true", "set", "cd"):
+                        self.lookup_root = None
             else:
                 raise ValueError("unsupported syntax")
             if redirects:
@@ -780,6 +791,10 @@ class _RewardAnalysis:
             for arg in args:
                 if re.fullmatch(r"[-+]\w*e\w*", arg):
                     path = replace(path, errexit=arg.startswith("-"))
+        if name == "cd" and len(args) == 1 and args[0].startswith("/") and os.path.isdir(args[0]):
+            path = path.assign("PWD", os.path.normpath(args[0]))
+        elif name in ("pushd", "popd", "eval", "source", ".") or (name == "cd" and args != ["."]):
+            path = path.assign("PWD")
         if name == "unset":
             for variable in args:
                 path = path.assign(variable, unset=True)
@@ -789,6 +804,8 @@ class _RewardAnalysis:
                 if re.match(r"\w+=", word):
                     variable, value = word.split("=", 1)
                     path = path.assign(variable, path.resolve(value))
+        elif re.match(r"\w+=", name) or "$" in name:
+            path = path.assign("PWD")
         if name.endswith("=$?"):
             path = replace(path, saved=(name[:-3], path.success))
         elif re.fullmatch(r"\w+=\d+", name):
@@ -857,6 +874,27 @@ class _RewardAnalysis:
             return {replace(path, success=True)}
         return {replace(path, success=ok, check=ok) for ok in (True, False) if ok or tested or not path.errexit}
 
+    def missing_command(self, name, path):
+        directory = path.resolve("$PWD")
+        if self.lookup_root is None or not directory or "PATH" in dict(path.variables):
+            return False
+        if name in self.functions or name in _SHELL_BUILTINS:
+            return False
+        if "command_not_found_handle" in self.functions or "BASH_ENV" in os.environ:
+            return False
+        if f"BASH_FUNC_{name}%%" in os.environ or "BASH_FUNC_command_not_found_handle%%" in os.environ:
+            return False
+        roots = (self.lookup_root, Path(directory))
+        if re.fullmatch(r"[a-zA-Z_][\w.-]*", name):
+            return shutil.which(name) is None and not any(
+                (root / folder / name).exists()
+                for folder in os.get_exec_path() if not os.path.isabs(folder)
+                for root in roots
+            )
+        if re.fullmatch(r"(?:[\w.-]+/)+[\w.-]+", name) and ".." not in Path(name).parts:
+            return not any((root / name).exists() for root in roots)
+        return False
+
     def pipeline(self, words, path, stdin):
         while words:
             self.steps += 1
@@ -882,10 +920,9 @@ class _RewardAnalysis:
                 stdin = " ".join(args) + "\n"
                 continue
             output = _output(name, args, stdin)
-            if (output is None and len(command) == 1 and name not in self.functions
-                    and re.fullmatch(r"[a-zA-Z_][\w.-]*", name) and "PATH" not in dict(path.variables)
-                    and shutil.which(name) is None):
+            if output is None and index == 0 and self.missing_command(name, path):
                 output = ""
+            self.lookup_root = None
             if name == "tee":
                 for target in args:
                     if target and _reward_path(target):
@@ -965,14 +1002,14 @@ def _reward_path(word):
     return word.endswith(("/reward.txt", "/reward.json")) or bool(re.fullmatch(r"\$\{?\w*reward\w*\}?", word, re.I))
 
 
-def _reward_failures(script, warnings):
-    analysis = _RewardAnalysis(script)
+def _reward_failures(script, warnings, root):
+    analysis = _RewardAnalysis(script, root)
     try:
         if "\0" in script:
             raise ValueError("invalid shell script")
         tokens = list(_statements(script, analysis.substitutions))
         tokens.reverse()
-        remaining = analysis.block(tokens, {_Path()})
+        remaining = analysis.block(tokens, {_Path().assign("PWD", os.getcwd())})
         if any(p.reward and not p.success and p.explicit_failure for p in remaining):
             analysis.failures.append("reward: reward 1 can be followed by a non-zero exit")
         if tokens:
