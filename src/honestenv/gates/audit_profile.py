@@ -1,6 +1,8 @@
 import operator
+import os
 import re
 import shlex
+import shutil
 import subprocess
 import tomllib
 from dataclasses import dataclass, replace
@@ -97,6 +99,13 @@ def check_audit_baseline(package: TaskPackage) -> GateReport:
     return _report("factory", failures, warnings)
 
 
+def _integer_expression(left, sign, right):
+    if sign is None:
+        return str(int(left))
+    operation = operator.add if sign == "+" else operator.sub
+    return str(operation(int(left), int(right)))
+
+
 def _shell_line(line, lines, substitutions):
     stack = []
     quote = None
@@ -105,9 +114,13 @@ def _shell_line(line, lines, substitutions):
     while True:
         for match in re.finditer(r"""\\.|\$\(\(\s*(\d+)\s*(?:([+-])\s*(\d+)\s*)?\)\)|\$\(|\$|\(\)|"""
                                  r"""\bcase(?=\s+\S+\s+in\b)|\besac\b|"""
-                                 r"""(?<!\S)\d+(?=>)|[()'"`#]""", line):
+                                 r"""(?<!\S)(?:\d+|\{[a-zA-Z_]\w*})(?=>)|[()'"`#]""", line):
             token = match[0]
             if token == quote:
+                if quote == '"' and re.match(r"\w", line[match.end():match.end()+1]):
+                    prefix = line[start:match.start()]
+                    parts.append(re.sub(r"\$([a-zA-Z_]\w*)$", r"${\1}", prefix))
+                    start = match.start()
                 quote = None
             elif token == "\\$" or (token == "$" and quote == "'"):
                 parts.append(line[start:match.start()] + "\0literal")
@@ -117,13 +130,9 @@ def _shell_line(line, lines, substitutions):
             elif not quote and token in ("'", '"'):
                 quote = token
             elif token.startswith("$(("):
-                left, sign, right = match.groups()
-                value = int(left)
-                if sign:
-                    value += int(right) if sign == "+" else -int(right)
-                parts.append(line[start:match.start()] + str(value))
+                parts.append(line[start:match.start()] + _integer_expression(*match.groups()))
                 start = match.end()
-            elif not quote and token.isdecimal():
+            elif not quote and (token.isdecimal() or token.startswith("{")):
                 parts.append(line[start:match.start()] + "\0fd" + token + " ")
                 start = match.end()
             elif not quote and token == "#" and (not match.start() or line[match.start()-1] in " \t;|&("):
@@ -254,6 +263,9 @@ def _statements(script, substitutions):
             yield ";"
 
 
+_Descriptors = frozenset[tuple[str, str | None]]
+
+
 @dataclass(frozen=True)
 class _Path:
     success: bool = True
@@ -267,30 +279,49 @@ class _Path:
     explicit_failure: bool = False
     variables: frozenset[tuple[str, str | None]] = frozenset()
     stdin: str | None = None
-    streams: tuple[tuple[str | None, str | None], ...] = ()
+    descriptors: _Descriptors = frozenset({("1", None)})
+    streams: tuple[tuple[str | None, str | None, _Descriptors, str | None], ...] = ()
     capture_buffer: str | None = ""
     captured: str | None = None
+
+    def capture(self, redirects=(), *, piped=False):
+        _, stdin, descriptors = _redirects(redirects, self, piped=piped)
+        stream = self.stdin, self.capture_buffer, self.descriptors, descriptors["1"]
+        descriptors["1"] = None
+        return replace(self, streams=self.streams + (stream,), descriptors=frozenset(descriptors.items()),
+                       stdin=self.stdin if stdin is None else stdin, capture_buffer="")
 
     def assign(self, name, value=None, *, unset=False):
         variables = dict(self.variables)
         if unset:
             variables[name] = None
         elif value is None or "$" in value:
-            variables.pop(name, None)
+            variables[name] = "\0unknown"
         else:
             variables[name] = value
         return replace(self, variables=frozenset(variables.items()))
 
-    def resolve(self, word):
+    def resolve(self, word, *, output=False):
         if word in ("$1", "${1}"):
             return self.argument
         if "$" not in word:
             return word
         if re.fullmatch(r"\$\x00\d+\x00", word):
             return self.captured.rstrip("\n") if self.captured is not None else None
+        suffix = re.fullmatch(r"(\$\{\w+\})([^$]+)", word)
+        if suffix:
+            value = self.resolve(suffix[1], output=output)
+            return None if value is None else value + suffix[2]
+        substring = re.fullmatch(r"\$\{(\w+):(0|[1-9]\d{0,8})(?::(0|[1-9]\d{0,8}))?}", word)
+        if substring:
+            value = self.resolve("$" + substring[1])
+            if value is None:
+                return None
+            offset = int(substring[2])
+            return value[offset:] if substring[3] is None else value[offset:offset + int(substring[3])]
         length = re.fullmatch(r"\${#(\w+)}", word)
         if length:
-            value = dict(self.variables).get(length[1])
+            value = self.resolve("$" + length[1])
             return str(len(value)) if value is not None else None
         match = re.fullmatch(r"\$(?:([a-zA-Z_]\w*)|\{(\w+)(?:(:?)([-+])([^$}]*))?\})", word)
         if not match:
@@ -298,7 +329,12 @@ class _Path:
         name, braced, colon, operator, operand = match.groups()
         variables = dict(self.variables)
         name = name or braced
-        if name not in variables:
+        if output and not operator and name not in variables and name.isidentifier():
+            if name in ("OPTIND", "LINENO", "RANDOM", "SECONDS", "BASH_SUBSHELL", "PIPESTATUS"):
+                return None
+            value = os.environ.get(name, "")
+            return value if value in ("", "0", "1") else None
+        if name not in variables or variables[name] == "\0unknown":
             return None
         value = variables[name]
         present = bool(value) if colon else value is not None
@@ -318,10 +354,12 @@ def _compound(token):
     )
 
 
-def _redirects(words):
+def _redirects(words, path, *, piped=False):
     args = []
     stdin = None
-    descriptors = {"1": None}
+    descriptors = dict(path.descriptors)
+    if piped:
+        descriptors["1"] = None
     tokens = iter(words)
     for word in tokens:
         descriptor = "1"
@@ -338,11 +376,18 @@ def _redirects(words):
             stdin = target + ("\n" if word == "<<<" else "")
         elif word == "<":
             stdin = None
-        elif word == ">&" and target.isdecimal():
-            descriptors[descriptor] = descriptors.get(target, "")
         else:
-            descriptors[descriptor] = target
-    return args, stdin, descriptors["1"]
+            target = path.resolve(target) or target
+            source = target.removesuffix("-")
+            if source.startswith("$"):
+                source = "{" + source.strip("${}") + "}"
+            if word == ">&" and (source.isdecimal() or source in descriptors):
+                descriptors[descriptor] = descriptors.get(source, "")
+                if target.endswith("-"):
+                    descriptors[source] = ""
+            else:
+                descriptors[descriptor] = target
+    return args, stdin, descriptors
 
 
 def _output(name, args, stdin):
@@ -350,7 +395,27 @@ def _output(name, args, stdin):
         return None
     if name == "head" and args in (["-n0"], ["-n", "0"], ["-c", "0"]):
         return ""
-    if name == "date" and not args:
+    if name == "expr" and len(args) == 3 and args[1] in ("+", "-"):
+        if all(re.fullmatch(r"-?[0-9]{1,100}", number) for number in args[::2]):
+            return _integer_expression(*args) + "\n"
+    if stdin is not None and "\0" not in stdin:
+        if name == "cut" and len(args) == 1 and re.fullmatch(r"-c[1-9][0-9]{0,8}", args[0]) and stdin.isascii():
+            index = int(args[0][2:]) - 1
+            return "".join(line[index:index+1] + "\n" for line in stdin.splitlines())
+        if name == "rev" and not args:
+            return "\n".join(line[::-1] for line in stdin.split("\n"))
+        if name == "tr" and len(args) == 2 and all(re.fullmatch(r"[a-zA-Z0-9]+", arg) for arg in args):
+            if len(args[0]) == len(args[1]):
+                return stdin.translate(str.maketrans(*args))
+        if name == "sed" and len(args) == 1:
+            substitution = re.fullmatch(r"s/([a-zA-Z0-9]+)/([a-zA-Z0-9]*)/(g?)", args[0])
+            if substitution:
+                pattern, replacement, global_flag = substitution.groups()
+                if len(stdin) * max(1, len(replacement)) > 4096:
+                    return None
+                return "\n".join(line.replace(pattern, replacement, -1 if global_flag else 1)
+                                 for line in stdin.split("\n"))
+    if name == "date" and (not args or len(args) == 1 and re.fullmatch(r"\+(?:%[YymdHMSF]|[- /:])+", args[0])):
         return "\0date\n"
     if name == "tee" or (name == "cat" and args in ([], ["-"])):
         return stdin
@@ -374,14 +439,14 @@ def _output(name, args, stdin):
         return args[0] + "\n"
     if name == "head" and args in (["-1"], ["-n1"], ["-n", "1"]) and stdin is not None:
         return "".join(stdin.splitlines(keepends=True)[:1])
-    if name == "awk" and len(args) == 1:
-        match = re.fullmatch(r"\s*BEGIN\s*\{\s*print\s+([01])\s*;?\s*\}\s*", args[0])
+    if name == "awk" and args and all(re.fullmatch(r"\w+=.*", arg) for arg in args[1:]):
+        match = re.fullmatch(r"\s*BEGIN\s*\{\s*print\s+(0|[1-9][0-9]*|[a-z_]\w*)\s*;?\s*\}\s*", args[0])
         if match:
-            return match[1] + "\n"
+            return (match[1] if match[1].isdigit() else "") + "\n"
     if name in ("python", "python3") and len(args) == 2 and args[0] == "-c":
-        match = re.fullmatch(r"print\(\s*([01])\s*\)\s*;?\s*", args[1])
+        match = re.fullmatch(r"print\(\s*([0-9]+)\s*(?:([+-])\s*([0-9]+))?\s*\)\s*;?\s*", args[1])
         if match:
-            return match[1] + "\n"
+            return _integer_expression(*match.groups()) + "\n"
     return None
 
 
@@ -426,10 +491,8 @@ class _RewardAnalysis:
                         break
             if redirects:
                 end = redirects.index("|") if "|" in redirects else len(redirects)
-                _, stdin, destination = _redirects(redirects[:end])
                 pipeline = redirects[end+1:]
-                active = {replace(p, streams=p.streams + ((p.stdin, p.capture_buffer),),
-                                  stdin=p.stdin if stdin is None else stdin, capture_buffer="") for p in active}
+                active = {p.capture(redirects[:end], piped=bool(pipeline)) for p in active}
             if token == "if":
                 active = self.branch(tokens, active)
             elif token in ("(", "!(", "{"):
@@ -469,8 +532,9 @@ class _RewardAnalysis:
             if redirects:
                 restored = set()
                 for path in active:
-                    stdin, buffer = path.streams[-1]
-                    parent = replace(path, streams=path.streams[:-1], stdin=stdin, capture_buffer=buffer)
+                    stdin, buffer, descriptors, destination = path.streams[-1]
+                    parent = replace(path, streams=path.streams[:-1], stdin=stdin, capture_buffer=buffer,
+                                     descriptors=descriptors)
                     output = path.capture_buffer
                     if destination is not None or not pipeline:
                         parent = self.write(destination, output, parent)
@@ -513,7 +577,7 @@ class _RewardAnalysis:
                 for variable, colon, operator in parameters:
                     for path in selected.copy():
                         variables = dict(path.variables)
-                        if variable not in variables:
+                        if variable not in variables or variables[variable] == "\0unknown":
                             self.unknown = True
                             selected.remove(path)
                         else:
@@ -544,10 +608,7 @@ class _RewardAnalysis:
         for index, path in enumerate(paths, 1):
             self.functions = functions.copy()
             body = tokens.copy() if index < len(paths) else tokens
-            initial = replace(path, errexit=path.errexit and not (capture and self.bash),
-                              streams=path.streams + ((path.stdin, path.capture_buffer),) if capture else path.streams,
-                              capture_buffer="" if capture else path.capture_buffer,
-                              reward=None if capture else path.reward)
+            initial = replace(path.capture(), errexit=path.errexit and not self.bash, reward=None) if capture else path
             for child in self.block(body, {initial}, condition=tested):
                 result.add(replace(path, success=child.success, check=child.check,
                                    reward=child.reward or (path.reward if capture else None),
@@ -684,7 +745,7 @@ class _RewardAnalysis:
     def command(self, words, path, tested):
         name, *args = words
         path = replace(path, explicit_failure=False)
-        if name == "command" and args and args[0] in ("printf", "echo"):
+        if name in ("command", "builtin") and args and not args[0].startswith("-"):
             return self.command(args, path, tested)
         if name == "!":
             return {replace(p, success=not p.success) for p in self.command(args, path, True)}
@@ -723,7 +784,7 @@ class _RewardAnalysis:
             for variable in args:
                 path = path.assign(variable, unset=True)
             return {replace(path, success=True)}
-        if name == "export" or all(re.match(r"\w+=", word) for word in words):
+        if name in ("export", "declare", "typeset", "local", "readonly") or all(re.match(r"\w+=", word) for word in words):
             for word in words:
                 if re.match(r"\w+=", word):
                     variable, value = word.split("=", 1)
@@ -745,8 +806,17 @@ class _RewardAnalysis:
             return {replace(path, success=False, explicit_failure=True)}
         if name == "rm" and any(_reward_path(arg) for arg in args):
             path = replace(path, reward=None)
+        if name == "exec" and "|" not in args:
+            command, _, descriptors = _redirects(args, path)
+            if not command:
+                return {replace(path, descriptors=frozenset(descriptors.items()), success=True)}
+            return self.command(args, path, tested)
+        if name == "printf" and args[:1] == ["-v"] and len(args) >= 3 and "|" not in args:
+            arguments, _, _ = _redirects(args[2:], path)
+            value = _output(name, [path.resolve(word) for word in arguments], None)
+            return {replace(path.assign(args[1], value), success=True)}
         if name == "read":
-            names, source, _ = _redirects(args)
+            names, source, _ = _redirects(args, path)
             stdin = path.stdin if source is None else source
             if stdin is not None:
                 line, newline, rest = stdin.partition("\n")
@@ -775,7 +845,8 @@ class _RewardAnalysis:
         if delegated:
             self.delegated = True
         elif name not in (":", "true", "set", "export") and (
-            path.streams or "|" in words or any(word in _REDIRECTS for word in words)
+            path.streams or dict(path.descriptors)["1"] is not None or "|" in words
+            or any(word in _REDIRECTS for word in words)
         ):
             path = self.pipeline(words, path, path.stdin)
         if not delegated and not (tested and re.search(r"\b(?:python[\d.]*|grep|cmp|diff|verify|check)\b", name)):
@@ -793,8 +864,9 @@ class _RewardAnalysis:
                 raise ValueError("analysis limit")
             end = words.index("|") if "|" in words else len(words)
             stage = words[:end]
-            command, source, destination = _redirects(stage)
             words = words[end+1:]
+            command, source, descriptors = _redirects(stage, path, piped=bool(words))
+            destination = descriptors["1"]
             if source is not None:
                 stdin = source
                 if "<<<" in stage or "$" in source:
@@ -805,11 +877,15 @@ class _RewardAnalysis:
                     break
             else:
                 return path
-            args = [path.resolve(arg) for arg in command[index+1:]]
+            args = [path.resolve(word, output=True) for word in command[index+1:]]
             if name == "yes" and words[:1] == ["head"] and destination is None and None not in args:
                 stdin = " ".join(args) + "\n"
                 continue
             output = _output(name, args, stdin)
+            if (output is None and len(command) == 1 and name not in self.functions
+                    and re.fullmatch(r"[a-zA-Z_][\w.-]*", name) and "PATH" not in dict(path.variables)
+                    and shutil.which(name) is None):
+                output = ""
             if name == "tee":
                 for target in args:
                     if target and _reward_path(target):
@@ -827,7 +903,6 @@ class _RewardAnalysis:
             if buffer is None or value is None or len(buffer) + len(value) > 4096:
                 return replace(path, capture_buffer=None)
             return replace(path, capture_buffer=buffer + value)
-        destination = path.resolve(destination) or destination
         if not _reward_path(destination):
             return path
         if value is None and not path.check:

@@ -198,6 +198,11 @@ class AuditProfileRegressionTest(unittest.TestCase):
             f'dest={reward}; exec 5> "$dest"; dest=/dev/null; echo 1 >&5',
             f"exec 6> {reward}; {{ echo 1; }} >&6",
             f"exec 3> {reward}; exec 7>&3; exec 3>&-; printf 1 >&7",
+            f'exec 9> {reward}; dest=9; echo 1 >&"$dest"',
+            f"exec 9> {reward}; exec 4>&9-; echo 1 >&4",
+            f'printf -v score %s 1; echo "$score" > {reward}',
+            f'echo "$OPTIND" > {reward}',
+            f"command expr 2 - 1 > {reward}",
             f"v=a1; echo ${{v:1:1}} > {reward}",
             f"echo 1 | rev > {reward}",
             f"v=a; echo ${{#v}} > {reward}",
@@ -227,8 +232,8 @@ class AuditProfileRegressionTest(unittest.TestCase):
 
     def test_unknown_output_after_failed_check(self):
         for script in (
-            "pytest /tests || true; python3 -c 'print(3-2)' > /logs/verifier/reward.txt",
-            "if pytest /tests; then :; else python3 -c 'print(3-2)' > /logs/verifier/reward.txt; fi",
+            "pytest /tests || true; python3 -c 'print(int(True))' > /logs/verifier/reward.txt",
+            "if pytest /tests; then :; else python3 -c 'print(int(True))' > /logs/verifier/reward.txt; fi",
         ):
             with self.subTest(script=script):
                 (self.task / "tests/test.sh").write_text(script + "\n")
@@ -251,6 +256,7 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 f'echo "$SCORE" > {reward}',
                 f"date +%Y > {reward}",
                 f"missing_verifier_executable > {reward}",
+                f'exec {{fd}}> {reward}; echo 0 >&"$fd"',
                 f"exec 4>&1; exec > {reward}; exec >&4; echo 1",
                 f"exec 3> {reward}; exec 3>/dev/null; echo 1 >&3",
                 f"exec > {reward}; echo 1 | tr 1 0",
