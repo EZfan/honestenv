@@ -245,6 +245,9 @@ class AuditProfileRegressionTest(unittest.TestCase):
             ("./generate_score", 0),
             ("cd /; ./missing_verifier_executable", 0),
             ("cd tests; ./generate_score", 1),
+            ("cd /tests; ./generate_score", 1),
+            ("cd /tests && ./generate_score", 1),
+            ("cd /tests; ./missing_verifier_executable", 0),
             ("./tests/generate_score --score", 1),
             ("bash /tests/generate_score", 1),
             ("missing_verifier_executable() { printf 1; }; missing_verifier_executable --score", 1),
@@ -258,6 +261,24 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
                 if expected:
                     self.assertIn("integrity: reward: unconditional", result.stdout)
+
+    def test_missing_command_branches(self):
+        reward = "/logs/verifier/reward.txt"
+        missing = "missing_verifier_executable --score"
+        for script, expected in (
+            (f"{missing} > {reward} || echo 1 > {reward}", 1),
+            (f"./generate_score > {reward} || echo 1 > {reward}", 1),
+            (f"if {missing}; then :; else echo 1 > {reward}; fi", 1),
+            (f"{missing} > {reward} || echo 0 > {reward}", 0),
+            (f"{missing} > {reward} && echo 1 > {reward}", 0),
+            (f"if {missing}; then echo 1 > {reward}; else echo 0 > {reward}; fi", 0),
+        ):
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text(f"#!/bin/bash\n{script}\n")
+                result = self.check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                if expected:
+                    self.assertIn("integrity: reward: unconditional reward 1 write", result.stdout)
 
     def test_unknown_output_after_failed_check(self):
         for script in (
