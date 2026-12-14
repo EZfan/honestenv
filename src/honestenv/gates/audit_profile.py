@@ -281,6 +281,8 @@ class _Path:
     cwd: str = "/app"
     directory_stack: tuple[str, ...] = ()
     files: frozenset[tuple[str, str | None]] = frozenset()
+    local_names: frozenset[str] = frozenset()
+    hashed: frozenset[tuple[str, str]] = frozenset()
     pipefail: bool = False
     error_trap: str = ""
     exit_trap: str = ""
@@ -318,7 +320,27 @@ class _Path:
             variables[name] = "\0unknown"
         else:
             variables[name] = value
-        return replace(self, variables=frozenset(variables.items()))
+        return replace(self, variables=frozenset(variables.items()),
+                       hashed=frozenset() if name == "PATH" else self.hashed)
+
+    def assignment(self, word, *, local=False):
+        name, value = word.split("=", 1)
+        if name.endswith("+"):
+            name = name[:-1]
+            value = "${" + name + "}" + value
+        updated = self.assign(name, self.resolve(value))
+        return replace(updated, local_names=self.local_names | {name}) if local else updated
+
+    def leave_scope(self, parent):
+        variables = dict(self.variables)
+        outer = dict(parent.variables)
+        for name in self.local_names:
+            if name in outer:
+                variables[name] = outer[name]
+            else:
+                variables.pop(name, None)
+        return replace(self, variables=frozenset(variables.items()), local_names=parent.local_names,
+                       hashed=parent.hashed if "PATH" in self.local_names else self.hashed)
 
     def resolve(self, word, *, output=False):
         if word in ("$1", "${1}"):
@@ -327,10 +349,18 @@ class _Path:
             return word
         if re.fullmatch(r"\$\x00\d+\x00", word):
             return self.captured.rstrip("\n") if self.captured is not None else None
-        suffix = re.fullmatch(r"(\$\{\w+\})([^$]+)", word)
-        if suffix:
-            value = self.resolve(suffix[1], output=output)
-            return None if value is None else value + suffix[2]
+        parts = re.split(r"(\$(?:[a-zA-Z_]\w*|\{\w+\}))", word)
+        if len(parts) > 1 and word != parts[1]:
+            length = 0
+            for index in range(1, len(parts), 2):
+                value = self.resolve(parts[index], output=output)
+                if value is None:
+                    return None
+                length += len(value)
+                if length > 4096:
+                    return None
+                parts[index] = value
+            return "".join(parts)
         substring = re.fullmatch(r"\$\{(\w+):(0|[1-9]\d{0,8})(?::(0|[1-9]\d{0,8}))?}", word)
         if substring:
             value = self.resolve("$" + substring[1])
@@ -469,6 +499,7 @@ def _output(name, args, stdin):
     return None
 
 
+_ASSIGNMENT = re.compile(r"(\w+)\+?=")
 _SHELL_BUILTINS = frozenset("""
     alias bg bind break builtin caller cd command compgen complete compopt continue declare dirs disown echo
     enable eval exec exit export false fc fg getopts hash help history jobs kill let local logout mapfile
@@ -477,11 +508,14 @@ _SHELL_BUILTINS = frozenset("""
 """.split())
 
 
+def _command_start(words):
+    return next((i for i, word in enumerate(words) if not _ASSIGNMENT.match(word)), len(words))
+
+
 class _RewardAnalysis:
     def __init__(self, script, root):
         self.root = root
         self.function_depth = 0
-        self.hashed = set()
         self.pending_aliases = {}
         self.aliases = {}
         self.expand_aliases = False
@@ -515,10 +549,11 @@ class _RewardAnalysis:
             paths -= active
             tested = condition or bool(tokens and tokens[-1] in ("&&", "||"))
             if isinstance(token, list):
-                assignment = len(token) == 1 and bool(re.match(r"\w+=.*\$\x00", token[0]))
+                assignment = len(token) == 1 and bool(re.match(r"\w+\+?=.*\$\x00", token[0]))
                 active = self.expand(token, active, tested and assignment)
             redirects, group_tested = self.group_suffix(tokens) if _compound(token) else ([], False)
-            if isinstance(token, list) and token[0] in self.functions:
+            start = _command_start(token) if isinstance(token, list) and self.functions else 0
+            if isinstance(token, list) and start < len(token) and token[start] in self.functions:
                 for index, word in enumerate(token):
                     if word in (*_REDIRECTS, "|") or word.startswith("\0fd"):
                         token, redirects = token[:index], token[index:]
@@ -557,9 +592,7 @@ class _RewardAnalysis:
                 active = self.case(token[1], tokens, active)
             elif isinstance(token, list):
                 if assignment:
-                    variable = token[0].split("=", 1)[0]
-                    value = token[0].split("=", 1)[1]
-                    active = {p.assign(variable, p.resolve(value)) for p in active if p.success or tested or not p.errexit}
+                    active = {p.assignment(token[0]) for p in active if p.success or tested or not p.errexit}
                 else:
                     active = {result for path in active for result in self.command(token, path, tested)}
             else:
@@ -822,8 +855,12 @@ class _RewardAnalysis:
         if name in self.aliases and self.expand_aliases:
             words = shlex.split(self.aliases[name]) + args
             name, *args = words
-        if name == "hash" and "-p" in args:
-            self.hashed.add(args[-1])
+        if name == "hash" and args == ["-r"]:
+            return {replace(path, hashed=frozenset(), success=True)}
+        if name == "hash" and len(args) == 3 and args[0] == "-p":
+            hashed = dict(path.hashed)
+            hashed[args[2]] = path.resolve(args[1]) or args[1]
+            return {replace(path, hashed=frozenset(hashed.items()), success=True)}
         if name == "trap" and len(args) >= 2:
             action = "" if args[0] == "-" else args[0]
             if "ERR" in args[1:]:
@@ -839,17 +876,23 @@ class _RewardAnalysis:
                     for p in self.command(args, path, True)}
         if "|" in words:
             return {self.pipeline(words, path, path.stdin)}
+        start = _command_start(words)
+        if 0 < start < len(words) and (words[start] in self.functions or words[start] in ("cd", "pushd", "popd")):
+            environment = replace(path, local_names=frozenset())
+            for word in words[:start]:
+                environment = environment.assignment(word, local=True)
+            return {result.leave_scope(path) for result in self.command(words[start:], environment, tested)}
         if name in self.functions:
             argument = path.resolve(args[0]) if args else None
             if args and argument is None:
                 status = self.status(args[0], path)
                 if status is not None:
                     argument = "0" if status else "1"
-            local = replace(path, argument=argument)
+            local = replace(path, argument=argument, local_names=frozenset())
             self.function_depth += 1
             results = self.block(self.functions[name].copy(), {local}, condition=tested)
             self.function_depth -= 1
-            return {replace(p, argument=path.argument, control=None if p.control == "return" else p.control)
+            return {replace(p.leave_scope(path), argument=path.argument, control=None if p.control == "return" else p.control)
                     for p in results}
         if name in ("break", "continue"):
             return {replace(path, control=name, success=True)}
@@ -896,9 +939,7 @@ class _RewardAnalysis:
                     stack = (path.cwd, *stack)
             if target:
                 directory = path.absolute(target)
-                if self.missing_file(target, path) or (
-                    directory.startswith("/tests/") and not self.packaged(directory).is_dir()
-                ):
+                if self.missing_directory(directory, path):
                     return {replace(path, success=False, exit_code=1)}
                 path = path.assign("OLDPWD", path.cwd).assign("PWD", directory)
                 return {replace(path, cwd=directory, directory_stack=tuple(stack), success=True)}
@@ -909,12 +950,13 @@ class _RewardAnalysis:
             for variable in args:
                 path = path.assign(variable, unset=True)
             return {replace(path, success=True)}
-        if name in ("export", "declare", "typeset", "local", "readonly") or all(re.match(r"\w+=", word) for word in words):
+        assignments = start == len(words) or name in ("export", "declare", "typeset", "local", "readonly")
+        if assignments:
+            local = self.function_depth and name in ("local", "declare", "typeset")
             for word in words:
-                if re.match(r"\w+=", word):
-                    variable, value = word.split("=", 1)
-                    path = path.assign(variable, path.resolve(value))
-        elif re.match(r"\w+=", name) or "$" in name:
+                if _ASSIGNMENT.match(word):
+                    path = path.assignment(word, local=local)
+        elif "$" in name and "=" not in name:
             path = path.assign("PWD")
         if name.endswith("=$?"):
             path = replace(path, saved=(name[:-3], path.success))
@@ -970,9 +1012,7 @@ class _RewardAnalysis:
         delegated = verifier and executable and name not in ("trap", "rm", "chmod", "cp")
         if delegated:
             self.delegated = True
-        elif name not in ("export", "declare", "typeset", "local", "readonly") and not all(
-            re.match(r"\w+=", word) for word in words
-        ):
+        elif not assignments:
             path = self.pipeline(words, path, path.stdin)
             if path.exit_code is not None:
                 return {path}
@@ -1022,17 +1062,44 @@ class _RewardAnalysis:
             "proc", "root", "run", "sbin", "srv", "sys", "task", "tmp", "usr", "var", "workspace",
         )
 
-    def missing_command(self, name, path):
+    def missing_directory(self, directory, path):
+        return self.missing_file(directory, path) or (
+            directory.startswith("/tests/") and not self.packaged(directory).is_dir()
+        )
+
+    def command_path(self, name, path):
         if "/" in name:
-            return self.missing_file(name, path)
-        if name in self.functions or name in _SHELL_BUILTINS or name in self.hashed:
-            return False
+            return None if self.missing_file(name, path) else name
+        if name in self.functions or name in _SHELL_BUILTINS or not re.fullmatch(r"[a-zA-Z_][\w.-]*", name):
+            return name
         if "command_not_found_handle" in self.functions or "BASH_ENV" in os.environ:
-            return False
+            return name
         if f"BASH_FUNC_{name}%%" in os.environ or "BASH_FUNC_command_not_found_handle%%" in os.environ:
-            return False
-        return ("PATH" not in dict(path.variables) and re.fullmatch(r"[a-zA-Z_][\w.-]*", name)
-                and shutil.which(name) is None)
+            return name
+        hashed = dict(path.hashed)
+        if name in hashed:
+            return hashed[name]
+        search = path.resolve("$PATH")
+        if search is None:
+            return name
+        files = dict(path.files)
+        for directory in search.split(":"):
+            current = path.cwd
+            for part in Path(directory).parts:
+                if part == ".." and self.missing_directory(current, path):
+                    break
+                current = os.path.normpath(os.path.join(current, "/" if part == "//" else part))
+            else:
+                candidate = os.path.join(current, name)
+                if candidate in files:
+                    return candidate
+                if candidate.startswith("/tests/"):
+                    target = self.packaged(candidate)
+                    if target.is_file() and target.stat().st_mode & 0o111:
+                        return candidate
+                elif shutil.which(name, path=current):
+                    return name
+        return None
 
     def utility(self, name, args, stdin, path):
         if os.path.dirname(name) in ("/usr/bin", "/bin"):
@@ -1047,8 +1114,11 @@ class _RewardAnalysis:
         if None in args:
             return None, None
         if name == "command" and len(args) == 2 and args[0] in ("-v", "-V"):
-            if self.missing_command(args[1], path):
+            target = self.command_path(args[1], path)
+            if target is None:
                 return 1, ""
+            if target.startswith("/"):
+                return 0, target + "\n" if args[0] == "-v" else None
         if name in ("sh", "bash", "dash") and args[:1] == ["-c"] and len(args) >= 2:
             code = args[1].strip().rstrip(";").strip()
             if code in ("true", "false", ":"):
@@ -1115,16 +1185,20 @@ class _RewardAnalysis:
                 if "<<<" in stage or "$" in source:
                     value = path.resolve(source[:-1])
                     stdin = None if value is None else value + "\n"
-            for index, name in enumerate(command):
-                if not re.match(r"\w+=", name):
-                    break
-            else:
+            environment = path
+            start = _command_start(command)
+            if start == len(command):
                 return path
-            args = [path.resolve(word, output=True) for word in command[index+1:]]
+            for word in command[:start]:
+                environment = environment.assignment(word)
+            if command[start] == "command" and start + 1 < len(command) and not command[start+1].startswith("-"):
+                start += 1
+            name = self.command_path(command[start], environment)
+            args = [path.resolve(word, output=True) for word in command[start+1:]]
             if name == "yes" and words[:1] == ["head"] and destination is None and None not in args:
                 stdin = " ".join(args) + "\n"
                 continue
-            code, output = self.utility(name, args, stdin, path)
+            code, output = (127, "") if name is None else self.utility(name, args, stdin, environment)
             if name in ("cp", "mv", "install") and len(args) >= 2 and None not in args and "-d" not in args:
                 source, target = args[-2:]
                 if self.missing_file(source, path):
@@ -1144,19 +1218,18 @@ class _RewardAnalysis:
                 for target in args:
                     if target and not target.startswith("-"):
                         path = self.write(target, output, path, append="-a" in args)
-            elif code is None and not index:
+            elif code is None:
                 script = args[0] if name in ("sh", "bash", "dash", ".", "source") and args else name
-                if self.missing_command(name, path) or (
-                    script and script != name and not script.startswith("-") and self.missing_file(script, path)
-                ):
+                if script and script != name and not script.startswith("-") and self.missing_file(script, path):
                     code, output = 127, ""
                 elif script and "/" in script:
                     content = self.file_content(script, path)
                     if content and re.match(r"^#!.*\b(?:ba|da)?sh\b", content):
                         body = list(_statements(content, self.substitutions))
-                        results = self.subshell(body[::-1], {path}, False, capture=True)
+                        results = self.subshell(body[::-1], {environment}, False, capture=True)
                         if len(results) == 1:
-                            path, = results
+                            result, = results
+                            path = replace(result, variables=path.variables, hashed=path.hashed)
                             code = path.exit_code if path.exit_code is not None else int(not path.success)
                             output = path.captured
             if not path.pipefail or code or (status == 0 and code is None):
@@ -1252,6 +1325,7 @@ def _reward_failures(script, warnings, root, workdir):
         tokens = list(_statements(script, analysis.substitutions))
         tokens.reverse()
         initial = _Path(cwd=workdir).assign("PWD", workdir).assign("OLDPWD", os.getenv("OLDPWD", ""))
+        initial = initial.assign("PATH", os.getenv("PATH", os.defpath))
         remaining = analysis.block(tokens, {initial})
         remaining = {result for path in remaining for result in analysis.trap(path, path.exit_trap)}
         analysis.failures.extend(sorted({p.reward_failure for p in remaining if p.reward_failure}))
