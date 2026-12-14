@@ -3,6 +3,8 @@ import shlex
 import subprocess
 import tomllib
 from dataclasses import dataclass, replace
+from fnmatch import fnmatchcase
+from glob import escape
 from pathlib import Path
 
 from .. import harbor_cli
@@ -96,7 +98,11 @@ def check_audit_baseline(package: TaskPackage) -> GateReport:
 
 def _statements(script):
     lines = iter(script.replace("\\\n", "").splitlines())
+    pattern = None
+    command = []
     for line in lines:
+        if pattern is not None or "case" in line or ";;" in line:
+            line = re.sub(r"""(["'])([^"']*)\1(?=\s*\))""", lambda match: match[1] + escape(match[2]) + match[1], line)
         lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|<>")
         lexer.whitespace_split = True
         words = list(lexer)
@@ -110,21 +116,42 @@ def _statements(script):
             words = [words[1].removesuffix("()") + "()", *words[2:]]
         elif len(words) > 1 and words[1] == "()":
             words = [words[0] + "()", *words[2:]]
-        command = []
         for word in words:
-            if word in (";", "&&", "||"):
+            if pattern is not None:
+                if word == "esac" and not pattern:
+                    pattern = None
+                    yield word
+                    continue
+                prefix, closing, word = word.partition(")")
+                pattern += prefix
+                if not closing:
+                    continue
+                yield tuple(pattern.removeprefix("(").split("|"))
+                pattern = None
+                if not word:
+                    continue
+            if word == "in" and len(command) == 2 and command[0] == "case":
+                yield command
+                command = []
+                pattern = ""
+            elif word in (";", ";;", ";&", ";;&", "&&", "||"):
                 if command:
                     yield command
                     command = []
                 yield word
-            elif not command and word in ("if", "then", "elif", "else", "fi", "{", "}"):
+                if word in (";;", ";&", ";;&"):
+                    pattern = ""
+            elif not command and word in (
+                "if", "then", "elif", "else", "fi", "{", "}", "while", "until", "do", "done", "esac",
+            ):
                 yield word
             elif not command and re.fullmatch(r"\w+\(\)", word):
                 yield word
             else:
                 command.append(word)
-        if command:
+        if command and not (command[0] == "case" and len(command) == 2):
             yield command
+            command = []
             yield ";"
 
 
@@ -136,7 +163,7 @@ class _Path:
     errexit: bool = False
     saved: tuple[str, bool] | None = None
     predicate: tuple[tuple[str, ...], bool] | None = None
-    returned: bool = False
+    control: str | None = None
     explicit_failure: bool = False
 
 
@@ -144,6 +171,7 @@ class _RewardAnalysis:
     def __init__(self):
         self.failures = []
         self.functions = {}
+        self.loop_values = {}
         self.unknown = False
         self.delegated = False
         self.wrote = False
@@ -156,13 +184,15 @@ class _RewardAnalysis:
             self.steps += 1
             if self.steps > 10000 or len(paths) > 128:
                 raise ValueError("analysis limit")
-            if isinstance(token, str) and token in ("then", "else", "elif", "fi", "}"):
+            if isinstance(token, str) and token in (
+                "then", "else", "elif", "fi", "}", "do", "done", ";;", ";&", ";;&", "esac",
+            ):
                 tokens.append(token)
                 break
             if isinstance(token, str) and token in (";", "&&", "||"):
                 operator = token
                 continue
-            active = {p for p in paths if not p.returned and (operator == ";" or p.success == (operator == "&&"))}
+            active = {p for p in paths if not p.control and (operator == ";" or p.success == (operator == "&&"))}
             paths -= active
             if token == "if":
                 active = self.branch(tokens, active)
@@ -179,17 +209,10 @@ class _RewardAnalysis:
                     self.functions[token[:-2]] = body[len(tokens):]
                 if tokens.pop() != "}":
                     raise ValueError("missing }")
-            elif isinstance(token, list) and token[0] in ("for", "while", "until", "case"):
-                self.unknown = True
-                closing = "esac" if token[0] == "case" else "done"
-                depth = 1
-                while depth:
-                    part = tokens.pop()
-                    if isinstance(part, list):
-                        if part[0] == closing:
-                            depth -= 1
-                        elif part[0] in (("case",) if closing == "esac" else ("for", "while", "until")):
-                            depth += 1
+            elif token in ("while", "until") or (isinstance(token, list) and token[0] == "for"):
+                active = self.loop(token, tokens, active)
+            elif isinstance(token, list) and token[0] == "case":
+                active = self.case(token[1], tokens, active)
             elif isinstance(token, list):
                 tested = condition or (tokens and tokens[-1] in ("&&", "||"))
                 active = {result for path in active for result in self.command(token, path, tested)}
@@ -198,6 +221,91 @@ class _RewardAnalysis:
             paths |= active
             operator = ";"
         return paths
+
+    def loop(self, header, tokens, paths):
+        result = set()
+        if isinstance(header, list):
+            if tokens.pop() != ";":
+                raise ValueError("missing for separator")
+            values = header[3:]
+            if len(header) == 2 or any("$" in word or "`" in word for word in values):
+                self.unknown = True
+                result = paths.copy()
+                values = [None]
+            elif not values:
+                result, paths = paths, set()
+        else:
+            condition = tokens.copy()
+            tested = self.block(tokens, paths, condition=True)
+            condition = condition[len(tokens):]
+            paths = {p for p in tested if p.success == (header == "while")}
+            result = tested - paths
+            values = [None]
+        if tokens.pop() != "do":
+            raise ValueError("missing do")
+        result = {replace(p, success=True, explicit_failure=False) for p in result}
+        body = tokens.copy()
+        outer_values = self.loop_values
+        for index, value in enumerate(values or [None]):
+            if isinstance(header, list):
+                self.loop_values = outer_values.copy()
+                for variable in ("$" + header[1], "${" + header[1] + "}"):
+                    self.loop_values[variable] = variable if value is None else value
+            paths = self.block(body.copy() if index else tokens, paths)
+            if not index:
+                body = body[len(tokens):]
+            result.update(replace(p, control=None) for p in paths if p.control == "break")
+            result.update(p for p in paths if p.control == "return")
+            paths = {replace(p, control=None) for p in paths if p.control in (None, "continue")}
+            if not paths:
+                break
+        self.loop_values = outer_values
+        if tokens.pop() != "done":
+            raise ValueError("missing done")
+        if isinstance(header, list):
+            return result | paths
+        if paths:
+            self.unknown = True
+            tested = self.block(condition, paths, condition=True)
+            result.update(replace(p, success=True, explicit_failure=False)
+                          for p in tested if p.success != (header == "while"))
+        return result
+
+    def case(self, subject, tokens, paths):
+        subject = self.loop_values.get(subject, subject)
+        result = set()
+        fallthrough = set()
+        while tokens[-1] != "esac":
+            patterns = tokens.pop()
+            if not isinstance(patterns, tuple):
+                raise ValueError("missing case pattern")
+            matched = set()
+            for path in paths.copy():
+                status = self.status(subject, path) if "$" in subject else None
+                if "$" not in subject or status is True:
+                    value = "0" if status is True else subject
+                    if not any(fnmatchcase(value, pattern) for pattern in patterns):
+                        continue
+                elif status is False and patterns == ("0",):
+                    continue
+                elif "*" not in patterns:
+                    self.unknown = True
+                    matched.add(path)
+                    continue
+                matched.add(path)
+                paths.remove(path)
+            branch = self.block(tokens, matched | fallthrough)
+            fallthrough = set()
+            if tokens[-1] == ";&":
+                fallthrough = branch
+            elif tokens[-1] == ";;&":
+                paths |= branch
+            else:
+                result |= branch
+            if tokens[-1] != "esac":
+                tokens.pop()
+        tokens.pop()
+        return result | fallthrough | {replace(p, success=True) for p in paths}
 
     def branch(self, tokens, paths):
         result = set()
@@ -226,12 +334,14 @@ class _RewardAnalysis:
             return {replace(p, success=not p.success) for p in self.command(args, path, True)}
         if name in self.functions:
             results = self.block(self.functions[name].copy(), {path}, condition=tested)
-            return {replace(p, returned=False) for p in results}
+            return {replace(p, control=None) if p.control == "return" else p for p in results}
+        if name in ("break", "continue"):
+            return {replace(path, control=name, success=True)}
         if name == "return":
             success = self.status(args[0] if args else "$?", path)
             if success is None:
                 self.unknown = True
-            return {replace(path, returned=True, success=ok, explicit_failure=success is False)
+            return {replace(path, control="return", success=ok, explicit_failure=success is False)
                     for ok in (True, False) if success is None or success == ok}
         if name == "set":
             for arg in args:
@@ -256,7 +366,10 @@ class _RewardAnalysis:
             path = replace(path, reward=False)
         if name in ("echo", "printf"):
             return {replace(self.write(name, args, path), success=True)}
+        if name == "read":
+            return {replace(path, success=ok) for ok in (True, False)}
         if name in ("[", "[[", "test"):
+            args = [self.loop_values.get(arg, arg) for arg in args]
             return self.test(args if name == "test" else args[:-1], path)
         if name in ("eval", "source", ".", "trap") or "|" in words or "$(" in name:
             self.unknown = True
