@@ -91,6 +91,13 @@ class AuditProfileRegressionTest(unittest.TestCase):
             (f"if false; then x=$({write}); fi", None),
             (f"false && x=`{write}`", None),
             (f"echo '$({write})'", None),
+            (f"x=$(case x in x) {write};; esac)", unconditional),
+            (f"select f in a b; do case $f in b) {write};; esac; break; done", unconditional),
+            (f"for ((i=0;i<0;i++)); do {write}; done", None),
+            (f"x=$(false && {write})", None),
+            (f"set -e; (false); {write}", None),
+            (f"if [[ x = x || $({write}) ]]; then :; fi", None),
+            (f"if [[ x = y || $({write}) ]]; then :; fi", unconditional),
         ]
         for script, failure in cases:
             with self.subTest(script=script):

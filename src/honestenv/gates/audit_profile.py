@@ -1,3 +1,4 @@
+import operator
 import re
 import shlex
 import subprocess
@@ -96,16 +97,76 @@ def check_audit_baseline(package: TaskPackage) -> GateReport:
     return _report("factory", failures, warnings)
 
 
-def _statements(script):
+def _shell_line(line, lines, substitutions):
+    stack = []
+    quote = None
+    start = 0
+    parts = []
+    while True:
+        for match in re.finditer(r"""\\.|\$\(|\(\)|\bcase(?=\s+\S+\s+in\b)|\besac\b|[()'"`#]""", line):
+            token = match[0]
+            if token == quote:
+                quote = None
+            elif quote == "'" or token.startswith("\\"):
+                continue
+            elif not quote and token in ("'", '"'):
+                quote = token
+            elif not quote and token == "#":
+                line = line[:match.start()]
+                break
+            elif stack and not quote and token == stack[-1][0]:
+                parts.append(line[start:match.start()])
+                _, quote, outer, opening = stack.pop()
+                body = "".join(parts)
+                parts = outer
+                if opening in ("(", "case"):
+                    parts.extend((opening, body, token))
+                else:
+                    parts.append(f"$\0{len(substitutions)}\0")
+                    substitutions.append(body)
+                start = match.end()
+            elif token in ("$(", "`") or (stack and not quote and token in ("(", "case")):
+                parts.append(line[start:match.start()])
+                closing = {"`": "`", "case": "esac"}.get(token, ")")
+                stack.append((closing, quote, parts, token))
+                parts = []
+                quote = None
+                start = match.end()
+            elif not stack and not quote and token in ("(", ")"):
+                parts.extend((line[start:match.start()], f" \0{token} "))
+                start = match.end()
+        if not stack:
+            return "".join(parts) + line[start:]
+        parts.append(line[start:] + "\n")
+        line = next(lines, None)
+        if line is None:
+            raise ValueError("unterminated substitution")
+        start = 0
+
+
+def _statements(script, substitutions):
     lines = iter(script.replace("\\\n", "").splitlines())
     pattern = None
     command = []
     for line in lines:
+        line = re.sub(r"(?<=\s)1(?=>)", "", line)
+        if re.search(r"\bfor\s*\(\(", line):
+            while "))" not in line:
+                continuation = next(lines, None)
+                if continuation is None:
+                    raise ValueError("missing arithmetic header")
+                line += " " + continuation
+            line = re.sub(r"\bfor\s*\(\((.*?)\)\)\s*;?", r"for '((\1))'; ", line)
+        line = _shell_line(line, lines, substitutions)
         if pattern is not None or "case" in line or ";;" in line:
-            line = re.sub(r"""(["'])([^"']*)\1(?=\s*\))""", lambda match: match[1] + escape(match[2]) + match[1], line)
+            line = re.sub(r"""(["'])([^"']*)\1(?=\s*\x00\))""", lambda match: match[1] + escape(match[2]) + match[1], line)
         lexer = shlex.shlex(line, posix=True, punctuation_chars=";&|<>")
         lexer.whitespace_split = True
         words = list(lexer)
+        for index in range(len(words)):
+            if words[index:index+2] == ["\0(", "\0("] and words[index+3:index+5] == ["\0)", "\0)"]:
+                if words[index+2].isdecimal():
+                    words[index:index+5] = ["false" if int(words[index+2]) == 0 else "true"]
         if "<<" in words:
             end = words[words.index("<<") + 1].lstrip("-")
             if not any(body.lstrip("\t") == end for body in lines):
@@ -122,7 +183,7 @@ def _statements(script):
                     pattern = None
                     yield word
                     continue
-                prefix, closing, word = word.partition(")")
+                prefix, closing, word = word.removeprefix("\0").partition(")")
                 pattern += prefix
                 if not closing:
                     continue
@@ -130,15 +191,23 @@ def _statements(script):
                 pattern = None
                 if not word:
                     continue
-            if word == "in" and len(command) == 2 and command[0] == "case":
+            if command and command[0] == "[[" and word in ("&&", "||"):
+                yield [*command, "]]"]
+                yield word
+                command = ["[["]
+            elif word == "in" and len(command) == 2 and command[0] == "case":
                 yield command
                 command = []
                 pattern = ""
-            elif word in (";", ";;", ";&", ";;&", "&&", "||"):
+            elif word in ("\0(", "\0)", ";", ";;", ";&", ";;&", "&&", "||"):
+                if word == "\0(" and command == ["!"]:
+                    command = []
+                    yield "!("
+                    continue
                 if command:
                     yield command
                     command = []
-                yield word
+                yield word.removeprefix("\0")
                 if word in (";;", ";&", ";;&"):
                     pattern = ""
             elif not command and word in (
@@ -168,9 +237,11 @@ class _Path:
 
 
 class _RewardAnalysis:
-    def __init__(self):
+    def __init__(self, script):
+        self.bash = bool(re.match(r"#!.*\bbash\b", script))
         self.failures = []
         self.functions = {}
+        self.substitutions = []
         self.loop_values = {}
         self.unknown = False
         self.delegated = False
@@ -185,7 +256,7 @@ class _RewardAnalysis:
             if self.steps > 10000 or len(paths) > 128:
                 raise ValueError("analysis limit")
             if isinstance(token, str) and token in (
-                "then", "else", "elif", "fi", "}", "do", "done", ";;", ";&", ";;&", "esac",
+                "then", "else", "elif", "fi", "}", ")", "do", "done", ";;", ";&", ";;&", "esac",
             ):
                 tokens.append(token)
                 break
@@ -194,12 +265,30 @@ class _RewardAnalysis:
                 continue
             active = {p for p in paths if not p.control and (operator == ";" or p.success == (operator == "&&"))}
             paths -= active
+            tested = condition or bool(tokens and tokens[-1] in ("&&", "||"))
+            if isinstance(token, list):
+                assignment = len(token) == 1 and bool(re.match(r"\w+=.*\x00", token[0]))
+                active = self.expand(token, active, tested and assignment)
             if token == "if":
                 active = self.branch(tokens, active)
-            elif token == "{":
-                active = self.block(tokens, active)
-                if tokens.pop() != "}":
-                    raise ValueError("missing }")
+            elif token in ("(", "!(", "{"):
+                closing = "}" if token == "{" else ")"
+                if len(tokens) >= 3 and isinstance(tokens[-1], list):
+                    end = -3 if tokens[-2] == ";" else -2
+                    if len(tokens) > -end and tokens[end] == closing:
+                        redirect = tokens[end-1]
+                        if isinstance(redirect, list) and redirect[0] in (">", ">>"):
+                            tokens[-1] = tokens[-1] + redirect
+                if closing == ")":
+                    active = self.subshell(tokens, active, condition or token == "!(")
+                    if token == "!(":
+                        active = {replace(p, success=not p.success) for p in active}
+                    elif not condition and tokens[-2:-1] not in (["&&"], ["||"]):
+                        active = {p for p in active if p.success or not p.errexit}
+                else:
+                    active = self.block(tokens, active)
+                if tokens.pop() != closing:
+                    raise ValueError("missing " + closing)
             elif isinstance(token, str) and token.endswith("()"):
                 if tokens.pop() != "{":
                     raise ValueError("missing function body")
@@ -209,18 +298,48 @@ class _RewardAnalysis:
                     self.functions[token[:-2]] = body[len(tokens):]
                 if tokens.pop() != "}":
                     raise ValueError("missing }")
-            elif token in ("while", "until") or (isinstance(token, list) and token[0] == "for"):
+            elif token in ("while", "until") or (isinstance(token, list) and token[0] in ("for", "select")):
                 active = self.loop(token, tokens, active)
             elif isinstance(token, list) and token[0] == "case":
                 active = self.case(token[1], tokens, active)
             elif isinstance(token, list):
-                tested = condition or (tokens and tokens[-1] in ("&&", "||"))
-                active = {result for path in active for result in self.command(token, path, tested)}
+                if assignment:
+                    active = {p for p in active if p.success or tested or not p.errexit}
+                else:
+                    active = {result for path in active for result in self.command(token, path, tested)}
             else:
                 raise ValueError("unsupported syntax")
             paths |= active
             operator = ";"
         return paths
+
+    def expand(self, words, paths, tested):
+        for word in words:
+            for match in re.finditer(r"\x00(\d+)\x00", word):
+                if re.search(r"\$\{[^}]*$", word[:match.start()]):
+                    self.unknown = True
+                    continue
+                script = self.substitutions[int(match[1])]
+                body = list(_statements(script, self.substitutions))
+                paths = self.subshell(body[::-1], paths, tested, capture=True)
+        return paths
+
+    def subshell(self, tokens, paths, tested, *, capture=False):
+        functions = self.functions
+        result = set()
+        if not paths:
+            self.block(tokens, set(), condition=tested)
+        for index, path in enumerate(paths, 1):
+            self.functions = functions.copy()
+            body = tokens.copy() if index < len(paths) else tokens
+            initial = replace(path, errexit=path.errexit and not (capture and self.bash),
+                              reward=path.reward and not capture)
+            for child in self.block(body, {initial}, condition=tested):
+                result.add(replace(path, success=child.success, check=child.check,
+                                   reward=child.reward or (capture and path.reward),
+                                   explicit_failure=child.explicit_failure))
+        self.functions = functions
+        return result
 
     def loop(self, header, tokens, paths):
         result = set()
@@ -228,7 +347,20 @@ class _RewardAnalysis:
             if tokens.pop() != ";":
                 raise ValueError("missing for separator")
             values = header[3:]
-            if len(header) == 2 or any("$" in word or "`" in word for word in values):
+            if header[1].startswith("(("):
+                initial, condition, _ = header[1][2:-2].replace(" ", "").split(";")
+                comparison = re.fullmatch(r"(\w+)=(-?\d+);\1(<=|>=|==|!=|<|>)(-?\d+)", initial + ";" + condition)
+                operators = {"<": operator.lt, ">": operator.gt, "==": operator.eq,
+                             "<=": operator.le, ">=": operator.ge, "!=": operator.ne}
+                if comparison:
+                    _, left, relation, right = comparison.groups()
+                    condition = "1" if operators[relation](int(left), int(right)) else "0"
+                if condition == "0":
+                    result, paths = paths, set()
+                else:
+                    self.unknown = True
+                    values = [None]
+            elif len(header) == 2 or any("$" in word or "`" in word for word in values):
                 self.unknown = True
                 result = paths.copy()
                 values = [None]
@@ -246,8 +378,12 @@ class _RewardAnalysis:
         result = {replace(p, success=True, explicit_failure=False) for p in result}
         body = tokens.copy()
         outer_values = self.loop_values
+        choices = paths.copy() if isinstance(header, list) and header[0] == "select" else None
         for index, value in enumerate(values or [None]):
-            if isinstance(header, list):
+            if choices is not None:
+                result.update(paths)
+                paths = choices.copy()
+            if isinstance(header, list) and not header[1].startswith("(("):
                 self.loop_values = outer_values.copy()
                 for variable in ("$" + header[1], "${" + header[1] + "}"):
                     self.loop_values[variable] = variable if value is None else value
@@ -255,9 +391,9 @@ class _RewardAnalysis:
             if not index:
                 body = body[len(tokens):]
             result.update(replace(p, control=None) for p in paths if p.control == "break")
-            result.update(p for p in paths if p.control == "return")
+            result.update(p for p in paths if p.control in ("return", "exit"))
             paths = {replace(p, control=None) for p in paths if p.control in (None, "continue")}
-            if not paths:
+            if not paths and choices is None:
                 break
         self.loop_values = outer_values
         if tokens.pop() != "done":
@@ -330,6 +466,8 @@ class _RewardAnalysis:
     def command(self, words, path, tested):
         name, *args = words
         path = replace(path, explicit_failure=False)
+        if name == "command" and args and args[0] in ("printf", "echo"):
+            return self.command(args, path, tested)
         if name == "!":
             return {replace(p, success=not p.success) for p in self.command(args, path, True)}
         if name in self.functions:
@@ -360,7 +498,7 @@ class _RewardAnalysis:
             if path.reward and success is False and (name == "exit" or not tested):
                 self.failures.append("reward: reward 1 can be followed by a non-zero exit")
             if name == "exit" or (path.errexit and not tested):
-                return set()
+                return {replace(path, control="exit", success=success is not False)}
             return {replace(path, success=False, explicit_failure=True)}
         if name == "rm" and any(_reward_path(arg) for arg in args):
             path = replace(path, reward=False)
@@ -448,9 +586,11 @@ def _reward_path(word):
 
 
 def _reward_failures(script, warnings):
-    analysis = _RewardAnalysis()
+    analysis = _RewardAnalysis(script)
     try:
-        tokens = list(_statements(script))
+        if "\0" in script:
+            raise ValueError("invalid shell script")
+        tokens = list(_statements(script, analysis.substitutions))
         tokens.reverse()
         remaining = analysis.block(tokens, {_Path()})
         if any(p.reward and not p.success and p.explicit_failure for p in remaining):
