@@ -172,6 +172,8 @@ class AuditProfileRegressionTest(unittest.TestCase):
             f"awk 'BEGIN{{print 1}}' > {reward}",
             f"python3 -c 'print(1)' > {reward}",
             f"seq 1 1 > {reward}",
+            f"(echo 1) | cat > {reward}",
+            f'x=1; cat <<<"$x" > {reward}',
             f"yes 1 | head -n 1 > {reward}",
         ):
             with self.subTest(producer=producer):
@@ -192,6 +194,13 @@ class AuditProfileRegressionTest(unittest.TestCase):
             f"echo 1 | head -n 0 > {reward}",
             f"echo 1 > {reward} >/dev/null",
             f"(echo 1; echo 0) > {reward}",
+            f"(echo 1; date) > {reward}",
+            f'x=1; read x <<<0; echo "$x" > {reward}',
+            f'x=1; ((x--)); echo "$x" > {reward}',
+            f'if python3 -c "exit(1)"; then echo 1 > {reward}; fi',
+            f'publish() {{ if [ "$1" -eq 0 ]; then echo 1; else echo 0; fi > {reward}; }}; publish 1; exit 1',
+            f'if pytest; then x=1; else x=0; fi; echo "$x" > {reward}; '
+            f'if [ "$(cat {reward})" != "$x" ]; then exit 1; fi; [ "$x" = 1 ] || exit 1',
             f"for f in a b; do echo 1; done > {reward}",
         ):
             with self.subTest(script=script):
