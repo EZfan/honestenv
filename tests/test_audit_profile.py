@@ -107,6 +107,46 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 if failure:
                     self.assertIn(failure, result.stdout)
 
+    def test_reward_expansion_and_redirects(self):
+        reward = "/logs/verifier/reward.txt"
+        write = f"echo 1 > {reward}"
+        for script in (
+            "v=ok; x=${v:+$(" + write + ")}",
+            "unset v; x=${v:-$(" + write + ")}",
+            "unset v; x=${v:=$(" + write + ")}",
+            "unset v; x=${v:?$(" + write + ")}",
+            "unset v; x=${v-$(" + write + ")}",
+            "v=; x=${v+$(" + write + ")}",
+            f"( :; echo 1 ) > {reward}",
+            f"{{ :; echo 1; }} > {reward}",
+            f'echo "$(echo 1)" > {reward}',
+            f"""printf '%s\\n' "$(echo 1)" > {reward}""",
+            f"echo `echo 1` > {reward}",
+        ):
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + script + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("unconditional reward 1 write", result.stdout)
+
+    def test_skipped_expansions_and_redirects(self):
+        reward = "/logs/verifier/reward.txt"
+        write = f"echo 1 > {reward}"
+        for script in (
+            "x=${HOME:-$(" + write + ")}",
+            "unset v; x=${v:+$(" + write + ")}",
+            "v=; x=${v:+$(" + write + ")}",
+            "v=ok; x=${v:-$(" + write + ")}",
+            "v=; x=${v-$(" + write + ")}",
+            f"( :; echo 1 >/dev/null ) > {reward}",
+            f'echo "$(echo 1 >/dev/null)" > {reward}',
+            f"( if pytest /tests; then echo 1; else echo 0; fi ) > {reward}",
+        ):
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + script + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_unreachable_reward_does_not_precede_failure(self):
         (self.task / "tests/test.sh").write_text(
             "if false; then echo 1 > /logs/verifier/reward.txt; fi\nexit 1\n"
