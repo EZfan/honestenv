@@ -230,6 +230,30 @@ class AuditProfileRegressionTest(unittest.TestCase):
                     if expected:
                         self.assertIn("integrity: reward: unconditional", result.stdout)
 
+    def test_reward_lengths_and_command_availability(self):
+        generator = self.task / "tests/generate_score"
+        generator.write_text("#!/bin/sh\nprintf 1\n")
+        generator.chmod(0o755)
+        for producer, expected in (
+            ("echo ${#PWD}", 0),
+            ("cd /; echo ${#PWD}", 1),
+            ("PWD=x; echo ${#PWD}", 1),
+            ("missing_verifier_executable --score", 0),
+            ("./generate_score", 0),
+            ("./tests/generate_score --score", 1),
+            ("bash /tests/generate_score", 1),
+            ("missing_verifier_executable() { printf 1; }; missing_verifier_executable --score", 1),
+            ("cp tests/generate_score ./generate_score; ./generate_score", 1),
+            ('SCORE=1; echo "$SCORE"', 1),
+        ):
+            with self.subTest(producer=producer):
+                script = f"#!/bin/bash\n{producer} > /logs/verifier/reward.txt\n"
+                (self.task / "tests/test.sh").write_text(script)
+                result = self.check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                if expected:
+                    self.assertIn("integrity: reward: unconditional", result.stdout)
+
     def test_unknown_output_after_failed_check(self):
         for script in (
             "pytest /tests || true; python3 -c 'print(int(True))' > /logs/verifier/reward.txt",
