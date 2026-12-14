@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import tempfile
@@ -184,10 +185,21 @@ class AuditProfileRegressionTest(unittest.TestCase):
 
     def test_unverified_reward_output_requires_a_check(self):
         reward = "/logs/verifier/reward.txt"
+        generator = self.task / "generate_score"
+        generator.write_text("#!/bin/sh\nprintf 1\n")
+        generator.chmod(0o755)
+        self.enterContext(patch.dict(os.environ, PATH=f"{self.task}:{os.environ['PATH']}", SCORE="1"))
         for producer in (
             f"echo 0 | tr 0 1 > {reward}",
             f"echo 0 | sed s/0/1/ > {reward}",
             f"echo 1 3> {reward} >&3",
+            f"exec 3> {reward}; echo 1 >&3",
+            f"exec 8>> {reward}; printf 1 >&8",
+            f'dest={reward}; exec 5> "$dest"; dest=/dev/null; echo 1 >&5',
+            f"exec 6> {reward}; {{ echo 1; }} >&6",
+            f"exec 3> {reward}; exec 7>&3; exec 3>&-; printf 1 >&7",
+            f"v=a1; echo ${{v:1:1}} > {reward}",
+            f"echo 1 | rev > {reward}",
             f"v=a; echo ${{#v}} > {reward}",
             f"echo $((2-1)) > {reward}",
             f"x=1; cat <<EOF > {reward}\n$x\nEOF",
@@ -215,14 +227,38 @@ class AuditProfileRegressionTest(unittest.TestCase):
 
     def test_unknown_output_after_failed_check(self):
         for script in (
-            "pytest /tests || true; expr 2 - 1 > /logs/verifier/reward.txt",
-            "if pytest /tests; then :; else expr 2 - 1 > /logs/verifier/reward.txt; fi",
+            "pytest /tests || true; python3 -c 'print(3-2)' > /logs/verifier/reward.txt",
+            "if pytest /tests; then :; else python3 -c 'print(3-2)' > /logs/verifier/reward.txt; fi",
         ):
             with self.subTest(script=script):
                 (self.task / "tests/test.sh").write_text(script + "\n")
                 result = self.check()
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("unknown reward content after failed check", result.stdout)
+
+    def test_empty_or_non_one_reward_output(self):
+        reward = "/logs/verifier/reward.txt"
+        with patch.dict(os.environ):
+            os.environ.pop("SCORE", None)
+            for script in (
+                f"echo 1 | tr 1 0 > {reward}",
+                f"echo 1 | sed s/1/0/ > {reward}",
+                f"echo 0 | rev > {reward}",
+                f"expr 2 - 2 > {reward}",
+                f"v=abc; echo ${{v:1:1}} > {reward}",
+                f'x=0; echo "$x"0 > {reward}',
+                f"awk 'BEGIN{{print x}}' x=1 > {reward}",
+                f'echo "$SCORE" > {reward}',
+                f"date +%Y > {reward}",
+                f"missing_verifier_executable > {reward}",
+                f"exec 4>&1; exec > {reward}; exec >&4; echo 1",
+                f"exec 3> {reward}; exec 3>/dev/null; echo 1 >&3",
+                f"exec > {reward}; echo 1 | tr 1 0",
+            ):
+                with self.subTest(script=script):
+                    (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + script + "\n")
+                    result = self.check()
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_guarded_or_non_reward_producers(self):
         reward = "/logs/verifier/reward.txt"
