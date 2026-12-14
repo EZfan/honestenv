@@ -513,6 +513,8 @@ def _command_start(words):
 
 
 class _RewardAnalysis:
+    mounted_paths = ("/tests/", "/app/")
+
     def __init__(self, script, root):
         self.root = root
         self.function_depth = 0
@@ -939,7 +941,7 @@ class _RewardAnalysis:
                     stack = (path.cwd, *stack)
             if target:
                 directory = path.absolute(target)
-                if self.missing_directory(directory, path):
+                if self.missing_file(directory, path, directory=True):
                     return {replace(path, success=False, exit_code=1)}
                 path = path.assign("OLDPWD", path.cwd).assign("PWD", directory)
                 return {replace(path, cwd=directory, directory_stack=tuple(stack), success=True)}
@@ -1040,21 +1042,26 @@ class _RewardAnalysis:
         files = dict(path.files)
         if absolute in files:
             return files[absolute]
-        if absolute.startswith("/tests/"):
+        if absolute.startswith(self.mounted_paths):
             target = self.packaged(absolute)
             if target.is_file() and target.stat().st_size <= 4096:
                 return target.read_text(errors="replace")
         return None
 
-    def missing_file(self, filename, path):
+    def missing_file(self, filename, path, *, directory=False):
         if not re.fullmatch(r"[/\w.-]+", filename):
             return False
         absolute = path.absolute(filename)
-        if absolute in dict(path.files) or absolute in ("/", path.cwd, "/tests", "/app"):
+        if absolute in dict(path.files):
+            return directory
+        if absolute in ("/", path.cwd, "/tests", "/app"):
             return False
-        if absolute.startswith("/tests/"):
-            return not self.packaged(absolute).exists()
-        if absolute.startswith("/app/"):
+        if absolute.startswith(self.mounted_paths):
+            target = self.packaged(absolute)
+            if target.exists():
+                return directory and not target.is_dir()
+            if not absolute.startswith("/app/"):
+                return True
             return not any(self.packaged("environment/" + name).exists()
                            for name in (absolute[5:], absolute.lstrip("/")))
         return absolute.split("/")[1] not in (
@@ -1062,14 +1069,9 @@ class _RewardAnalysis:
             "proc", "root", "run", "sbin", "srv", "sys", "task", "tmp", "usr", "var", "workspace",
         )
 
-    def missing_directory(self, directory, path):
-        return self.missing_file(directory, path) or (
-            directory.startswith("/tests/") and not self.packaged(directory).is_dir()
-        )
-
     def command_path(self, name, path):
         if "/" in name:
-            return None if self.missing_file(name, path) else name
+            return self.executable(name, path)
         if name in self.functions or name in _SHELL_BUILTINS or not re.fullmatch(r"[a-zA-Z_][\w.-]*", name):
             return name
         if "command_not_found_handle" in self.functions or "BASH_ENV" in os.environ:
@@ -1078,28 +1080,38 @@ class _RewardAnalysis:
             return name
         hashed = dict(path.hashed)
         if name in hashed:
-            return hashed[name]
+            return self.executable(hashed[name], path)
         search = path.resolve("$PATH")
         if search is None:
             return name
-        files = dict(path.files)
         for directory in search.split(":"):
-            current = path.cwd
-            for part in Path(directory).parts:
-                if part == ".." and self.missing_directory(current, path):
-                    break
-                current = os.path.normpath(os.path.join(current, "/" if part == "//" else part))
-            else:
-                candidate = os.path.join(current, name)
-                if candidate in files:
-                    return candidate
-                if candidate.startswith("/tests/"):
-                    target = self.packaged(candidate)
-                    if target.is_file() and target.stat().st_mode & 0o111:
-                        return candidate
-                elif shutil.which(name, path=current):
-                    return name
+            candidate = self.executable(name, path, directory)
+            if candidate is not None:
+                return candidate
         return None
+
+    def executable(self, name, path, directory=None):
+        direct = directory is None
+        if direct:
+            directory, name = os.path.split(name)
+            if name in ("", ".", ".."):
+                return None
+        current = path.cwd
+        for part in Path(directory).parts:
+            if part == ".." and self.missing_file(current, path, directory=True):
+                return None
+            current = os.path.normpath(os.path.join(current, "/" if part == "//" else part))
+        candidate = os.path.join(current, name)
+        if candidate in dict(path.files):
+            return candidate
+        if candidate.startswith(self.mounted_paths):
+            target = self.packaged(candidate)
+            if target.is_file() and target.stat().st_mode & 0o111:
+                return candidate
+            return None
+        if direct:
+            return None if self.missing_file(candidate, path) else candidate
+        return name if shutil.which(name, path=current) else None
 
     def utility(self, name, args, stdin, path):
         if os.path.dirname(name) in ("/usr/bin", "/bin"):
