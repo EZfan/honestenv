@@ -153,6 +153,52 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 result = self.check()
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_reward_producers(self):
+        reward = "/logs/verifier/reward.txt"
+        for producer in (
+            f"cat <<EOF > {reward}\n1\nEOF",
+            f"cat <<'EOF' > {reward}\n1\nEOF",
+            f"cat <<-EOF > {reward}\n\t1\nEOF",
+            f"( :; cat <<EOF\n1\nEOF\n) > {reward}",
+            f'x=1; echo "$x" > {reward}',
+            f'x=1; echo "${{x}}" > {reward}',
+            f'x=1; printf "%s\\n" "$x" > {reward}',
+            f"echo $((1)) > {reward}",
+            f'v=ok; ( :; echo "${{v:+1}}" ) > {reward}',
+            f"for f in a; do echo 1; done > {reward}",
+            f"if true; then echo 1; fi > {reward}",
+            f"case x in x) echo 1;; esac > {reward}",
+            f"while read l; do echo 1; done <<EOF > {reward}\nx\nEOF",
+            f"awk 'BEGIN{{print 1}}' > {reward}",
+            f"python3 -c 'print(1)' > {reward}",
+            f"seq 1 1 > {reward}",
+            f"yes 1 | head -n 1 > {reward}",
+        ):
+            with self.subTest(producer=producer):
+                (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + producer + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("unconditional reward 1 write", result.stdout)
+
+    def test_guarded_or_non_reward_producers(self):
+        reward = "/logs/verifier/reward.txt"
+        for script in (
+            f"if pytest; then cat <<EOF > {reward}\n1\nEOF\nelse echo 0 > {reward}; fi",
+            f"if pytest; then yes 1 | head -n 1; else echo 0; fi > {reward}",
+            f"cat <<EOF > {reward}\n0\nEOF",
+            f"while read l; do echo 1; done <<EOF > {reward}\nEOF",
+            f"x=1; echo '$x' > {reward}",
+            f"x=1; echo \"\\$x\" > {reward}",
+            f"echo 1 | head -n 0 > {reward}",
+            f"echo 1 > {reward} >/dev/null",
+            f"(echo 1; echo 0) > {reward}",
+            f"for f in a b; do echo 1; done > {reward}",
+        ):
+            with self.subTest(script=script):
+                (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + script + "\n")
+                result = self.check()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_unreachable_reward_does_not_precede_failure(self):
         (self.task / "tests/test.sh").write_text(
             "if false; then echo 1 > /logs/verifier/reward.txt; fi\nexit 1\n"
