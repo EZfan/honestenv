@@ -277,6 +277,28 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 if expected:
                     self.assertIn("integrity: reward: unconditional", result.stdout)
 
+    def test_app_command_lookup(self):
+        for filename, score in (("score", 1), ("tests/score", 1), ("zero", 0)):
+            generator = self.task / "app" / filename
+            generator.parent.mkdir(parents=True, exist_ok=True)
+            generator.write_text(f"#!/bin/sh\nprintf {score}\n")
+            generator.chmod(0o755)
+        for producer, expected in (
+            ('PATH=".:$PATH"; score', 1),
+            ('PATH="/usr/bin::$PATH" score', 1),
+            ('PATH="/app:$PATH"; score', 1),
+            ("tests/score", 1),
+            ("cd tests; ./score", 1),
+            ("PATH=; zero", 0),
+        ):
+            with self.subTest(producer=producer):
+                script = f"#!/bin/bash\n{producer} > /logs/verifier/reward.txt\n"
+                (self.task / "tests/test.sh").write_text(script)
+                result = self.check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                if expected:
+                    self.assertIn("integrity: reward: unconditional", result.stdout)
+
     def test_failed_command_branches(self):
         reward = "/logs/verifier/reward.txt"
         missing = "missing_verifier_executable --score"
