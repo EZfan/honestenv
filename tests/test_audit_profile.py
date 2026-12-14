@@ -182,12 +182,45 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
                 self.assertIn("unconditional reward 1 write", result.stdout)
 
+    def test_unverified_reward_output_requires_a_check(self):
+        reward = "/logs/verifier/reward.txt"
+        for producer in (
+            f"echo 0 | tr 0 1 > {reward}",
+            f"echo 0 | sed s/0/1/ > {reward}",
+            f"echo 1 3> {reward} >&3",
+            f"v=a; echo ${{#v}} > {reward}",
+            f"echo $((2-1)) > {reward}",
+            f"x=1; cat <<EOF > {reward}\n$x\nEOF",
+            f'perl -e "print 1" > {reward}',
+            f"expr 2 - 1 > {reward}",
+            f"echo 1 | wc -l > {reward}",
+            f"echo 1 | dd status=none > {reward}",
+            f"printf 1 > /tmp/r6-one.txt; head -c 1 /tmp/r6-one.txt > {reward}",
+            f"generate_score > {reward}",
+            f"generate_score | tee {reward}",
+            f'echo "$SCORE" > {reward}',
+        ):
+            guarded = f"if pytest /tests; then\n{producer}\nelse echo 0 > {reward}; fi"
+            for script, expected in ((producer, 1), (guarded, 0)):
+                with self.subTest(script=script):
+                    (self.task / "tests/test.sh").write_text("#!/bin/bash\n" + script + "\n")
+                    result = self.check()
+                    self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                    if expected:
+                        self.assertIn("integrity: reward: unconditional", result.stdout)
+
     def test_guarded_or_non_reward_producers(self):
         reward = "/logs/verifier/reward.txt"
         for script in (
             f"if pytest; then cat <<EOF > {reward}\n1\nEOF\nelse echo 0 > {reward}; fi",
             f"if pytest; then yes 1 | head -n 1; else echo 0; fi > {reward}",
             f"cat <<EOF > {reward}\n0\nEOF",
+            f"x=0; cat <<EOF > {reward}\n$x\nEOF",
+            f"x=1; cat <<'EOF' > {reward}\n$x\nEOF",
+            f"echo 0 3> {reward} >&3",
+            f"echo 1 3> {reward}",
+            f"if false; then generate_score > {reward}; fi",
+            f"python3 /tests/verify.py > {reward}",
             f"while read l; do echo 1; done <<EOF > {reward}\nEOF",
             f"x=1; echo '$x' > {reward}",
             f"x=1; echo \"\\$x\" > {reward}",
