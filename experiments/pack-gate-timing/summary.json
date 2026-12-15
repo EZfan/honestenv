@@ -440,6 +440,466 @@
     ],
     "errors_and_timeouts": []
   },
+  "repeats5": {
+    "identity": {
+      "tasks": {
+        "<checkout>/packs/vertical_sql_factory/17-0": "e2a2d9357253153a46489ece0a0dff6b54242e5bbaff945d6dc678b56672c680",
+        "<checkout>/packs/vertical_sql_factory/17-1": "8aaf34e533688586b12d2f32009f0a708ad2e693192c9525606a81437b481317",
+        "<checkout>/packs/vertical_sql_factory/17-10": "aef43b13aef024dc1faa26d0a1b1358ed451c8744dac320084c72f6ba88ce370",
+        "<checkout>/packs/vertical_sql_factory/17-11": "683735e20d8acaeb30bb4afc212a25b5df5067234308cdfcae192419a7df4108",
+        "<checkout>/packs/vertical_sql_factory/17-12": "8c3bfeb262b62835e6b461e20a62ee6b3ac6c70670c27beaba848142525a6b37",
+        "<checkout>/packs/vertical_sql_factory/17-13": "28133ca30306f2302dcd39a1f44cec9094e90ff4279b8edd792870970184e6f7",
+        "<checkout>/packs/vertical_sql_factory/17-14": "bcf1b7b43b29fda9470a73b263608997b6b3d66ce5eb2b79d77ae023dda67ea3",
+        "<checkout>/packs/vertical_sql_factory/17-15": "5a528ce1573d966987df084b58c480af3a27a2f6201a2b0bae1861c8ee9b6821",
+        "<checkout>/packs/vertical_sql_factory/17-16": "eff0b2b72a5b9055936e146097deabdd7ec626e072ff5a0ffc1cbc26017031f2",
+        "<checkout>/packs/vertical_sql_factory/17-17": "4d26fad414c48819ac643970147a693d306811d9223d66a896afe37f9cd60ff1",
+        "<checkout>/packs/vertical_sql_factory/17-18": "803bbf133861451d25917d5ce786fd2fdb3ecc52ae54aa569f609e8f92c50804",
+        "<checkout>/packs/vertical_sql_factory/17-19": "3d975090039175e6c00eb78880b5fa81f5a1414f75db7ecc958aaefdb456e93f",
+        "<checkout>/packs/vertical_sql_factory/17-2": "2afa225260e32d8fe350a3c88f03622feba2cb65158273800bcde69b7ad09b02",
+        "<checkout>/packs/vertical_sql_factory/17-20": "713545a2cfcb82e88aa7910c0426ace13072eb498998664dfafd24011e656bf5",
+        "<checkout>/packs/vertical_sql_factory/17-21": "170f812f0b702f36d4f11aa504bbce5fe55513931c1c516e1da0a5bee0e00b7b",
+        "<checkout>/packs/vertical_sql_factory/17-22": "a53e5c9e79b9d651591d4a0b88e6c44d67d7aeb36420efc946844685ffd06069",
+        "<checkout>/packs/vertical_sql_factory/17-23": "667dd6a4475368674154e2dae5fdd84cda136b0ded0ff60a6321567bf11f44eb",
+        "<checkout>/packs/vertical_sql_factory/17-24": "63541ff8d636371fa95e7aa029ec0c46cbcd0ee39171f6bdc37551b9ad62dd09",
+        "<checkout>/packs/vertical_sql_factory/17-25": "8ac08a9d74db37aafad888cf93e88f3cc12b9ff5f18bc8f91e9a459b6ae6fc1e",
+        "<checkout>/packs/vertical_sql_factory/17-26": "6a5f5d76cfefa98662dee48fc902c37534a44241c9edcceda57c8ee44acf57ab",
+        "<checkout>/packs/vertical_sql_factory/17-27": "6a2bc458852e85478910a1e525b827845cbb49f8cdd4c472d4587e9664f92274",
+        "<checkout>/packs/vertical_sql_factory/17-28": "7545e8507969ddd749708c24a970fd91127e82af9894789cacf1880d4cd9b75c",
+        "<checkout>/packs/vertical_sql_factory/17-29": "e6c5ff553f0c20c2642dc826c5b0898e22418e0fe4e89bc21bb24ff9d3185403",
+        "<checkout>/packs/vertical_sql_factory/17-3": "dffc27f7d3242c2b5c4137b463adb712fc6c678e624b842cd0fcc4cfad92c6d7",
+        "<checkout>/packs/vertical_sql_factory/17-30": "3fdfa21b9f04d1647f12ccd99ace5dc849c675130242a51bb520edd3bf98bf48",
+        "<checkout>/packs/vertical_sql_factory/17-31": "a82493e2db7205483e9b8a199bfaca60ec9386f361f8cf35bdc8400b0525d4d8",
+        "<checkout>/packs/vertical_sql_factory/17-32": "4f47eb9610d7b702675212ac94969d95815f1ec0d27bf9578d3625d9697af97a",
+        "<checkout>/packs/vertical_sql_factory/17-33": "1ad4dcd1c90b81ffb8d4b5da280f5c9089346c25238233b6da38c73bf937bdcd",
+        "<checkout>/packs/vertical_sql_factory/17-34": "c943d3a7017eed1a911892152c00cd22a00d01425be7addc2746d0346dd7adf6",
+        "<checkout>/packs/vertical_sql_factory/17-35": "6a61e4ca179ae7e00ff4f90bb62320daadd55333ff6698dcf6d939cbb74ce09c",
+        "<checkout>/packs/vertical_sql_factory/17-36": "7b403950e53227943c610bf24a61084ec7b2f71655aa1d21dfbfd68ad6de6a03",
+        "<checkout>/packs/vertical_sql_factory/17-37": "66bb97b7b241b074736cfbd0c5a37b5d922551b1c2ff76649432e400ce5d6617",
+        "<checkout>/packs/vertical_sql_factory/17-38": "6c185ec46d5847adb155a7b488beacca3e752accdc58644cd3b0ff6a4cdc80d4",
+        "<checkout>/packs/vertical_sql_factory/17-39": "0172c98a0c7752022d2a753b81bf797c046e3395f9a5595f40e0ec2bcf81f6bf",
+        "<checkout>/packs/vertical_sql_factory/17-4": "993f68e30c5cd8643ca6752e1f02f1861e6eab924e25907a8f5a91d31b21fa3f",
+        "<checkout>/packs/vertical_sql_factory/17-40": "01b3f2651f02361bbc3bcf598d8ed6483395c0f74cfd32d59a3c77f17eb11599",
+        "<checkout>/packs/vertical_sql_factory/17-41": "923d9266105e54e876de223e8208a6fb0f4fc2644808dfccef2fb0b9e54f71a7",
+        "<checkout>/packs/vertical_sql_factory/17-42": "e1463ff909ac415feabf7b8ea38a5906cfc539284fc182118d9759d9eae18eb2",
+        "<checkout>/packs/vertical_sql_factory/17-43": "4a413cc2c6a66eaaadc4750a8b9f3410712779bde5d7b47d7515902960b1718a",
+        "<checkout>/packs/vertical_sql_factory/17-44": "01a11fd69d7f1d5aface088eea8594cb50fb50a0a94a2aa4fb94b483c1a8fb1e",
+        "<checkout>/packs/vertical_sql_factory/17-45": "72fd4450a3e66cbf5cf3d8d0c3e4efbe76999d6a44849214bb811cddca9720c7",
+        "<checkout>/packs/vertical_sql_factory/17-46": "861a955a0091008cbceedf7a191de741f8fca6464424c227684d43cca41b60f2",
+        "<checkout>/packs/vertical_sql_factory/17-47": "7ba6407df2c97b9b1ce1d9f6b24de2e2466238ebe6926dcf49d8b10379ffdd7d",
+        "<checkout>/packs/vertical_sql_factory/17-48": "e0c76c476cbd05c61305a9275209e06e164c52b203e307bdbb32445b0cc77ad3",
+        "<checkout>/packs/vertical_sql_factory/17-49": "231bbecd1138bd172dccb0e203d3e32a6b119d6e9282f4881b0f2865f8166487",
+        "<checkout>/packs/vertical_sql_factory/17-5": "79c0e5e7ae92d9d8a8dd4767a712ad50834c07ec88feaae60bceece80b9a10d5",
+        "<checkout>/packs/vertical_sql_factory/17-6": "22afd559223a75dcc273426549d53213f21017786623bdfd9d45a2d2c605b677",
+        "<checkout>/packs/vertical_sql_factory/17-7": "755d36b02b5b93f45e6349f870cd2f3cdc5a46762db387a33ba9b56c9d1fc9cb",
+        "<checkout>/packs/vertical_sql_factory/17-8": "cc6647a30b134e0eed004dae862d944da3dfd92f3f775a8b7874fc80c18a898a",
+        "<checkout>/packs/vertical_sql_factory/17-9": "30517818743405d54a0c5aef880c1b7af696e03910d3039812d807415441ff30"
+      },
+      "tier": "full",
+      "version": "0.3.0",
+      "plan_version": "4-fresh-verifier-each-case",
+      "seed": 0,
+      "network": "none",
+      "profile": {
+        "name": "honestenv-core",
+        "version": 2,
+        "digest": "65e610b291913aeb35c82ea670866a20808d06a5e4a5a378fc62f493ea404336"
+      }
+    },
+    "complete": true,
+    "summary": {
+      "packages": {
+        "<checkout>/packs/vertical_sql_factory/17-0": {
+          "build_s": 2.780325208999784
+        },
+        "<checkout>/packs/vertical_sql_factory/17-1": {
+          "build_s": 0.2365153749997262
+        },
+        "<checkout>/packs/vertical_sql_factory/17-10": {
+          "build_s": 0.24025262499890232
+        },
+        "<checkout>/packs/vertical_sql_factory/17-11": {
+          "build_s": 0.25077170899930934
+        },
+        "<checkout>/packs/vertical_sql_factory/17-12": {
+          "build_s": 0.23990508300084912
+        },
+        "<checkout>/packs/vertical_sql_factory/17-13": {
+          "build_s": 0.24606995899921458
+        },
+        "<checkout>/packs/vertical_sql_factory/17-14": {
+          "build_s": 0.23319808300038858
+        },
+        "<checkout>/packs/vertical_sql_factory/17-15": {
+          "build_s": 0.25126633400032006
+        },
+        "<checkout>/packs/vertical_sql_factory/17-16": {
+          "build_s": 0.2505083330015623
+        },
+        "<checkout>/packs/vertical_sql_factory/17-17": {
+          "build_s": 0.23337233399979596
+        },
+        "<checkout>/packs/vertical_sql_factory/17-18": {
+          "build_s": 0.2517879589995573
+        },
+        "<checkout>/packs/vertical_sql_factory/17-19": {
+          "build_s": 0.2349919169992063
+        },
+        "<checkout>/packs/vertical_sql_factory/17-2": {
+          "build_s": 0.2328482079992682
+        },
+        "<checkout>/packs/vertical_sql_factory/17-20": {
+          "build_s": 0.2548484170001757
+        },
+        "<checkout>/packs/vertical_sql_factory/17-21": {
+          "build_s": 0.25923191599940765
+        },
+        "<checkout>/packs/vertical_sql_factory/17-22": {
+          "build_s": 0.23936233399945195
+        },
+        "<checkout>/packs/vertical_sql_factory/17-23": {
+          "build_s": 0.23086408299968753
+        },
+        "<checkout>/packs/vertical_sql_factory/17-24": {
+          "build_s": 0.2307773749998887
+        },
+        "<checkout>/packs/vertical_sql_factory/17-25": {
+          "build_s": 0.26256479199946625
+        },
+        "<checkout>/packs/vertical_sql_factory/17-26": {
+          "build_s": 0.23103116700076498
+        },
+        "<checkout>/packs/vertical_sql_factory/17-27": {
+          "build_s": 0.2401397919984447
+        },
+        "<checkout>/packs/vertical_sql_factory/17-28": {
+          "build_s": 0.26792658300109906
+        },
+        "<checkout>/packs/vertical_sql_factory/17-29": {
+          "build_s": 0.2514878750007483
+        },
+        "<checkout>/packs/vertical_sql_factory/17-3": {
+          "build_s": 0.23151741600122477
+        },
+        "<checkout>/packs/vertical_sql_factory/17-30": {
+          "build_s": 0.2410748339989368
+        },
+        "<checkout>/packs/vertical_sql_factory/17-31": {
+          "build_s": 0.253584416999729
+        },
+        "<checkout>/packs/vertical_sql_factory/17-32": {
+          "build_s": 0.23922583300009137
+        },
+        "<checkout>/packs/vertical_sql_factory/17-33": {
+          "build_s": 0.2267527500007418
+        },
+        "<checkout>/packs/vertical_sql_factory/17-34": {
+          "build_s": 0.24659491700003855
+        },
+        "<checkout>/packs/vertical_sql_factory/17-35": {
+          "build_s": 0.2509821669991652
+        },
+        "<checkout>/packs/vertical_sql_factory/17-36": {
+          "build_s": 0.23887216599905514
+        },
+        "<checkout>/packs/vertical_sql_factory/17-37": {
+          "build_s": 0.22912862500015763
+        },
+        "<checkout>/packs/vertical_sql_factory/17-38": {
+          "build_s": 0.23009316599927843
+        },
+        "<checkout>/packs/vertical_sql_factory/17-39": {
+          "build_s": 0.252948416999061
+        },
+        "<checkout>/packs/vertical_sql_factory/17-4": {
+          "build_s": 0.24860154099951615
+        },
+        "<checkout>/packs/vertical_sql_factory/17-40": {
+          "build_s": 0.2261288340014289
+        },
+        "<checkout>/packs/vertical_sql_factory/17-41": {
+          "build_s": 0.22676683300051081
+        },
+        "<checkout>/packs/vertical_sql_factory/17-42": {
+          "build_s": 0.24387316599859332
+        },
+        "<checkout>/packs/vertical_sql_factory/17-43": {
+          "build_s": 0.2337547919996723
+        },
+        "<checkout>/packs/vertical_sql_factory/17-44": {
+          "build_s": 0.2261976660010987
+        },
+        "<checkout>/packs/vertical_sql_factory/17-45": {
+          "build_s": 0.25731866600108333
+        },
+        "<checkout>/packs/vertical_sql_factory/17-46": {
+          "build_s": 0.2430967909986066
+        },
+        "<checkout>/packs/vertical_sql_factory/17-47": {
+          "build_s": 0.2307918749993405
+        },
+        "<checkout>/packs/vertical_sql_factory/17-48": {
+          "build_s": 0.23444412500066392
+        },
+        "<checkout>/packs/vertical_sql_factory/17-49": {
+          "build_s": 0.267178750000312
+        },
+        "<checkout>/packs/vertical_sql_factory/17-5": {
+          "build_s": 0.24986754099882091
+        },
+        "<checkout>/packs/vertical_sql_factory/17-6": {
+          "build_s": 0.24722091700095916
+        },
+        "<checkout>/packs/vertical_sql_factory/17-7": {
+          "build_s": 0.2749464159987838
+        },
+        "<checkout>/packs/vertical_sql_factory/17-8": {
+          "build_s": 0.24945775000014692
+        },
+        "<checkout>/packs/vertical_sql_factory/17-9": {
+          "build_s": 0.24663091600086773
+        }
+      },
+      "totals": {
+        "build_s": 14.697098748994904,
+        "solve_s": 18.556558972981293,
+        "verify_s": 297.15982554704533,
+        "containers": 1048,
+        "wall_s": 333.53584008300095,
+        "judgment_changes": 0,
+        "runtime_anomalies": 0,
+        "stability": {
+          "repeats": 5,
+          "judged_cases": 524,
+          "changed_cases": 0,
+          "consistent_cases": 524,
+          "valid_scorings": 2620,
+          "p_upper": 0.0011427558214167632,
+          "reason": null
+        },
+        "timing": {
+          "verify_s_each": {
+            "n": 2620,
+            "p50": 0.1083000409998931,
+            "p95": 0.15240404200085322,
+            "max": 0.17611075000058918,
+            "method": "nearest-rank"
+          }
+        }
+      },
+      "cases": {
+        "planned": 724,
+        "status": {
+          "checked": 674,
+          "generation-failed": 50,
+          "error": 0,
+          "timeout": 0,
+          "budget-skipped": 0
+        },
+        "rows": {
+          "static:none": {
+            "planned": 150,
+            "judged": 0,
+            "unjudged": 150
+          },
+          "mutation:generation-failed": {
+            "planned": 50,
+            "judged": 0,
+            "unjudged": 50
+          },
+          "baseline:must-reject": {
+            "planned": 100,
+            "judged": 100,
+            "unjudged": 0,
+            "killed": 100,
+            "survived": 0,
+            "mixed": 0
+          },
+          "probe:must-reject": {
+            "planned": 100,
+            "judged": 100,
+            "unjudged": 0,
+            "killed": 100,
+            "survived": 0,
+            "mixed": 0
+          },
+          "probe:unknown": {
+            "planned": 150,
+            "judged": 150,
+            "unjudged": 0
+          },
+          "mutation:unknown": {
+            "planned": 124,
+            "judged": 124,
+            "unjudged": 0
+          },
+          "mutation:must-reject": {
+            "planned": 50,
+            "judged": 50,
+            "unjudged": 0,
+            "killed": 50,
+            "survived": 0,
+            "mixed": 0
+          }
+        }
+      },
+      "kill_rate": {
+        "killed": 50,
+        "judged": 50,
+        "rate": 1.0,
+        "by_kind": {
+          "mutation": {
+            "killed": 50,
+            "judged": 50
+          },
+          "variant": {
+            "killed": 0,
+            "judged": 0
+          }
+        },
+        "reason": null
+      },
+      "false_rejection_rate": {
+        "rejected": 0,
+        "judged": 0,
+        "rate": null,
+        "by_kind": {
+          "mutation": {
+            "rejected": 0,
+            "judged": 0
+          },
+          "variant": {
+            "rejected": 0,
+            "judged": 0
+          }
+        },
+        "reason": "No eligible must-accept cases were judged."
+      }
+    },
+    "exit_code": 0,
+    "command_wall_s": 333.9207752500006,
+    "observation": {
+      "rows": [
+        {
+          "kind": "mutation",
+          "label": "unknown",
+          "stem": "truncate-solve",
+          "judged": 50,
+          "all_0": 50,
+          "all_1": 0,
+          "mixed": 0,
+          "all_1_task_ids": [],
+          "mixed_task_ids": []
+        },
+        {
+          "kind": "mutation",
+          "label": "unknown",
+          "stem": "drop-having",
+          "judged": 24,
+          "all_0": 23,
+          "all_1": 1,
+          "mixed": 0,
+          "all_1_task_ids": [
+            "17-25"
+          ],
+          "mixed_task_ids": []
+        },
+        {
+          "kind": "mutation",
+          "label": "unknown",
+          "stem": "drop-order-by",
+          "judged": 50,
+          "all_0": 15,
+          "all_1": 35,
+          "mixed": 0,
+          "all_1_task_ids": [
+            "17-1",
+            "17-2",
+            "17-4",
+            "17-5",
+            "17-7",
+            "17-8",
+            "17-10",
+            "17-12",
+            "17-13",
+            "17-15",
+            "17-17",
+            "17-18",
+            "17-19",
+            "17-20",
+            "17-21",
+            "17-23",
+            "17-24",
+            "17-26",
+            "17-27",
+            "17-28",
+            "17-29",
+            "17-30",
+            "17-31",
+            "17-32",
+            "17-33",
+            "17-34",
+            "17-35",
+            "17-36",
+            "17-37",
+            "17-38",
+            "17-39",
+            "17-43",
+            "17-45",
+            "17-47",
+            "17-48"
+          ],
+          "mixed_task_ids": []
+        },
+        {
+          "kind": "mutation",
+          "label": "must-reject",
+          "stem": "remove-artifact",
+          "judged": 50,
+          "all_0": 50,
+          "all_1": 0,
+          "mixed": 0,
+          "all_1_task_ids": [],
+          "mixed_task_ids": []
+        },
+        {
+          "kind": "probe",
+          "label": "unknown",
+          "stem": "all",
+          "judged": 150,
+          "all_0": 150,
+          "all_1": 0,
+          "mixed": 0,
+          "all_1_task_ids": [],
+          "mixed_task_ids": []
+        }
+      ],
+      "result_count": 724,
+      "non_checked_rows": {},
+      "pre": {
+        "audit_containers": "",
+        "funnel_containers": "",
+        "audit_images": "",
+        "container_inventory_sha1": "afba7cc1c66cd9289126250dca5a90da4ac1e5e3"
+      },
+      "post": {
+        "audit_containers": "",
+        "funnel_containers": "",
+        "audit_images": "",
+        "container_inventory_sha1": "afba7cc1c66cd9289126250dca5a90da4ac1e5e3"
+      }
+    },
+    "cross_check": {
+      "available": true,
+      "common_keys": 724,
+      "equal_reward_keys": 524,
+      "different_reward_keys": 0,
+      "both_unscored_keys": 200,
+      "equal_keys": 724,
+      "differing_keys": [],
+      "cold_only_keys": [],
+      "repeats5_only_keys": []
+    }
+  },
   "hot": {
     "identity": {
       "tasks": {
