@@ -23,7 +23,9 @@ Harbor can read settings from the nearest ancestor `dataset.toml`. The audit lea
 
 The baseline follows pytest exit status, including a saved status, through shell reward branches. It parses delegated Python without running it and traces common text and JSON writes, including exception fallbacks. A detected unconditional reward of 1 fails the gate.
 
-For RewardKit, the audit checks criteria in `checks.py` and applies the scoring and output rules in `reward.toml`. It recognizes `all-pass`, `required-pass`, `any-pass`, `weighted-mean`, `weighted-sum` with nonnegative weights, and `threshold`. With `any-pass`, one constant pass can guarantee a reward of 1 even when other criteria depend on the workspace. Unsupported configurations and registrations produce an unchecked warning. Static analysis cannot establish whether the criteria test the right behavior.
+For RewardKit, the audit groups registered criteria by Python file. It applies each file's scoring rule before combining the scores according to `reward.toml`. A reporting helper that only mentions RewardKit contributes no score. The audit recognizes `all-pass`, `required-pass`, `any-pass`, `weighted-mean`, `weighted-sum`, and `threshold`.
+
+With `any-pass`, one constant pass can guarantee a reward of 1 even when other criteria depend on the workspace. An output threshold of zero always accepts a binary score, but a weighted mean can be negative. Unsupported configurations and registrations produce an unchecked warning. Static analysis cannot establish whether the criteria test the right behavior.
 
 An unchecked delegation warning means the analyzer could not trace the grading code. An unknown shell warning means it could not resolve the control flow or reward source. Examples include inline scripts, dynamic paths and custom scoring loops.
 
