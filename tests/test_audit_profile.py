@@ -514,6 +514,43 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 )
                 self.verify(command, code, unchecked=code == 0)
 
+    def test_rewardkit_scoring_inputs(self):
+        always = '@rk.criterion\ndef always(workspace): return True\n'
+        real = '@rk.criterion\ndef real(workspace): return (workspace / "answer").is_file()\n'
+        builtin = 'from rewardkit import criteria\ncriteria.file_exists("/app/answer")\n'
+        wrapped = 'def graded(fn): return fn\n@graded\n' + always
+        for criteria, sibling, aggregation, code in [
+            (always, always.replace("always", "another"), "weighted-mean", 1),
+            (always, real, "weighted-mean", 0),
+            (always, real, "any-pass", 1),
+            (always + builtin, "", "weighted-mean", 0),
+            (always + builtin, "", "any-pass", 1),
+            (wrapped, "", "weighted-mean", 1),
+            (always.replace("True", "(lambda: True)()"), "", "weighted-mean", 1),
+        ]:
+            with self.subTest(criteria=criteria, sibling=sibling, aggregation=aggregation):
+                (self.tests / "checks.py").write_text("import rewardkit as rk\n" + criteria)
+                (self.tests / "more.py").write_text("import rewardkit as rk\n" + sibling if sibling else "")
+                (self.tests / "reward.toml").write_text(
+                    f'[scoring.checks]\naggregation = "{aggregation}"\n'
+                    f'[[reward]]\nname = "reward"\naggregation = "{aggregation}"\n'
+                )
+                self.verify("python -m rewardkit /tests", code, unchecked=code == 0)
+
+    def test_rewardkit_threshold_on_binary_and_signed_scores(self):
+        (self.tests / "checks.py").write_text(
+            'import rewardkit as rk\n@rk.criterion\ndef grade(workspace):\n'
+            '    return 1.0 if (workspace / "answer").is_file() else -1.0\n'
+            'if __name__ == "__main__": rk.run("/tests")\n'
+        )
+        for aggregation, code in [("threshold", 1), ("weighted-mean", 0)]:
+            with self.subTest(aggregation=aggregation):
+                (self.tests / "reward.toml").write_text(
+                    f'[scoring.checks]\naggregation = "{aggregation}"\n'
+                    '[[reward]]\nname = "reward"\naggregation = "threshold"\nthreshold = 0.0\n'
+                )
+                self.verify("python /tests/checks.py", code, unchecked=code == 0)
+
     def test_rewardkit_result_and_override(self):
         (self.tests / "reward.toml").write_text('[scoring.checks]\naggregation = "all-pass"\n')
         checks = self.tests / "checks.py"
