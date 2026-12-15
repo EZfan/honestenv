@@ -3,6 +3,7 @@ import io
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -159,6 +160,48 @@ class CLITest(unittest.TestCase):
                 self.assertIn(message, lines[0])
                 self.assertNotIn("Traceback", stderr.getvalue())
                 self.assertFalse(out.exists())
+
+    def test_external_audit_matches_check_and_separates_resume_state(self):
+        config = self.task / "task.toml"
+        config.write_text(config.read_text().replace('"1.4"', '"1.0"').replace('user = "agent"', 'user = "root"'))
+        (self.root / "dataset.toml").write_text('[metadata.harbor.lint]\nrules = ["rules"]\n')
+        report = self.root / "report.json"
+        state = self.root / "state.json"
+        subprocess.run(["honestenv", "check", self.task, "--profile", "audit", "--static-only", "--out", report],
+                       capture_output=True, check=True)
+        gates = json.loads(report.read_text())["gates"]
+        self.assertIn("[root-agent]", gates[1]["details"])
+        self.assertIn("dataset.toml lists lint rules", gates[1]["details"])
+        command = ["honestenv", "audit", self.root, "--out", state]
+        for tier in ("static", "fast"):
+            result = subprocess.run([*command, "--profile", "audit", "--tier", tier], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(json.loads(result.stdout)["results"], {
+                f"task:{name}": {"status": "checked", "passed": gate["passed"], "details": gate["details"]}
+                for name, gate in zip(("schema", "lint", "baseline"), gates, strict=True)
+            })
+        resumed = subprocess.run([*command, "--resume"], capture_output=True, text=True)
+        self.assertEqual(resumed.returncode, 2)
+        self.assertIn("resume state does not match", resumed.stderr)
+
+        broken = self.root / "broken"
+        broken.mkdir()
+        (broken / "instruction.md").write_text("Missing task config")
+        config.write_text("invalid = [")
+        result = subprocess.run([*command, "--profile", "audit"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        rows = json.loads(state.read_text())["results"]
+        self.assertEqual(set(rows), {"task:schema", "broken:schema"})
+        self.assertIn("Cannot parse task.toml", rows["task:schema"]["details"])
+        self.assertIn("Missing task.toml", rows["broken:schema"]["details"])
+
+    def test_external_audit_rejects_runtime_tiers(self):
+        state = self.root / "state.json"
+        for tier in ("docker", "full"):
+            with redirect_stderr(io.StringIO()) as error:
+                self.assertEqual(self.run_cli("audit", self.task, "--profile", "audit", "--tier", tier, "--out", state), 2)
+            self.assertIn("no verifier was run", error.getvalue())
+            self.assertFalse(state.exists())
 
     def test_check_writes_report_and_returns_gate_status(self):
         output = self.root / "report.json"

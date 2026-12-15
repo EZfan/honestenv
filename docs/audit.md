@@ -8,6 +8,29 @@
 
 Docker uses `--network none` by default. `--allow-network` selects `bridge`, including for dependency installation by a verifier. It is recorded in identity and case details. `--repeats` reruns the verifier after one solution run, clearing the old reward each time. Every case uses the task-declared verifier mode (Harbor defaults to shared). In separate mode the tests run in a fresh verifier container started from the task image, which after the solve script receives the solution container's `/app` copied over the image's `/app` (a file the solve script deleted but the image provides stays visible) and nothing else the solve script left behind; in shared mode they run in the solution container. Before copying tests, the runner removes `/tests`, then compares the copied files with the package. The tests integrity check compares the content of regular files, hardlinks through the content of their target, and the target path of symbolic links under `tests/`. Directories, file mode and ownership are not compared. Case details record the declared and actual modes. `judgment_changes` counts cases with differing nonmissing rewards; `runtime_anomalies` counts cases with nonzero verifier exits or missing rewards. Nonzero verifier exits retain up to the last 20 nonempty stderr lines in `details.stderr_tail`. The last 20 nonempty stdout lines of the solve script are kept in `details.solve_stdout`; this is where observation probes record their output.
 
+## External tasks
+
+Use `--profile audit` to inspect a Terminal-Bench task or a directory of tasks. Keep the state file outside the task packages.
+
+```sh
+honestenv audit path/to/tasks --profile audit --tier static --out state.json
+honestenv audit path/to/tasks --profile audit --tier fast --out state.json --resume
+```
+
+Both tiers use the schema, lint and baseline gates from `check --profile audit --static-only`. The command checks immediate child directories containing `task.toml` or `instruction.md`. A schema failure stops further gates for that task. A complete run exits 0 if all gates pass and 1 if any gate fails. Warnings alone allow exit 0. Factory requirements such as a non-root user become warnings. Invalid timeouts and malformed configuration still fail.
+
+Harbor can read settings from the nearest ancestor `dataset.toml`. The audit leaves custom dataset rules disabled and records Harbor's warning. Resume checks the manifest digest and the selected profile. Start a fresh run after changing either. The external profile defaults to a shared 3,600-second CLI deadline for directory runs. Use `--timeout-sec` to change it. The default `factory` profile keeps its 60-second deadline.
+
+The baseline follows pytest exit status, including a saved status, through shell reward branches. It parses delegated Python without running it and traces common text and JSON writes, including exception fallbacks. A detected unconditional reward of 1 fails the gate.
+
+For RewardKit, the audit groups registered criteria by Python file. It applies each file's scoring rule before combining the scores according to `reward.toml`. A reporting helper that only mentions RewardKit contributes no score. The audit recognizes `all-pass`, `required-pass`, `any-pass`, `weighted-mean`, `weighted-sum`, and `threshold`.
+
+With `any-pass`, one constant pass can guarantee a reward of 1 even when other criteria depend on the workspace. An output threshold of zero always accepts a binary score, but a weighted mean can be negative. Unsupported configurations and registrations produce an unchecked warning. Static analysis cannot establish whether the criteria test the right behavior.
+
+An unchecked delegation warning means the analyzer could not trace the grading code. An unknown shell warning means it could not resolve the control flow or reward source. Examples include inline scripts, dynamic paths and custom scoring loops.
+
+The external profile rejects `docker` and `full` with exit 2. It does not build images, run a verifier or report a task verdict for those tiers.
+
 ## Cases and labels
 
 `honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.

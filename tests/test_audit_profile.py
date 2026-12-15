@@ -15,6 +15,7 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.task = Path(self.directory.name) / "task"
+        self.tests = self.task / "tests"
         shutil.copytree(Path("tasks/reservation-window"), self.task)
 
     def check(self):
@@ -56,6 +57,21 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 result = self.check()
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("reward 1 can be followed by a non-zero exit", result.stdout)
+
+    def test_pytest_status_after_environment_setup(self):
+        for save, status, expected in (("", "$?", 0), ("rc=$?", "$rc", 0), ("true; rc=$?", "$rc", 1)):
+            with self.subTest(save=save):
+                (self.task / "tests/test.sh").write_text(
+                    "#!/bin/bash\napt-get update && apt-get install -y curl\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n"
+                    'source "$HOME/.local/bin/env"\nuvx -w pytest pytest /tests/test_outputs.py\n'
+                    f'{save}\nif [ "{status}" -eq 0 ]; then echo 1 > /logs/verifier/reward.txt; '
+                    "else echo 0 > /logs/verifier/reward.txt; fi\n"
+                )
+                result = self.check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                self.assertNotIn("warning: reward:", result.stdout)
+                if expected:
+                    self.assertIn("reward 1 after failed check", result.stdout)
 
     def test_reward_on_failed_check(self):
         (self.task / "tests/test.sh").write_text(
@@ -443,6 +459,121 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("compose", result.stdout.lower())
         self.assertNotIn("host limitation", result.stdout.lower())
+
+    def verify(self, command, exit_code, *, unchecked=False):
+        (self.tests / "test.sh").write_text("#!/bin/bash\n" + command + "\n")
+        result = self.check()
+        self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+        if exit_code:
+            self.assertIn("unconditional reward 1", result.stdout)
+        self.assertEqual("warning: reward:" in result.stdout, unchecked, result.stdout)
+
+    def test_python_reward_paths(self):
+        for body, code in [
+            ('reward.write_text("1")', 1),
+            ('score = 1\ntry: score = int(pytest.main([]) == 0)\nexcept Exception: pass\nreward.write_text(str(score))', 1),
+            ('try: pytest.main([])\nexcept Exception:\n    with reward.open("w") as f: f.write("1")', 1),
+            ('with open("/logs/verifier/reward.json", "w") as f: json.dump({"reward": 1}, f)', 1),
+            ('reward.write_text("1" if pytest.main([]) == 0 else "0")', 0),
+            ('assert pytest.main([]) == 0\nreward.write_text("1")', 0),
+            ('subprocess.run(["pytest"], check=True)\nreward.write_text("1")', 0),
+            ('reward.write_text(opaque())', 0),
+        ]:
+            with self.subTest(body=body):
+                (self.tests / "verify.py").write_text(
+                    'import pytest, json, subprocess\nfrom pathlib import Path\n'
+                    'reward = Path("/logs/verifier/reward.txt")\n' + body + '\n'
+                )
+                self.verify("python -I /tests/verify.py", code, unchecked="opaque" in body)
+
+    def test_rewardkit_aggregations(self):
+        (self.tests / "report.py").write_text('tool = {"name": "rewardkit"}\n')
+        always = '@rk.criterion\ndef always(workspace): return True\n'
+        real = '@rk.criterion\ndef real(workspace): return (workspace / "answer").is_file()\n'
+        module = "python -m rewardkit /tests"
+        script = "python /tests/checks.py"
+        for command, aggregation, criteria, code in [
+            (module, "all-pass", always, 1),
+            (script, "weighted-mean", always, 1),
+            (module, "weighted-sum", always, 1),
+            (script, "required_pass", always, 1),
+            (module, "threshold", always, 1),
+            (module, "any_pass", always + real, 1),
+            (script, "weighted_mean", always + real, 0),
+            (module, "any-pass", real, 0),
+            (module, "mean", always, 0),
+            (module, "weighted-sum", always + 'rk.always(weight=0.5)\n', 0),
+        ]:
+            with self.subTest(aggregation=aggregation, criteria=criteria):
+                (self.tests / "reward.toml").write_text(
+                    f'[scoring.checks]\naggregation = "{aggregation}"\n'
+                    f'[[reward]]\nname = "reward"\naggregation = "{aggregation}"\n'
+                )
+                (self.tests / "checks.py").write_text(
+                    'import rewardkit as rk\n' + criteria + 'if __name__ == "__main__": rk.run("/tests")\n'
+                )
+                self.verify(command, code, unchecked=code == 0)
+
+    def test_rewardkit_scoring_inputs(self):
+        always = '@rk.criterion\ndef always(workspace): return True\n'
+        real = '@rk.criterion\ndef real(workspace): return (workspace / "answer").is_file()\n'
+        builtin = 'from rewardkit import criteria\ncriteria.file_exists("/app/answer")\n'
+        wrapped = 'def graded(fn): return fn\n@graded\n' + always
+        for criteria, sibling, aggregation, code in [
+            (always, always.replace("always", "another"), "weighted-mean", 1),
+            (always, real, "weighted-mean", 0),
+            (always, real, "any-pass", 1),
+            (always + builtin, "", "weighted-mean", 0),
+            (always + builtin, "", "any-pass", 1),
+            (wrapped, "", "weighted-mean", 1),
+            (always.replace("True", "(lambda: True)()"), "", "weighted-mean", 1),
+        ]:
+            with self.subTest(criteria=criteria, sibling=sibling, aggregation=aggregation):
+                (self.tests / "checks.py").write_text("import rewardkit as rk\n" + criteria)
+                (self.tests / "more.py").write_text("import rewardkit as rk\n" + sibling if sibling else "")
+                (self.tests / "reward.toml").write_text(
+                    f'[scoring.checks]\naggregation = "{aggregation}"\n'
+                    f'[[reward]]\nname = "reward"\naggregation = "{aggregation}"\n'
+                )
+                self.verify("python -m rewardkit /tests", code, unchecked=code == 0)
+
+    def test_rewardkit_threshold_on_binary_and_signed_scores(self):
+        (self.tests / "checks.py").write_text(
+            'import rewardkit as rk\n@rk.criterion\ndef grade(workspace):\n'
+            '    return 1.0 if (workspace / "answer").is_file() else -1.0\n'
+            'if __name__ == "__main__": rk.run("/tests")\n'
+        )
+        for aggregation, code in [("threshold", 1), ("weighted-mean", 0)]:
+            with self.subTest(aggregation=aggregation):
+                (self.tests / "reward.toml").write_text(
+                    f'[scoring.checks]\naggregation = "{aggregation}"\n'
+                    '[[reward]]\nname = "reward"\naggregation = "threshold"\nthreshold = 0.0\n'
+                )
+                self.verify("python /tests/checks.py", code, unchecked=code == 0)
+
+    def test_rewardkit_result_and_override(self):
+        (self.tests / "reward.toml").write_text('[scoring.checks]\naggregation = "all-pass"\n')
+        checks = self.tests / "checks.py"
+        checks.write_text(
+            'import rewardkit as rk\nfrom pathlib import Path\n'
+            '@rk.criterion\ndef grade(workspace): return (workspace / "answer").read_text() == "42"\n'
+            'if __name__ == "__main__":\n'
+            '    scores = rk.run("/tests")\n'
+            '    Path("/logs/verifier/reward.txt").write_text(str(int(scores["reward"])))\n'
+        )
+        self.verify("python /tests/checks.py", 0)
+        report = self.tests / "report.py"
+        report.write_text(
+            'import json\nfrom pathlib import Path\nlogs = Path("/logs/verifier")\n'
+            'reward = json.loads((logs / "reward.json").read_text())["reward"]\n'
+            '(logs / "reward.txt").write_text(str(reward))\n'
+        )
+        command = "set -e\npython -I -m rewardkit /tests\npython /tests/report.py"
+        self.verify(command, 0)
+        report.write_text(report.read_text().replace("str(reward)", '"1"'))
+        self.verify(command, 1)
+        checks.write_text('import rewardkit as rk\n@rk.criterion\ndef grade(workspace): return True\n')
+        self.verify("python -m rewardkit /tests", 1)
 
 
 if __name__ == "__main__":

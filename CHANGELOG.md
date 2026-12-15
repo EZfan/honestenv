@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Support `honestenv audit --profile audit` for external tasks and directories in the static and fast tiers. Both audit-profile commands now trace common pytest, delegated Python and RewardKit reward paths.
+
 - Add `honestenv check --profile audit` for external Harbor tasks and task folders. It reports factory policy gaps as warnings and fails on integrity errors.
 
 - Add a screening protocol and outcome view for trials ([#112](https://github.com/EZfan/honestenv/pull/112)).
