@@ -15,6 +15,7 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.task = Path(self.directory.name) / "task"
+        self.tests = self.task / "tests"
         shutil.copytree(Path("tasks/reservation-window"), self.task)
 
     def check(self):
@@ -56,6 +57,21 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 result = self.check()
                 self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertIn("reward 1 can be followed by a non-zero exit", result.stdout)
+
+    def test_pytest_status_after_environment_setup(self):
+        for save, status, expected in (("", "$?", 0), ("rc=$?", "$rc", 0), ("true; rc=$?", "$rc", 1)):
+            with self.subTest(save=save):
+                (self.task / "tests/test.sh").write_text(
+                    "#!/bin/bash\napt-get update && apt-get install -y curl\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n"
+                    'source "$HOME/.local/bin/env"\nuvx -w pytest pytest /tests/test_outputs.py\n'
+                    f'{save}\nif [ "{status}" -eq 0 ]; then echo 1 > /logs/verifier/reward.txt; '
+                    "else echo 0 > /logs/verifier/reward.txt; fi\n"
+                )
+                result = self.check()
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+                self.assertNotIn("warning: reward:", result.stdout)
+                if expected:
+                    self.assertIn("reward 1 after failed check", result.stdout)
 
     def test_reward_on_failed_check(self):
         (self.task / "tests/test.sh").write_text(
@@ -443,6 +459,56 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("compose", result.stdout.lower())
         self.assertNotIn("host limitation", result.stdout.lower())
+
+    def verify(self, command, exit_code, *, unchecked=False):
+        (self.tests / "test.sh").write_text("#!/bin/bash\n" + command + "\n")
+        result = self.check()
+        self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+        if exit_code:
+            self.assertIn("unconditional reward 1", result.stdout)
+        self.assertEqual("warning: reward:" in result.stdout, unchecked, result.stdout)
+
+    def test_python_reward_paths(self):
+        for body, code in [
+            ('reward.write_text("1")', 1),
+            ('score = 1\ntry: score = int(pytest.main([]) == 0)\nexcept Exception: pass\nreward.write_text(str(score))', 1),
+            ('try: pytest.main([])\nexcept Exception:\n    with reward.open("w") as f: f.write("1")', 1),
+            ('with open("/logs/verifier/reward.json", "w") as f: json.dump({"reward": 1}, f)', 1),
+            ('reward.write_text("1" if pytest.main([]) == 0 else "0")', 0),
+            ('assert pytest.main([]) == 0\nreward.write_text("1")', 0),
+            ('subprocess.run(["pytest"], check=True)\nreward.write_text("1")', 0),
+            ('reward.write_text(opaque())', 0),
+        ]:
+            with self.subTest(body=body):
+                (self.tests / "verify.py").write_text(
+                    'import pytest, json, subprocess\nfrom pathlib import Path\n'
+                    'reward = Path("/logs/verifier/reward.txt")\n' + body + '\n'
+                )
+                self.verify("python -I /tests/verify.py", code, unchecked="opaque" in body)
+
+    def test_rewardkit_result_and_override(self):
+        (self.tests / "reward.toml").write_text('[scoring.checks]\naggregation = "all-pass"\n')
+        checks = self.tests / "checks.py"
+        checks.write_text(
+            'import rewardkit as rk\nfrom pathlib import Path\n'
+            '@rk.criterion\ndef grade(workspace): return (workspace / "answer").read_text() == "42"\n'
+            'if __name__ == "__main__":\n'
+            '    scores = rk.run("/tests")\n'
+            '    Path("/logs/verifier/reward.txt").write_text(str(int(scores["reward"])))\n'
+        )
+        self.verify("python /tests/checks.py", 0)
+        report = self.tests / "report.py"
+        report.write_text(
+            'import json\nfrom pathlib import Path\nlogs = Path("/logs/verifier")\n'
+            'reward = json.loads((logs / "reward.json").read_text())["reward"]\n'
+            '(logs / "reward.txt").write_text(str(reward))\n'
+        )
+        command = "set -e\npython -I -m rewardkit /tests\npython /tests/report.py"
+        self.verify(command, 0)
+        report.write_text(report.read_text().replace("str(reward)", '"1"'))
+        self.verify(command, 1)
+        checks.write_text('import rewardkit as rk\n@rk.criterion\ndef grade(workspace): return True\n')
+        self.verify("python -m rewardkit /tests", 1)
 
 
 if __name__ == "__main__":

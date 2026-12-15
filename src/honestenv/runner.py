@@ -16,7 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import __version__
-from .gates.schema import check_schema
+from .gates.audit_profile import check_audit_baseline, check_audit_lint
+from .gates.schema import check_audit_schema, check_schema
 from .gates.lint import check_lint
 from .gates.baseline import check_baseline
 from .package import load, content_hash
@@ -25,12 +26,34 @@ from .mutations import mutations
 from .profile import profile_identity
 from .variants import variants
 from .labels import apply_labels
+from .types import GateReport, TaskPackage
 
 
-def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1,
+def audit_children(root: Path) -> list[Path]:
+    if not root.is_dir() or (root / "task.toml").exists():
+        return []
+    return [
+        path for path in sorted(root.iterdir()) if path.is_dir()
+        and ((path / "task.toml").exists() or (path / "instruction.md").is_file())
+    ]
+
+
+def load_audit_task(path: Path) -> tuple[TaskPackage, GateReport]:
+    try:
+        package = load(path)
+    except (OSError, ValueError) as error:
+        return TaskPackage(path.absolute(), ""), GateReport("schema", False, f"integrity: {error}")
+    return package, check_audit_schema(package)
+
+
+def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1, profile: str = 'factory',
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
           budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False, plugins: tuple = ()) -> dict:
+    if profile not in ('factory', 'audit'):
+        raise ValueError('invalid audit profile')
     if tier in ('docker', 'full'):
+        if profile == 'audit':
+            raise ValueError('--profile audit supports only static and fast tiers; no verifier was run')
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
                              timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network, plugins=plugins)
     if plugins:
@@ -39,19 +62,39 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
         raise ValueError('invalid audit budget or tier')
-    if (task_dir / 'task.toml').is_file():
-        task_dirs = [task_dir]
-    elif task_dir.is_dir():
-        task_dirs = sorted(path for path in task_dir.iterdir() if path.is_dir() and (path / 'task.toml').is_file())
+    if profile == 'audit':
+        task_dirs = audit_children(task_dir) or [task_dir]
+        loaded = [load_audit_task(path) for path in task_dirs]
+        packages = [package for package, _ in loaded]
+        schemas = {package.root: schema for package, schema in loaded}
+        checks = {'schema': lambda package: schemas[package.root], 'lint': check_audit_lint,
+                  'baseline': check_audit_baseline}
     else:
-        task_dirs = []
-    if not task_dirs:
-        raise ValueError('no task packages found')
-    packages = [load(path) for path in task_dirs]
-    if any(state_path.resolve().is_relative_to(package.root) for package in packages):
+        if (task_dir / 'task.toml').is_file():
+            task_dirs = [task_dir]
+        elif task_dir.is_dir():
+            task_dirs = sorted(path for path in task_dir.iterdir() if path.is_dir() and (path / 'task.toml').is_file())
+        else:
+            task_dirs = []
+        if not task_dirs:
+            raise ValueError('no task packages found')
+        packages = [load(path) for path in task_dirs]
+        checks = {'schema': check_schema, 'lint': check_lint, 'baseline': check_baseline}
+    if any(state_path.resolve().is_relative_to(package.root.resolve()) for package in packages):
         raise ValueError('output state must be outside audited packages')
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
                 'tier': tier, 'version': __version__, 'plan_version': '2', 'profile': profile_identity()}
+    if profile == 'audit':
+        identity['check_profile'] = profile
+        manifests = set()
+        for package in packages:
+            for parent in package.root.parents:
+                manifest = parent / 'dataset.toml'
+                if manifest.is_file():
+                    manifests.add(manifest)
+                    break
+        identity['datasets'] = {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+                                for path in sorted(manifests)}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
     if resume and state_path.exists():
@@ -76,8 +119,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
             if os.path.exists(temporary):
                 os.unlink(temporary)
 
-    checks = {'schema': check_schema, 'lint': check_lint, 'baseline': check_baseline}
-    plan = [(f'{package.root.name}:{name}', package, name) for package in packages for name in checks]
+    plan = [(f'{package.root.name}:{name}', package, name) for package in packages for name in checks
+            if profile == 'factory' or name == 'schema' or schemas[package.root].passed]
     valid_keys = {key for key, _, _ in plan}
     state['results'] = {key: value for key, value in state['results'].items() if key in valid_keys}
     deadline = time.monotonic() + timeout_sec
@@ -93,7 +136,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
             if remaining <= 0:
                 break
             if name == 'lint':
-                futures[pool.submit(lambda package=package: check_lint(package, timeout=max(0.001, deadline - time.monotonic())))] = case_key
+                futures[pool.submit(lambda package=package: checks['lint'](package, timeout=max(0.001, deadline - time.monotonic())))] = case_key
             else:
                 futures[pool.submit(checks[name], package)] = case_key
         try:
@@ -114,7 +157,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
         for package in packages:
-            if content_hash(package) != package.content_hash:
+            if package.content_hash and content_hash(package) != package.content_hash:
                 state['results'][f'{package.root.name}:integrity'] = {'status': 'error', 'reason': 'task content changed'}
         state['complete'] = all(case_key in state['results'] for case_key, _, _ in plan)
         save()

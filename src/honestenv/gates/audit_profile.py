@@ -4,6 +4,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import time
 import tomllib
 from dataclasses import dataclass, replace
 from fnmatch import fnmatchcase
@@ -13,6 +14,7 @@ from pathlib import Path
 from .. import harbor_cli
 from ..types import GateReport, TaskPackage
 from .baseline import nondeterministic_material, policy_findings
+from .python_verifier import delegated_reward
 
 
 def _report(name, failures, warnings):
@@ -21,7 +23,11 @@ def _report(name, failures, warnings):
     return GateReport(name, not failures, "; ".join(details) or "Audit checks passed")
 
 
-def _validate_compose(root: Path, failures, warnings) -> bool:
+def _remaining(deadline):
+    return max(0.001, deadline - time.monotonic()) if deadline is not None else None
+
+
+def _validate_compose(root: Path, failures, warnings, deadline) -> bool:
     files = [root / "environment/docker-compose.yaml", root / "tests/docker-compose.yaml"]
     files.extend(root.glob("steps/*/tests/docker-compose.yaml"))
     files = [path for path in files if path.is_file()]
@@ -38,7 +44,7 @@ def _validate_compose(root: Path, failures, warnings) -> bool:
     contexts = _compose_contexts(TaskConfig.model_validate(config), TaskPaths(root))
     probe = subprocess.run(
         ["docker", "compose", "config", "--no-env-resolution", "--help"],
-        capture_output=True, text=True, timeout=30,
+        capture_output=True, text=True, timeout=min(30, _remaining(deadline) or 30),
     )
     unsupported = "unknown flag: --no-env-resolution" in probe.stderr
     for path in files:
@@ -54,7 +60,7 @@ def _validate_compose(root: Path, failures, warnings) -> bool:
             except ComposeLoadError as error:
                 failures.append(f"compose: {error}")
                 return False
-            result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=30)
+            result = subprocess.run(command, capture_output=True, text=True, env=env, timeout=min(30, _remaining(deadline) or 30))
             if result.returncode:
                 failures.append(f"compose: invalid merged configuration for {path.relative_to(root)}")
                 return False
@@ -63,14 +69,15 @@ def _validate_compose(root: Path, failures, warnings) -> bool:
     return unsupported
 
 
-def check_audit_lint(package: TaskPackage) -> GateReport:
+def check_audit_lint(package: TaskPackage, timeout: float | None = None) -> GateReport:
+    deadline = time.monotonic() + timeout if timeout is not None else None
     warnings = []
     failures = []
     try:
-        host_limitation = _validate_compose(package.root, failures, warnings)
+        host_limitation = _validate_compose(package.root, failures, warnings, deadline)
         for extended in (False, True):
             label = "Harbor extend-all" if extended else "Harbor default"
-            result = harbor_cli.lint(package.root, extend_select_all=extended)
+            result = harbor_cli.lint(package.root, extend_select_all=extended, timeout=_remaining(deadline))
             output = (result.stdout + "\n" + result.stderr).strip()
             lines = result.stdout.splitlines()
             diagnostics = []
@@ -93,7 +100,11 @@ def check_audit_lint(package: TaskPackage) -> GateReport:
                 target.append(f"{label}: {line}")
     except ValueError:
         failures.append("compose: invalid Harbor task configuration")
-    except (OSError, subprocess.TimeoutExpired, ImportError) as error:
+    except subprocess.TimeoutExpired as error:
+        if deadline is not None:
+            raise
+        failures.append(f"lint process failed: {error}")
+    except (OSError, ImportError) as error:
         failures.append(f"lint process failed: {error}")
     return _report("lint", failures, warnings)
 
@@ -296,10 +307,12 @@ class _Path:
     exit_trap: str = ""
     reward_failure: str | None = None
     check: bool | None = None
+    grading_source: str | None = None
+    unknown_status: bool = False
     reward: str | None = None
     argument: str | None = None
     errexit: bool = False
-    saved: tuple[str, bool] | None = None
+    saved: tuple[str, bool, bool | None, str | None] | None = None
     predicate: tuple[tuple[str, ...], bool] | None = None
     control: str | None = None
     explicit_failure: bool = False
@@ -329,6 +342,7 @@ class _Path:
         else:
             variables[name] = value
         return replace(self, variables=frozenset(variables.items()),
+                       saved=None if self.saved and self.saved[0] == name else self.saved,
                        hashed=frozenset() if name == "PATH" else self.hashed)
 
     def assignment(self, word, *, local=False):
@@ -536,7 +550,7 @@ class _RewardAnalysis:
         self.substitutions = []
         self.loop_values = {}
         self.unknown = False
-        self.delegated = False
+        self.delegated = set()
         self.wrote = False
         self.steps = 0
 
@@ -702,6 +716,7 @@ class _RewardAnalysis:
             children = self.block(body, {initial}, condition=tested)
             for child in (result for p in children for result in self.trap(p, p.exit_trap)):
                 result.add(replace(path, success=child.success, check=child.check,
+                                   grading_source=child.grading_source, unknown_status=child.unknown_status,
                                    reward=child.reward, reward_failure=child.reward_failure,
                                    exit_code=child.exit_code, files=child.files,
                                    capture_buffer=path.capture_buffer if capture else child.capture_buffer,
@@ -969,10 +984,7 @@ class _RewardAnalysis:
         elif "$" in name and "=" not in name:
             path = path.assign("PWD")
         if name.endswith("=$?"):
-            path = replace(path, saved=(name[:-3], path.success))
-        elif re.fullmatch(r"\w+=\d+", name):
-            variable, value = name.split("=")
-            path = replace(path, saved=(variable, value == "0"))
+            path = replace(path, saved=(name[:-3], path.success, path.check, path.grading_source))
         if name in ("exit", "false"):
             status = args[0] if args and name == "exit" else ("1" if name == "false" else "$?")
             success = self.status(status, path)
@@ -1011,17 +1023,22 @@ class _RewardAnalysis:
         if name in ("[", "[[", "test"):
             args = [self.loop_values.get(arg, arg) for arg in args]
             return self.test(args if name == "test" else args[:-1], path)
-        if name in ("eval", "source", ".") or "$(" in name:
+        if name in ("source", ".") and args and args[0].endswith(("/bin/env", "/bin/activate")):
+            path = replace(path, unknown_status=True)
+        elif name in ("eval", "source", ".") or "$(" in name:
             self.unknown = True
-        command = " ".join(words)
+        command = " ".join((path.resolve(word) or word) if "$" in word else word for word in words[start:])
         verifier = re.search(
             r"\bpytest\b|(?:/tests/|\b(?:verify|checks|test_)\w*)[\w./-]*\.(?:py|mjs|js)\b|\brewardkit\b",
             command, re.I,
         )
         executable = re.search(r"(?:^|[ /])(?:pytest|python[\d.]*|node|rewardkit|[\w.-]+\.py)(?: |$)", command)
         delegated = verifier and executable and name not in ("trap", "rm", "chmod", "cp")
+        source = None
         if delegated:
-            self.delegated = True
+            path, source = self.inspect_verifier(words[start:], path)
+            if source == "setup":
+                return {replace(path, success=True)}
         elif not assignments:
             path = self.pipeline(words, path, path.stdin)
             if path.exit_code is not None:
@@ -1031,11 +1048,57 @@ class _RewardAnalysis:
                         for ok in (True, False) if tested or ok or not path.errexit}
         if not delegated and not (tested and re.search(r"\b(?:python[\d.]*|grep|cmp|diff|verify|check)\b", name)):
             if tested and name not in ("true", ":", "set") and "=" not in name:
-                self.unknown = True
-                return {replace(path, success=ok, check=path.check if path.check is not None else True)
+                return {replace(path, success=ok, unknown_status=True, check=path.check if path.check is not None else True)
                         for ok in (True, False)}
             return {replace(path, success=True)}
-        return {replace(path, success=ok, check=ok) for ok in (True, False) if ok or tested or not path.errexit}
+        return {replace(path, success=ok, check=ok, unknown_status=False, grading_source=source if ok else None)
+                for ok in (True, False) if ok or tested or not path.errexit}
+
+    def inspect_verifier(self, words, path):
+        result, source = self.grading_source(words, path)
+        self.delegated.add(result)
+        if result == "unconditional" and path.grading_source != "pytest":
+            path = replace(path, reward_failure="reward: unconditional reward 1 write in delegated verifier")
+        return path, source
+
+    def grading_source(self, words, path):
+        command, _, _ = _redirects(words, path)
+        if not command:
+            return "unknown", None
+        if os.path.basename(command[0]) == "env":
+            command = command[1:]
+            command = command[_command_start(command):]
+        if command and os.path.basename(command[0]) == "uv" and command[1:2] == ["run"]:
+            command = command[2:]
+        if not command:
+            return "unknown", None
+        program, *arguments = command
+        program = path.resolve(program) or program
+        if re.fullmatch(r"python[\d.]*", os.path.basename(program)):
+            while arguments and re.fullmatch(r"-[BIOSsuE]+", arguments[0]):
+                arguments = arguments[1:]
+            if arguments[:1] == ["-m"]:
+                arguments = arguments[1:]
+            if not arguments:
+                return "unknown", None
+            program, *arguments = arguments
+        executable = os.path.basename(program)
+        if executable == "pytest" or executable in ("uvx", "uv") and "pytest" in arguments:
+            return "absent", "pytest"
+        if executable == "rewardkit" and arguments:
+            argument = path.resolve(arguments[0])
+            if argument:
+                directory = path.absolute(argument)
+                if directory == "/tests" or directory.startswith("/tests/"):
+                    target = None if directory == "/tests" else self.packaged(directory)
+                    result = delegated_reward(self.root, target)
+                    return result, "rewardkit" if result == "conditional" else None
+        script = path.resolve(program)
+        if script and script.endswith(".py") and path.absolute(script).startswith("/tests/"):
+            target = self.packaged(path.absolute(script))
+            result = delegated_reward(self.root, target, rewardkit_output=path.grading_source == "rewardkit")
+            return result, "setup" if result == "empty" else None
+        return "unknown", None
 
     def packaged(self, absolute):
         target = self.root / absolute.lstrip("/")
@@ -1191,6 +1254,7 @@ class _RewardAnalysis:
 
     def pipeline(self, words, path, stdin):
         status = 0
+        piped = "|" in words
         while words:
             self.steps += 1
             if self.steps > 10000:
@@ -1213,6 +1277,8 @@ class _RewardAnalysis:
                 environment = environment.assignment(word)
             if command[start] == "command" and start + 1 < len(command) and not command[start+1].startswith("-"):
                 start += 1
+            if piped and any(word.endswith(".py") for word in command[start:]):
+                path, _ = self.inspect_verifier(command[start:], path)
             name = self.command_path(command[start], environment)
             args = [path.resolve(word, output=True) for word in command[start+1:]]
             if name == "yes" and words[:1] == ["head"] and destination is None and None not in args:
@@ -1277,6 +1343,8 @@ class _RewardAnalysis:
         path = replace(path, files=frozenset(files.items()))
         if not _reward_path(destination):
             return path
+        if path.unknown_status:
+            self.unknown = True
         failure = None
         try:
             one = value is not None and float(value) == 1
@@ -1309,10 +1377,13 @@ class _RewardAnalysis:
             if None not in values and (right != "0" or "$" not in left):
                 return {replace(path, success=(values[0] == values[1]) == equal)}
             if right == "0":
+                if path.saved and left.strip("${}") == path.saved[0]:
+                    _, success, check, source = path.saved
+                    return {replace(path, success=success == equal, check=success and check, grading_source=source)}
                 success = self.status(left, path)
                 if success is None:
                     self.unknown = True
-                return {replace(path, success=ok == equal, check=ok if left != "$?" else ok and path.check)
+                return {replace(path, success=ok == equal, check=ok and path.check if success is not None else ok)
                         for ok in (True, False) if success is None or success == ok}
         predicate = tuple(args)
         if path.predicate and path.predicate[0] == predicate:
@@ -1330,6 +1401,9 @@ class _RewardAnalysis:
             return int(value) == 0
         if path.saved and value.strip("${}") == path.saved[0]:
             return path.saved[1]
+        resolved = path.resolve(value)
+        if resolved is not None and resolved.isdecimal():
+            return int(resolved) == 0
         return None
 
 
@@ -1357,6 +1431,6 @@ def _reward_failures(script, warnings, root, workdir):
         analysis.unknown = True
     if analysis.unknown or not (analysis.wrote or analysis.delegated):
         warnings.append("reward: unknown shell control flow or reward source")
-    elif analysis.delegated and not analysis.wrote:
+    elif "unknown" in analysis.delegated or (not analysis.wrote and analysis.delegated <= {"absent", "empty"}):
         warnings.append("reward: delegated verifier, grading logic unchecked")
     return list(dict.fromkeys(analysis.failures))
