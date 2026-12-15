@@ -21,7 +21,9 @@ Both tiers use the schema, lint and baseline gates from `check --profile audit -
 
 Harbor can read settings from the nearest ancestor `dataset.toml`. The audit leaves custom dataset rules disabled and records Harbor's warning. Resume checks the manifest digest and the selected profile. Start a fresh run after changing either. The external profile defaults to a shared 3,600-second CLI deadline for directory runs. Use `--timeout-sec` to change it. The default `factory` profile keeps its 60-second deadline.
 
-The baseline follows pytest exit status, including a saved status, through shell reward branches. It parses delegated Python without running it and traces common text and JSON writes, including exception fallbacks. For RewardKit it checks the all-pass aggregation in `reward.toml`, looks for criteria in `checks.py` and follows common conversions of scores to reward files. A detected unconditional reward of 1 fails the gate. Static analysis cannot establish whether the criteria test the right behavior.
+The baseline follows pytest exit status, including a saved status, through shell reward branches. It parses delegated Python without running it and traces common text and JSON writes, including exception fallbacks. A detected unconditional reward of 1 fails the gate.
+
+For RewardKit, the audit checks criteria in `checks.py` and applies the scoring and output rules in `reward.toml`. It recognizes `all-pass`, `required-pass`, `any-pass`, `weighted-mean`, `weighted-sum` with nonnegative weights, and `threshold`. With `any-pass`, one constant pass can guarantee a reward of 1 even when other criteria depend on the workspace. Unsupported configurations and registrations produce an unchecked warning. Static analysis cannot establish whether the criteria test the right behavior.
 
 An unchecked delegation warning means the analyzer could not trace the grading code. An unknown shell warning means it could not resolve the control flow or reward source. Examples include inline scripts, dynamic paths and custom scoring loops.
 

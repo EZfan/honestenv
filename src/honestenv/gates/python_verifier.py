@@ -2,6 +2,7 @@
 
 import ast
 import json
+import math
 import tomllib
 from enum import Enum, auto
 from pathlib import Path
@@ -245,6 +246,76 @@ def _choice(condition, yes, no):
     return None
 
 
+def _rewardkit_imports(nodes):
+    imports = {}
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            names = (alias for alias in node.names if alias.name.split('.')[0] == 'rewardkit')
+            for alias in names:
+                imports[alias.asname or 'rewardkit'] = alias.name if alias.asname else 'rewardkit'
+        elif (isinstance(node, ast.ImportFrom) and node.level == 0
+              and node.module.split('.')[0] == 'rewardkit'):
+            for alias in node.names:
+                imports[alias.asname or alias.name] = f'{node.module}.{alias.name}'
+    return imports
+
+
+def _imported_name(node, imports):
+    if isinstance(node, ast.Attribute):
+        base = _imported_name(node.value, imports)
+        return f'{base}.{node.attr}' if base else ''
+    return imports.get(_name(node), '')
+
+
+def _criterion_name(node, imports):
+    node = node.func if isinstance(node, ast.Call) else node
+    return (_imported_name(node, imports) in ('rewardkit.criterion', 'rewardkit.session.criterion')
+            or _name(node) == 'criterion' or _name(node).endswith('_criterion'))
+
+
+def _rewardkit_number(value):
+    if isinstance(value, (str, int, float)):
+        value = float(value)
+        if math.isfinite(value):
+            return value
+    raise ValueError('Invalid RewardKit number')
+
+
+def _rewardkit_rule(rule, *, output=False):
+    keys = {'aggregation', 'threshold', 'name', 'weights'} if output else {'aggregation', 'threshold'}
+    if not isinstance(rule, dict) or set(rule) - keys:
+        raise ValueError('Unsupported RewardKit scoring rule')
+    aggregation = rule.get('aggregation', 'weighted-mean')
+    if aggregation not in ('all-pass', 'all_pass', 'any-pass', 'any_pass', 'required-pass',
+                            'required_pass', 'weighted-mean', 'weighted_mean', 'weighted-sum', 'threshold'):
+        raise ValueError('Invalid RewardKit aggregation')
+    return aggregation.replace('_', '-'), _rewardkit_number(rule.get('threshold', 0.5))
+
+
+def _rewardkit_aggregate(scores, rule):
+    aggregation, threshold = rule
+    if any(weight < 0 for _, weight in scores):
+        raise ValueError('Invalid RewardKit weight')
+    values = [value for value, _ in scores]
+    if aggregation == 'any-pass' and any(isinstance(value, float) and value >= 1 for value in values):
+        return 1.0
+    if None in values or _Result.PASS in values:
+        if aggregation == 'all-pass':
+            return 0.0 if any(isinstance(value, float) and value < 1 for value in values) else _Result.PASS
+        return None
+    if aggregation in ('all-pass', 'required-pass'):
+        return float(all(value >= 1 for value in values))
+    if aggregation == 'any-pass':
+        return 0.0
+    total = sum(value * weight for value, weight in scores)
+    if aggregation != 'weighted-sum':
+        weight = sum(weight for _, weight in scores)
+        total = total / weight if weight else 0.0
+    if not math.isfinite(total):
+        raise ValueError('Invalid RewardKit aggregate')
+    return float(total >= threshold) if aggregation == 'threshold' else total
+
+
 class _PythonRewards:
     def __init__(self, directory, rewardkit_output):
         self.directory = directory
@@ -255,38 +326,145 @@ class _PythonRewards:
         self.steps = 0
 
     def rewardkit(self):
-        config = self.directory / 'reward.toml'
-        checks = self.directory / 'checks.py'
-        if config.is_symlink() or checks.is_symlink() or not config.is_file() or not checks.is_file():
-            self.writes.add('unknown')
-            return None
         try:
-            with config.open('rb') as stream:
-                spec = tomllib.load(stream)
-            tree = ast.parse(checks.read_bytes())
-        except (OSError, ValueError, SyntaxError):
-            self.writes.add('unknown')
-            return None
-        scoring = spec.get('scoring')
-        rewards = spec.get('reward', [])
-        if (not isinstance(scoring, dict) or not isinstance(rewards, list)
-                or not isinstance(scoring.get('checks'), dict)
-                or any(not isinstance(rule, dict) or rule.get('aggregation') != 'all-pass'
-                       for rule in [scoring['checks'], *rewards])):
-            self.writes.add('unknown')
-            return None
-        criteria = [fn for fn in tree.body if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
-                    if any(_name(d.func if isinstance(d, ast.Call) else d).endswith('criterion')
-                           for d in fn.decorator_list)]
-        if not criteria:
-            self.writes.add('unknown')
-            return None
-        if all(self.constant_pass(fn) for fn in criteria):
+            reward = self.rewardkit_score()
+        except (OSError, ValueError, SyntaxError, OverflowError):
+            reward = None
+        if isinstance(reward, float) and round(reward, 4) == 1:
             self.writes.add('unconditional')
-        self.writes.add('conditional')
+        elif reward is _Result.PASS:
+            self.writes.add('conditional')
+        else:
+            self.writes.add('unknown')
+            return None
         return _Result.SCORES
 
-    def constant_pass(self, function):
+    def rewardkit_score(self):
+        config = self.directory / 'reward.toml'
+        checks = self.directory / 'checks.py'
+        if config.is_symlink() or checks.is_symlink() or not checks.is_file():
+            return None
+        spec = tomllib.loads(config.read_text(encoding='utf-8')) if config.exists() else {}
+        scoring = spec.get('scoring', {})
+        rewards = spec.get('reward', [])
+        if (set(spec) - {'scoring', 'reward'} or not isinstance(scoring, dict)
+                or set(scoring) - {'checks'} or not isinstance(rewards, list) or len(rewards) > 1):
+            return None
+        rule = _rewardkit_rule(scoring.get('checks', {}))
+        output = rewards[0] if rewards else {'name': 'reward'}
+        output_rule = _rewardkit_rule(output, output=True)
+        weights = output.get('weights', {})
+        if output.get('name') != 'reward' or not isinstance(weights, dict) or set(weights) - {'checks'}:
+            return None
+        weight = _rewardkit_number(weights.get('checks', 1.0))
+        if self.other_rewardkit_inputs(checks, config):
+            return None
+        tree = ast.parse(checks.read_bytes())
+        scores = self.rewardkit_criteria(tree, rule[0] == 'all-pass')
+        if not scores:
+            return None
+        value = _rewardkit_aggregate(scores, rule)
+        if value is None:
+            return None
+        if value is _Result.PASS and output_rule[0] == 'weighted-mean' and weight > 0:
+            return value
+        return _rewardkit_aggregate([(value, weight)], output_rule)
+
+    def other_rewardkit_inputs(self, checks, config):
+        for directory, subdirs, filenames in self.directory.walk():
+            subdirs[:] = [name for name in subdirs if not name.startswith(('.', '__'))]
+            for filename in filenames:
+                path = directory / filename
+                if path in (config, checks) or path.suffix not in ('.py', '.toml'):
+                    continue
+                if path.is_symlink():
+                    return True
+                if path.suffix == '.toml':
+                    raw = tomllib.loads(path.read_text(encoding='utf-8'))
+                    if {'judge', 'criterion'} & raw.keys() or filename == 'reward.toml':
+                        return True
+                    continue
+                tree = ast.parse(path.read_bytes())
+                imports = _rewardkit_imports(ast.walk(tree))
+                uses = {_imported_name(node, imports) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+                if imports and not (set(imports.values()) <= {'rewardkit', 'rewardkit.run'}
+                                    and ('rewardkit.run' in imports.values() or uses - {''} == {'rewardkit.run'})):
+                    return True
+                for node in ast.walk(tree):
+                    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        if any(_criterion_name(d, imports) for d in node.decorator_list):
+                            return True
+                    if isinstance(node, ast.Call) and (_criterion_name(node, imports)
+                            or isinstance(node.func, ast.Attribute) and _name(node.func.value) == 'criteria'):
+                        return True
+        return False
+
+    def rewardkit_criteria(self, tree, all_pass):
+        imports = _rewardkit_imports(tree.body)
+        functions = {}
+        automatic = {}
+        decorators = set()
+        for fn in ast.walk(tree):
+            if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            criteria = [d for d in fn.decorator_list if _criterion_name(d, imports)]
+            if not criteria:
+                continue
+            if fn not in tree.body or fn.name in functions or isinstance(fn, ast.AsyncFunctionDef):
+                return []
+            decorator = criteria[0]
+            decorators.add(decorator)
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            direct = _imported_name(target, imports) in ('rewardkit.criterion', 'rewardkit.session.criterion')
+            if not direct and not (all_pass and imports and _name(target).endswith('_criterion')):
+                return []
+            options = {kw.arg: kw.value for kw in decorator.keywords} if isinstance(decorator, ast.Call) else {}
+            if (isinstance(decorator, ast.Call) and decorator.args or set(options) - {'description', 'shared'}
+                    or any(not isinstance(option, ast.Constant) for option in options.values())
+                    or 'shared' in options and type(options['shared'].value) is not bool
+                    or 'description' in options and not isinstance(options['description'].value, str)):
+                return []
+            args = fn.args
+            if not args.args or args.posonlyargs or args.vararg or args.kwarg or args.kwonlyargs:
+                return []
+            value = self.criterion_value(fn)
+            if (not direct or len(fn.decorator_list) != 1) and (value is not None or not all_pass):
+                return []
+            parameters = [arg.arg for arg in args.args[1:]]
+            functions[fn.name] = value, parameters
+            if not parameters and ('shared' not in options or not options['shared'].value):
+                automatic[fn.name] = (value, 1.0)
+
+        registrations = []
+        statements = {stmt.value for stmt in tree.body if isinstance(stmt, ast.Expr)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and _imported_name(node.value, imports).startswith('rewardkit'):
+                return []
+            if not isinstance(node, ast.Call) or node in decorators:
+                continue
+            qualified = _imported_name(node.func, imports)
+            if not qualified.startswith('rewardkit.') or qualified in (
+                    'rewardkit.run', 'rewardkit.Worker', 'rewardkit.WorkerError', 'rewardkit.WorkerSetupError'):
+                continue
+            if qualified == 'rewardkit.criterion' and all_pass and all(v is None for v, _ in functions.values()):
+                continue
+            name = _name(node.func)
+            if name not in functions:
+                return []
+            value, parameters = functions[name]
+            if all_pass and value is None:
+                registrations.append((None, 1.0))
+                continue
+            options = {kw.arg: kw.value for kw in node.keywords}
+            if (node not in statements or len(node.args) > len(parameters)
+                    or set(options) - {'weight', 'name', 'isolated'} != set(parameters[len(node.args):])):
+                return []
+            weight = _rewardkit_number(ast.literal_eval(options['weight'])) if 'weight' in options else 1.0
+            automatic.pop(name, None)
+            registrations.append((value, weight))
+        return [*automatic.values(), *registrations]
+
+    def criterion_value(self, function):
         env = {}
         for stmt in function.body:
             if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant):
@@ -296,12 +474,18 @@ class _PythonRewards:
             elif isinstance(stmt, ast.Return):
                 result = stmt.value
                 if isinstance(result, ast.Dict):
-                    result = next((v for k, v in zip(result.keys, result.values)
-                                   if isinstance(k, ast.Constant) and k.value == 'score'), None)
-                return _one(self.value(result, env))
+                    fields = {key.value: value for key, value in zip(result.keys, result.values)
+                              if isinstance(key, ast.Constant)}
+                    if len(fields) != len(result.keys) or fields.keys() - {'score', 'reasoning', 'confidence', 'model'}:
+                        raise ValueError('Unsupported RewardKit result')
+                    if 'confidence' in fields and not 0 <= _rewardkit_number(ast.literal_eval(fields['confidence'])) <= 1:
+                        raise ValueError('Invalid RewardKit confidence')
+                    result = fields.get('score')
+                value = self.value(result, env)
+                return _rewardkit_number(value) if type(value) in (float, int, bool) else None
             else:
-                return False
-        return False
+                return None
+        return None
 
     def value(self, node, env):
         self.steps += 1

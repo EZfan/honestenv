@@ -490,18 +490,21 @@ class AuditProfileRegressionTest(unittest.TestCase):
         (self.tests / "report.py").write_text('tool = {"name": "rewardkit"}\n')
         always = '@rk.criterion\ndef always(workspace): return True\n'
         real = '@rk.criterion\ndef real(workspace): return (workspace / "answer").is_file()\n'
-        for aggregation, criteria, code in [
-            ("all-pass", always, 1),
-            ("weighted-mean", always, 1),
-            ("weighted-sum", always, 1),
-            ("required_pass", always, 1),
-            ("threshold", always, 1),
-            ("any_pass", always + real, 1),
-            ("weighted_mean", always + real, 0),
-            ("any-pass", real, 0),
-            ("mean", always, 0),
+        module = "python -m rewardkit /tests"
+        script = "python /tests/checks.py"
+        for command, aggregation, criteria, code in [
+            (module, "all-pass", always, 1),
+            (script, "weighted-mean", always, 1),
+            (module, "weighted-sum", always, 1),
+            (script, "required_pass", always, 1),
+            (module, "threshold", always, 1),
+            (module, "any_pass", always + real, 1),
+            (script, "weighted_mean", always + real, 0),
+            (module, "any-pass", real, 0),
+            (module, "mean", always, 0),
+            (module, "weighted-sum", always + 'rk.always(weight=0.5)\n', 0),
         ]:
-            with self.subTest(aggregation=aggregation):
+            with self.subTest(aggregation=aggregation, criteria=criteria):
                 (self.tests / "reward.toml").write_text(
                     f'[scoring.checks]\naggregation = "{aggregation}"\n'
                     f'[[reward]]\nname = "reward"\naggregation = "{aggregation}"\n'
@@ -509,7 +512,6 @@ class AuditProfileRegressionTest(unittest.TestCase):
                 (self.tests / "checks.py").write_text(
                     'import rewardkit as rk\n' + criteria + 'if __name__ == "__main__": rk.run("/tests")\n'
                 )
-                command = "python /tests/checks.py" if aggregation == "weighted-mean" else "python -m rewardkit /tests"
                 self.verify(command, code, unchecked=code == 0)
 
     def test_rewardkit_result_and_override(self):
