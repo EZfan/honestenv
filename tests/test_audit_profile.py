@@ -29,6 +29,24 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.assertIn("schema", result.stdout)
         self.assertNotIn("TypeError", result.stderr)
 
+    def test_dataset_rules_notice_preserves_task_findings(self):
+        manifest = self.task.parent / "dataset.toml"
+        manifest.write_text('[metadata.harbor.lint]\nrules = ["rules"]\n')
+        config = self.task / "task.toml"
+        config.write_text(config.read_text().replace('user = "agent"', 'user = "root"'))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"warning: Harbor default: {manifest} lists lint rules", result.stdout)
+        self.assertIn("[root-agent]", result.stdout)
+        self.assertIn(f"warning: Harbor extend-all: {manifest} lists lint rules", result.stdout)
+
+        config.write_text(config.read_text().replace("timeout_sec = 120.0", 'timeout_sec = "invalid"'))
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("integrity: Harbor default:", result.stdout)
+        self.assertIn("[invalid-task-config] agent.timeout_sec", result.stdout)
+        self.assertNotIn("lint process failed", result.stdout)
+
     def test_reward_then_failure_is_integrity_failure(self):
         for failure in ("false", "exit 1"):
             with self.subTest(failure=failure):

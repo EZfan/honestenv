@@ -72,12 +72,20 @@ def check_audit_lint(package: TaskPackage) -> GateReport:
             label = "Harbor extend-all" if extended else "Harbor default"
             result = harbor_cli.lint(package.root, extend_select_all=extended)
             output = (result.stdout + "\n" + result.stderr).strip()
-            lines = output.splitlines()
-            findings = lines and all(re.search(r"\[[a-z][a-z0-9-]*\]\s+", line) for line in lines)
+            lines = result.stdout.splitlines()
+            diagnostics = []
+            for line in result.stderr.splitlines():
+                if line.endswith("dataset.toml lists lint rules; they don't run without --dangerously-trust-dataset."):
+                    warnings.append(f"{label}: {line}")
+                else:
+                    diagnostics.append(line)
+            findings = lines and not diagnostics and all(
+                re.search(r"\[[a-z][a-z0-9-]*\]\s+", line) for line in lines
+            )
             if "Traceback" in output or (result.returncode and (result.returncode != 1 or not findings)):
                 failures.append(f"{label}: lint process failed: {output or 'no diagnostic'}")
                 continue
-            for line in lines:
+            for line in lines + diagnostics:
                 if host_limitation and "[invalid-task-config] Docker Compose could not load" in line:
                     continue
                 numeric_version = "[invalid-task-config] schema_version: Invalid configuration (string_type)" in line
