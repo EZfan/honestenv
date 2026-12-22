@@ -2,13 +2,13 @@
 <p align="center">可验证的智能体任务，在交付前完成检查。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.3.0/"><img src="https://img.shields.io/badge/PyPI-0.3.0-blue" alt="PyPI 0.3.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.4.0/"><img src="https://img.shields.io/badge/PyPI-0.4.0-blue" alt="PyPI 0.4.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量门禁和任务包工具。
+honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量检查与防奖励作弊审计工具。默认的 `factory` 模式对新任务执行严格检查。审计外部 Terminal-Bench 或 Harbor 任务时，可指定 `--profile audit`。该模式仅支持 `static` 和 `fast`，选择 `docker` 或 `full` 时退出码为 2。
 
 [快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli-参考) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
 
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI 当前提供 0.3.0。如需从 main 安装开发版本：
+PyPI 当前提供 0.4.0。如需从 main 安装开发版本：
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -48,6 +48,7 @@ honestenv check tasks/my-task --static-only
 | honestenv 0.1.1 | 补充工厂策略、Docker oracle/nop 门禁、检查过的快照打包与清单核验。 |
 | honestenv 0.2.0 | 增加 static、Docker 和 full 审计层、确定性探针与变异、重复运行与恢复，以及证据包重放。 |
 | honestenv 0.3.0 | 增加多规则任务、难度研究、兼容性指南和工厂门禁改进。 |
+| honestenv 0.4.0 | 新增可选的 `audit` 模式，用于静态审计外部 Terminal-Bench 和 Harbor 任务。 |
 
 OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
@@ -107,10 +108,10 @@ flowchart TD
 <details>
 <summary>查看任务包示例</summary>
 
-wheel 不包含仓库中的任务包。检出 0.3.0 标签以使用该版本的示例：
+wheel 不包含仓库中的任务包。检出 0.4.0 标签以使用该版本的示例：
 
 ```sh
-git clone --branch v0.3.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.4.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -247,7 +248,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 ## 已知限制与路线图
 
 <details>
-<summary>已知限制与计划阶段</summary>
+<summary>已知限制与下一步计划</summary>
 
 - 模型 trial（[模型试验结果](experiments/pilot-model-trials/)）和扩展到 100 题以上（[工厂质量卡](docs/factory-scale-quality-card.md)）已完成。多规则题包的 40 道题均已有逐题试验记录与准入判定，见[难度校准报告](docs/difficulty-calibration.md)，该报告还覆盖全部自带题和一个工厂抽样。多规则题包的难度标签仅由该协议赋予。
 - OpenEnv 0.15.0 CLI 不加载第三方 grader 入口点；详见[预览文档](docs/factory-openenv-preview.md)。
@@ -255,15 +256,17 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 - 从测试提取字面量采用保守规则，可能无法生成候选。
 - 需要联网安装依赖的验证器须显式指定 `--allow-network`。
 - **HE-003：**静态启发式可能误报，例如注释中的 `date`；通过检查也不能证明验证器正确。
-- **v0.1.x：**完善可复现 CLI、规则 ID 与明确的结果状态。
-- **v0.5（进行中）：**已实现[版本化质量 profile](docs/quality-profile.md)，独立兼容测试仍在规划中。
-- **v1.0（规划）：**探索扩展接口、迁移政策和跨实现互操作；多方采用仍需实际证据。
+- `audit` 模式遇到无法追踪的委托评分流程或未知评分路径时会发出警告。
+
+下一步是对外部 Terminal-Bench 和 Harbor 任务进行运行时审计。我们计划在任务自身的容器中运行空智能体（`nop`）和简单的篡改探针，确认问题后向上游报告并提供复现步骤。
 
 </details>
 
 ## 状态
 
 0.1.1 包含静态与 Docker 运行时门禁、任务初始化、打包与验证、增量 CI 和十个任务；0.2.0 增加了案例记录、证据重放、验证器比较、审计层与确定性算子、[五题 SQL 试点](packs/vertical_sql_pilot/README.md)，并扩充静态启发式和扫描结果。该版本还增加了来自三个来源的 130 道工厂题、`honestenv trial`，以及 `freeze`、`verify-freeze` 和 `retract` 命令。0.3.0 增加了 40 道多规则工厂题、模型试验记录、难度研究、重复命令停止选项、兼容性矩阵与贡献指南，以及工厂门禁和验证器检查。
+
+0.4.0 支持在 `honestenv check` 和 `honestenv audit` 中使用 `--profile audit`，追踪常见的 pytest、委托给 Python 脚本的评分流程和 RewardKit 奖励写入。
 
 ## 许可证
 

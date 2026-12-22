@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+## [0.4.0] - 2026-12-22
+
 ### Added
 
 - Support `honestenv audit --profile audit` for external tasks and directories in the static and fast tiers. Both audit-profile commands now trace common pytest, delegated Python and RewardKit reward paths.
@@ -142,5 +144,7 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
+[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/EZfan/honestenv/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/EZfan/honestenv/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EZfan/honestenv/compare/v0.1.1...v0.2.0
