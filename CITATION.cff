@@ -5,8 +5,8 @@ type: software
 authors:
   - family-names: Fan
     given-names: Zihao
-version: 0.3.0
-date-released: "2026-12-02"
+version: 0.4.0
+date-released: "2026-12-22"
 license: Apache-2.0
 repository-code: https://github.com/EZfan/honestenv
 url: https://github.com/EZfan/honestenv

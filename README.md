@@ -2,13 +2,13 @@
 <p align="center">Verifiable agent tasks, checked before they ship.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.3.0/"><img src="https://img.shields.io/badge/PyPI-0.3.0-blue" alt="PyPI 0.3.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.4.0/"><img src="https://img.shields.io/badge/PyPI-0.4.0-blue" alt="PyPI 0.4.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv provides quality gates and task packs for [Harbor](https://docs.harborframework.com/)-compatible agent tasks.
+honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. This profile supports `static` and `fast` only. The `docker` and `full` tiers exit with code 2.
 
 [Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI currently provides 0.3.0. To install the development version from main:
+PyPI currently provides 0.4.0. To install the development version from main:
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -48,6 +48,7 @@ The generated task is local to your current directory. Full checks require Docke
 | honestenv 0.1.1 | Adds factory policy, Docker oracle/nop gates, checked snapshot packing, and manifest verification. |
 | honestenv 0.2.0 | Adds static, Docker and full audit tiers, deterministic probes and mutations, repeats and resume, and evidence-pack replay. |
 | honestenv 0.3.0 | Adds multi-rule tasks, difficulty studies, compatibility guidance and factory gate improvements. |
+| honestenv 0.4.0 | Adds the opt-in `audit` profile for static checks of external Terminal-Bench and Harbor tasks. |
 
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
@@ -105,10 +106,10 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.3.0 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.4.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.3.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.4.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -269,7 +270,7 @@ See the [method and results technical report](docs/technical-report.md) for the 
 ## Limitations and roadmap
 
 <details>
-<summary>Known limitations and planned stages</summary>
+<summary>Known limitations and next milestone</summary>
 
 - Model trials ([model trial results](experiments/pilot-model-trials/)) and expansion to 100+ tasks ([factory quality card](docs/factory-scale-quality-card.md)) are complete. All 40 multi-rule tasks now have trial records and task-level admission decisions in the [calibration report](docs/difficulty-calibration.md), which also covers all built-in tasks and a factory sample. Multi-rule difficulty labels are assigned only under this protocol.
 - OpenEnv 0.15.0 CLI does not load third-party grader entry points; see the [preview](docs/factory-openenv-preview.md).
@@ -277,15 +278,17 @@ See the [method and results technical report](docs/technical-report.md) for the 
 - Literal extraction from tests is conservative and may derive no candidate.
 - Verifiers that install dependencies over the network need explicit `--allow-network`.
 - **HE-003:** Static heuristics can produce false positives, including `date` in comments; passing checks does not prove a verifier correct.
-- **v0.1.x:** Improve the reproducible CLI, rule IDs, and explicit result states.
-- **v0.5 (in progress):** The [versioned quality profile](docs/quality-profile.md) is implemented; independent compatibility tests remain planned.
-- **v1.0 (planned):** Explore extension interfaces, migration policies, and interoperability across implementations; multi-party adoption still needs evidence.
+- The `audit` profile warns when it cannot trace a delegated or unknown grading path.
+
+The next milestone is runtime auditing for external Terminal-Bench and Harbor tasks. We plan to run the empty agent (`nop`) and simple tampering probes in each task's own container, then report confirmed findings upstream with steps to reproduce them.
 
 </details>
 
 ## Status
 
 0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. It also adds 130 factory tasks from three sources, `honestenv trial`, and the `freeze`, `verify-freeze`, and `retract` commands. 0.3.0 adds 40 multi-rule factory tasks, model trial records, difficulty studies, repeated-command stopping, a compatibility matrix and contribution guide, and factory gate and verifier checks.
+
+0.4.0 adds `--profile audit` to `honestenv check` and `honestenv audit` to trace common reward paths through pytest, delegated Python scripts, and RewardKit.
 
 ## License
 
