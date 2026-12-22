@@ -195,13 +195,21 @@ class CLITest(unittest.TestCase):
         self.assertIn("Cannot parse task.toml", rows["task:schema"]["details"])
         self.assertIn("Missing task.toml", rows["broken:schema"]["details"])
 
-    def test_external_audit_rejects_runtime_tiers(self):
+    def test_external_audit_dispatches_runtime_tiers_and_rejects_plugins(self):
         state = self.root / "state.json"
         for tier in ("docker", "full"):
-            with redirect_stderr(io.StringIO()) as error:
-                self.assertEqual(self.run_cli("audit", self.task, "--profile", "audit", "--tier", tier, "--out", state), 2)
-            self.assertIn("no verifier was run", error.getvalue())
-            self.assertFalse(state.exists())
+            args = ("audit", self.task, "--profile", "audit", "--tier", tier, "--out", state)
+            with self.subTest(tier=tier), patch("honestenv.runtime_audit.audit_runtime") as runtime:
+                with redirect_stderr(io.StringIO()) as error:
+                    self.assertEqual(self.run_cli(*args, "--plugin", "example"), 2)
+                self.assertIn("--plugin is unavailable", error.getvalue())
+                runtime.assert_not_called()
+                self.assertFalse(state.exists())
+
+                runtime.return_value = {"complete": True, "results": {}}
+                self.assertEqual(self.run_cli(*args), 0)
+                runtime.assert_called_once()
+                self.assertEqual(runtime.call_args.kwargs["tier"], tier)
 
     def test_check_writes_report_and_returns_gate_status(self):
         output = self.root / "report.json"

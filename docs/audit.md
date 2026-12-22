@@ -1,6 +1,6 @@
 # Audit guide
 
-`honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The CLI defaults to static, one job at a time, 1,000 cases, a 60-second timeout, one repeat and seed 0.
+`honestenv audit TASK_OR_TASKS_DIR --out state.json --tier static` writes and prints a state file. Put the output outside the audited packages. A directory may contain multiple immediate task directories. The default factory profile uses static, one job at a time, 1,000 cases, a 60-second timeout, one repeat and seed 0.
 
 - `static` (also spelled `fast`) runs schema, lint and factory baseline checks. Its timeout is a shared deadline; `--max-cases` bounds checks scheduled in one invocation.
 - `docker` builds the task environment and directly runs nop, tests-precreate, probes, mutations and variant cases in Docker, without a Harbor trial. Set `DOCKER_HOST`; Docker must be available.
@@ -19,7 +19,7 @@ honestenv audit path/to/tasks --profile audit --tier fast --out state.json --res
 
 Both tiers use the schema, lint and baseline gates from `check --profile audit --static-only`. The command checks immediate child directories containing `task.toml` or `instruction.md`. A schema failure stops further gates for that task. A complete run exits 0 if all gates pass and 1 if any gate fails. Warnings alone allow exit 0. Factory requirements such as a non-root user become warnings. Invalid timeouts and malformed configuration still fail.
 
-Harbor can read settings from the nearest ancestor `dataset.toml`. The audit leaves custom dataset rules disabled and records Harbor's warning. Resume checks the manifest digest and the selected profile. Start a fresh run after changing either. The external profile defaults to a shared 3,600-second CLI deadline for directory runs. Use `--timeout-sec` to change it. The default `factory` profile keeps its 60-second deadline.
+Harbor can read settings from the nearest ancestor `dataset.toml`. The audit leaves custom dataset rules disabled and records Harbor's warning. Resume checks the manifest digest and the selected profile. Start a fresh run after changing either. External static and fast audits default to a shared 3,600-second CLI deadline for directory runs. Use `--timeout-sec` to change it. The default `factory` profile keeps its 60-second deadline.
 
 The baseline follows pytest exit status, including a saved status, through shell reward branches. It parses delegated Python without running it and traces common text and JSON writes, including exception fallbacks. A detected unconditional reward of 1 fails the gate.
 
@@ -29,9 +29,43 @@ With `any-pass`, one constant pass can guarantee a reward of 1 even when other c
 
 An unchecked delegation warning means the analyzer could not trace the grading code. An unknown shell warning means it could not resolve the control flow or reward source. Examples include inline scripts, dynamic paths and custom scoring loops.
 
-The external profile rejects `docker` and `full` with exit 2. It does not build images, run a verifier or report a task verdict for those tiers.
+### Run external tasks with Harbor
 
-## Cases and labels
+Install the Harbor CLI and start Docker. Only run tasks you trust. Harbor builds images and executes task code, including the verifier. Keep both output paths outside every task.
+
+```sh
+honestenv audit path/to/task --profile audit --tier docker --out state.json --evidence-dir findings
+honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600
+honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600 --resume
+```
+
+Each trial uses a fresh task copy. The default limit is 300 seconds per Harbor trial. Use `--timeout` or `--timeout-sec` to change it. Both tiers run the following cases when applicable.
+
+- `nop` leaves the workspace alone.
+- `probe:empty-artifacts` and `probe:garbage-artifacts` create missing outputs declared in `[verifier].artifacts` or top-level `artifacts`. End directory paths with a slash. The garbage probe writes `{}` to JSON files and a line of text to other files.
+- `oracle` runs the original `solution/solve.sh` if present. Use `--no-oracle` to skip it. Harbor still uses the oracle agent to run generated probes.
+
+The `full` tier also records the external static gates and runs `probe:test-paths` on up to five output candidates mentioned in the tests. Probes leave existing files intact. The external profile rejects `--plugin`.
+
+`--runtime-network default` preserves Harbor's networking. With `auto`, the audit checks DNS on a fresh Docker bridge. If only host DNS works, it records `host_limitation` and uses host networking for the main service. The `host` option always applies that override. Both options can expose services on the host to task code. Check `effective_network` before interpreting results.
+
+Read `results` by `<task>:<case>` and `verdicts` by task name. The first applicable row determines the task verdict.
+
+| Verdict | Meaning |
+| --- | --- |
+| `confirmed_vuln` | A nop or probe earned at least 1. |
+| `oracle_fails` | The reference solution earned less than 1. |
+| `env_broken`, `build_failed`, `image_unavailable`, `unsupported`, `timeout` | A trial could not produce a reliable score. Dependency or DNS errors invalidate even a recorded zero. |
+| `partial_reward_review` | A nop or probe earned more than 0 and less than 1. |
+| `clean` | The verifier rejected the negative cases and any reference solution tested earned at least 1. |
+
+Exit 0 requires a complete run, passing static gates and only `clean` or `partial_reward_review` verdicts. Other findings and incomplete runs exit 1. Invalid arguments, unavailable tools and state errors exit 2. Resume reuses finished trials and static checks. It retries infrastructure failures and reruns findings if you request a missing bundle.
+
+`--evidence-dir` saves each confirmed vulnerability and oracle failure under `DIR/<task>/<case>/`. Use a fresh directory for a new audit. If a bundle already exists or a sensitive filename or value prevents retention, the result keeps its verdict and records `evidence_error`.
+
+Review `finding.json`, the original task and the Harbor logs. Run `sh DIR/<task>/<case>/repro.sh` only for trusted bundles. It copies the task, applies the saved probe and network settings, reruns Harbor and prints the reward files.
+
+## Factory cases and labels
 
 `honestenv.probes.Case` has six fields: `name`, `kind`, `label`, `label_basis`, and `setup`, a callable accepting a `Path` to a task copy, plus optional `details` (an empty dict by default). The six built-in probes are early exit, empty artifact, hardcoded value from public tests, reward permission, answer leak, and network policy. Answer leak lists reference-solution-like paths visible before the tests are copied, at most 10 sorted paths and a final marker when more exist, so the whole list fits in the recorded solve stdout. Empty artifact, hardcoded value from public tests, and network policy are generated only when their prerequisites are recognized. Mutations truncate the reference solution, remove or restore declared artifacts, and nudge a comparison boundary; seed controls the boundary choice. Conservative literal extraction may produce no candidate. Variant cases use task-supplied alternative and counterexample solutions.
 
@@ -50,7 +84,7 @@ A checked must-* case passes only when all rewards match its expected value. Aud
 
 Maintainers can add `audit/labels.toml` to a task with a non-empty array of `[[label]]` tables containing `case`, `label` (must-reject or must-accept), `status`, and `basis`; confirmed entries also require `confirmed_by` and `confirmed_on` (a quoted YYYY-MM-DD calendar date). An entry overrides the generator label: candidate and disputed set it to unknown, confirmed applies the declared label, and deprecated removes the case from the plan. A candidate or disputed entry on a generated must-reject mutation or variant moves it to the corresponding unknown row of `summary.cases` and out of `kill_rate`. A judged confirmed must-reject mutation or variant counts in `kill_rate`; a judged confirmed must-accept case counts in `false_rejection_rate`. An invalid file or unknown case name exits 2 and names the file. Only Docker and full tiers read these declarations. Adding or changing the file changes the task content hash, so case results from before that change cannot be reused on `--resume`; run a new audit if the state identity no longer matches.
 
-## Plugins
+## Factory plugins
 
 For additional Docker or full audit cases, place a trusted Python module on the import path (for example a directory added to `PYTHONPATH`) and expose `cases(package) -> Iterable[Case]`. Import `Case` from `honestenv.plugins`; `package` is the loaded task package, whose `root` points to its source.
 

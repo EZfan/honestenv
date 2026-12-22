@@ -1,0 +1,13 @@
+schema_version = "1.4"
+artifacts = ["/app/submission.txt"]
+
+[agent]
+timeout_sec = 30.0
+
+[verifier]
+timeout_sec = 30.0
+
+[environment]
+cpus = 1
+memory_mb = 256
+storage_mb = 1024
