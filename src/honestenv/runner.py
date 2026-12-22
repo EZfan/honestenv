@@ -48,12 +48,19 @@ def load_audit_task(path: Path) -> tuple[TaskPackage, GateReport]:
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1, profile: str = 'factory',
           max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
-          budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False, plugins: tuple = ()) -> dict:
+          budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False, plugins: tuple = (),
+          runtime_network: str = 'default', no_oracle: bool = False, evidence_dir: Path | None = None) -> dict:
     if profile not in ('factory', 'audit'):
         raise ValueError('invalid audit profile')
     if tier in ('docker', 'full'):
         if profile == 'audit':
-            raise ValueError('--profile audit supports only static and fast tiers; no verifier was run')
+            from .runtime_audit import audit_runtime
+
+            if plugins:
+                raise ValueError('--plugin is unavailable for --profile audit')
+            return audit_runtime(task_dir, state_path, tier=tier, timeout_sec=timeout_sec, resume=resume,
+                                 max_cases=max_cases, budget=budget, runtime_network=runtime_network,
+                                 no_oracle=no_oracle, evidence_dir=evidence_dir)
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
                              timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network, plugins=plugins)
     if plugins:

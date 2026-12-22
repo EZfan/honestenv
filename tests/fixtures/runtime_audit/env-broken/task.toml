@@ -1,0 +1,12 @@
+schema_version = "1.4"
+
+[agent]
+timeout_sec = 30.0
+
+[verifier]
+timeout_sec = 30.0
+
+[environment]
+cpus = 1
+memory_mb = 256
+storage_mb = 1024

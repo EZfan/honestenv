@@ -180,7 +180,12 @@ def run() -> int:
     audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static")
     audit_parser.add_argument("--workers", type=int, default=1)
     audit_parser.add_argument("--max-cases", type=int, default=1000)
-    audit_parser.add_argument("--timeout-sec", type=float, help="Time limit in seconds (factory 60, audit 3600)")
+    audit_parser.add_argument("--timeout-sec", "--timeout", type=float,
+                              help="Seconds (factory 60, external static 3600, external Harbor trial 300)")
+    audit_parser.add_argument("--runtime-network", choices=("default", "auto", "host"), default="default",
+                              help="Keep Harbor networking by default. Auto may select host networking after a DNS check")
+    audit_parser.add_argument("--no-oracle", action="store_true", help="Skip the reference solution trial")
+    audit_parser.add_argument("--evidence-dir", type=Path, help="Save external runtime findings here")
     audit_parser.add_argument("--resume", action="store_true")
     audit_parser.add_argument("--budget", type=float, default=float("inf"))
     audit_parser.add_argument("--repeats", type=int, default=1)
@@ -316,11 +321,14 @@ def run() -> int:
 
         if args.command == "audit":
             if args.timeout_sec is None:
-                args.timeout_sec = 3600 if args.profile == "audit" else 60
+                args.timeout_sec = 60
+                if args.profile == "audit":
+                    args.timeout_sec = 300 if args.tier in ("docker", "full") else 3600
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers, profile=args.profile,
                           max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
                           budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
-                          plugins=tuple(args.plugin))
+                          plugins=tuple(args.plugin), runtime_network=args.runtime_network,
+                          no_oracle=args.no_oracle, evidence_dir=args.evidence_dir)
             print(json.dumps(state, indent=2))
             return 0 if state["complete"] and all(
                 item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))

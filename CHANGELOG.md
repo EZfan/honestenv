@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+### Added
+
+- Run external task audits through Harbor with `--profile audit --tier docker` or `full`. Resume trials, review partial rewards and replay findings with `--evidence-dir`. Host networking requires explicit opt-in.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

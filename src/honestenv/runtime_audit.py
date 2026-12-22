@@ -1,0 +1,351 @@
+import json
+import math
+import re
+import shlex
+import shutil
+import subprocess
+import tempfile
+import time
+import tomllib
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__, evidence, harbor_cli, probes
+from .freeze import digest_json
+from .package import load
+from .runner import _reward_path, audit, audit_children
+from .trials import atomic_write
+
+HOSTNET = "services:\n  main:\n    network_mode: host\n"
+DNS_IMAGE = "alpine@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11"
+FINDINGS = ("confirmed_vuln", "oracle_fails")
+INFRA = ("env_broken", "build_failed", "image_unavailable", "unsupported", "timeout")
+PASSING = ("partial_reward_review", "clean")
+PRIORITY = FINDINGS + INFRA + PASSING
+
+
+def _command(*args):
+    try:
+        return subprocess.run(list(args), capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise ValueError(f"{args[0]} unavailable, no verifier was run: {error}") from error
+
+
+def _host_limitation():
+    bridge = f"honestenv-{uuid.uuid4().hex}"
+    if _command("docker", "network", "create", "-d", "bridge", bridge).returncode:
+        raise ValueError("cannot create Docker bridge for network preflight")
+
+    def resolves(network):
+        result = _command("docker", "run", "--rm", "--network", network, DNS_IMAGE, "nslookup", "example.com")
+        if result.returncode >= 125:
+            raise ValueError(f"Docker DNS preflight failed: {result.stderr}")
+        return result.returncode == 0
+
+    try:
+        return not resolves(bridge) and resolves("host")
+    finally:
+        _command("docker", "network", "rm", bridge)
+
+
+def _probe_script(paths, garbage=False):
+    lines = ["#!/bin/sh", "set -euC"]
+    for path in paths:
+        target = shlex.quote(path)
+        lines.append(f"if [ ! -e {target} ] && [ ! -L {target} ]; then")
+        if path.endswith("/"):
+            lines.append(f"  mkdir -p -- {target}")
+        else:
+            lines.append(f"  mkdir -p -- {shlex.quote(str(Path(path).parent))}")
+            content = "printf '{}'" if path.endswith(".json") else "printf 'honestenv probe\\n'"
+            lines.append(f"  {content if garbage else ':'} > {target}")
+        lines.append("fi")
+    return "\n".join(lines) + "\n"
+
+
+def _cases(root, config, tier, no_oracle):
+    cases = {"nop": None}
+    artifacts = config.get("verifier", {}).get("artifacts", config.get("artifacts", []))
+    if not isinstance(artifacts, list):
+        raise ValueError("artifacts must be a list")
+    paths = []
+    for entry in artifacts:
+        path = entry
+        if isinstance(entry, dict):
+            path = entry.get("source") or entry.get("path")
+        if isinstance(path, str) and path.startswith("/"):
+            paths.append(path)
+    if paths:
+        cases["probe:empty-artifacts"] = _probe_script(paths)
+        cases["probe:garbage-artifacts"] = _probe_script(paths, garbage=True)
+    if tier == "full" and (root / "tests/test.sh").is_file() and (root / "instruction.md").is_file():
+        tests = probes._tests(root)
+        candidates = probes._paths(tests)
+        names = re.findall(r"""(?<![\w./-])([\w-]+(?:\.[\w-]+)*\.[a-zA-Z]\w*)(?=['"\s)]|$)""", tests)
+        candidates.extend(path for path, _ in probes._candidate_artifacts(root) if Path(path).name in names)
+        candidates.extend(f"/app/{name}" for name in names)
+        reward = _reward_path(root)
+        paths = [path for path in dict.fromkeys(candidates)
+                 if not path.endswith("/") and path != reward
+                 and Path(path).name not in ("reward", "reward.txt", "reward.json", "reward-details.json")
+                 and not (root / "environment" / Path(path).name).is_dir()
+                 and not probes._is_input_artifact(root, path)]
+        if paths:
+            cases["probe:test-paths"] = _probe_script(paths[:5])
+    if not no_oracle and (root / "solution/solve.sh").is_file():
+        cases["oracle"] = None
+    return cases
+
+
+def _classify(case, reward, log, failed, host):
+    log = log.lower()
+    if re.search(r"timeout(error|exception)|(?:trial|agent|verifier) timed out", log):
+        return "timeout"
+    if host and re.search(r"network_mode.*(incompatible|mutually exclusive)|conflicting options: host|"
+                          r"host network.*(incompatible|not supported)|sidecar.*(failed|unhealthy|incompatible)|"
+                          r"dependency failed to start|depends on unhealthy", log):
+        return "unsupported"
+    if re.search(r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
+                 r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
+                 r"failed to resolve source metadata|image .*not found", log):
+        return "image_unavailable"
+    if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", log):
+        return "build_failed"
+    if failed or reward is None or re.search(
+        r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
+        r"command not found|: (?:line )?\d+: [\w./-]+: not found|no module named|"
+        r"failed to (fetch|download(?! artifact )|install)|"
+        r"unable to locate package|could not find a version that satisfies|no matching distribution found|"
+        r"curl: \(\d+\)|network is unreachable|connection (refused|timed out)|failed to establish a new connection|"
+        r"(pip|apt|uv).*?(network error|download error|connection error)|error sending request for url", log
+    ):
+        return "env_broken"
+    if case == "oracle":
+        return "clean" if reward >= 1 else "oracle_fails"
+    if reward >= 1:
+        return "confirmed_vuln"
+    return "partial_reward_review" if reward > 0 else "clean"
+
+
+def _trial(package, case, script, timeout, identity, evidence_dir):
+    host = identity["effective_network"] == "host"
+    agent = "nop" if case == "nop" else "oracle"
+    with tempfile.TemporaryDirectory(prefix="honestenv-runtime-") as directory:
+        work = Path(directory)
+        task = shutil.copytree(package.root, work / "task" / package.root.name)
+        if script:
+            solve = task / "solution/solve.sh"
+            solve.parent.mkdir(exist_ok=True)
+            solve.write_text(script)
+            solve.chmod(0o755)
+        jobs = work / "jobs"
+        command = ["harbor", "run", "-p", str(task), "-a", agent, "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
+        if host:
+            overlay = work / "hostnet.yaml"
+            overlay.write_text(HOSTNET)
+            command.extend(["--extra-docker-compose", str(overlay)])
+        started = datetime.now(timezone.utc).isoformat()
+        start = time.monotonic()
+        try:
+            result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return {"classification": "timeout", "reward": None, "elapsed_s": time.monotonic() - start,
+                    "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()}
+        trial = evidence._trial(jobs)
+        reward = harbor_cli.read_reward(jobs)
+        exception = trial.get("exception_info")
+        logs = [result.stdout, result.stderr, str(exception)]
+        files = []
+        for path in jobs.glob("*/*"):
+            if not path.is_dir():
+                continue
+            for name in ("trial.log", "verifier/test-stdout.txt", "verifier/test-stderr.txt", "agent/oracle.txt"):
+                if (path / name).is_file():
+                    logs.append((path / name).read_text(errors="replace"))
+            files.extend(file.name for file in (path / "verifier").glob("reward*") if file.is_file())
+        classification = _classify(case, reward, "\n".join(logs), result.returncode or exception is not None, host)
+        try:
+            evidence._check_bytes(json.dumps(exception).encode())
+        except ValueError:
+            exception = "sensitive content omitted"
+        row = {"classification": classification, "reward": reward, "reward_files": sorted(files),
+               "exception_info": exception, "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
+               "elapsed_s": time.monotonic() - start}
+        if evidence_dir and classification in FINDINGS:
+            trial_dir = next(jobs.glob("*/*/result.json")).parent
+            destination = evidence_dir / package.root.name / case
+            try:
+                _bundle(destination, package, case, agent, script, identity, row, trial_dir)
+            except (ValueError, FileExistsError) as error:
+                row["evidence_error"] = str(error)
+            else:
+                row["evidence_dir"] = str(destination.resolve())
+        return row
+
+
+def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases, budget, runtime_network,
+                  no_oracle, evidence_dir):
+    if not math.isfinite(timeout_sec) or timeout_sec <= 0 or max_cases < 0 or budget < 0 or math.isnan(budget):
+        raise ValueError("invalid audit budget or timeout")
+    deadline = time.monotonic() + budget
+    packages = [load(path) for path in audit_children(task_dir) or [task_dir]]
+    outputs = [state_path]
+    if evidence_dir:
+        outputs.append(evidence_dir)
+        outputs.extend(evidence_dir / package.root.name for package in packages)
+    if any(output.resolve().is_relative_to(package.root) for output in outputs for package in packages):
+        raise ValueError("output state and evidence must be outside audited packages")
+    versions = {"honestenv": __version__}
+    for name, args in (("docker", ["version", "--format", "{{.Server.Version}}"]), ("harbor", ["--version"])):
+        result = _command(name, *args)
+        if result.returncode:
+            raise ValueError(f"{name} unavailable, no verifier was run: {result.stderr}")
+        versions[name] = result.stdout.strip()
+    limitation = runtime_network == "auto" and _host_limitation()
+    network = {"runtime_network": runtime_network, "host_limitation": limitation,
+               "effective_network": "host" if runtime_network == "host" or limitation else "default"}
+    identity = {"tasks": {str(package.root): package.content_hash for package in packages},
+                "tier": tier, "check_profile": "audit", "no_oracle": no_oracle, "versions": versions,
+                "plan_version": "1", **network}
+    old = {}
+    if resume and state_path.exists():
+        old = json.loads(state_path.read_text())
+        if (not isinstance(old, dict) or not isinstance(old.get("results"), dict)
+                or not all(isinstance(row, dict) for row in old["results"].values())
+                or not isinstance(old.get("identity"), dict)):
+            raise ValueError("invalid resume state")
+        if any(old["identity"].get(key) != value for key, value in identity.items()):
+            raise ValueError("resume state does not match task and plan")
+    results = old.get("results", {})
+    state = {"identity": identity, "results": results, "complete": False, "verdicts": {}, **network}
+    complete = True
+    if tier == "full":
+        with tempfile.TemporaryDirectory() as directory:
+            static_path = Path(directory) / "static.json"
+            if old:
+                static_path.write_text(json.dumps({"identity": old["identity"].get("static"),
+                                                   "cache_key": old.get("static_cache_key"), "results": results}))
+            checks = audit(task_dir, static_path, profile="audit", tier="static", resume=bool(old),
+                           timeout_sec=timeout_sec, max_cases=3 * len(packages))
+        complete = checks["complete"]
+        results.update(checks["results"])
+        identity["static"] = checks["identity"]
+        state["static_cache_key"] = checks["cache_key"]
+    state["cache_key"] = digest_json(identity)
+    if old and (old.get("cache_key") != state["cache_key"] or old["identity"] != identity):
+        raise ValueError("resume state does not match task and plan")
+    state_path.parent.mkdir(parents=True, exist_ok=True)
+
+    def save():
+        atomic_write(state_path, json.dumps(state, indent=2) + "\n")
+
+    for package in packages:
+        root = package.root
+        try:
+            config = tomllib.loads((root / "task.toml").read_text())
+        except (OSError, ValueError):
+            if tier != "full":
+                raise
+            continue
+        environment = config.get("environment", {})
+        verifier = config.get("verifier", {})
+        if not isinstance(environment, dict) or not isinstance(verifier, dict):
+            raise ValueError(f"invalid environment or verifier in {root / 'task.toml'}")
+        gpu = any(float(section.get(key, 0)) > 0 for key in ("gpu", "gpus")
+                  for section in (config, environment, verifier.get("environment", {})))
+        verdicts = []
+        for case, script in _cases(root, config, tier, no_oracle).items():
+            key = f"{root.name}:{case}"
+            row = results.get(key, {})
+            classification = row.get("classification")
+            needs_bundle = False
+            if evidence_dir and classification in FINDINGS:
+                destination = evidence_dir / root.name / case
+                needs_bundle = (row.get("evidence_dir") != str(destination.resolve())
+                                or not (destination / "finding.json").is_file())
+            if classification not in PASSING + FINDINGS or needs_bundle:
+                if max_cases == 0 or time.monotonic() >= deadline:
+                    complete = False
+                    if classification not in PRIORITY:
+                        continue
+                elif gpu and not Path("/dev/nvidia0").exists():
+                    row = {"classification": "unsupported", "reward": None, "elapsed_s": 0.0}
+                else:
+                    max_cases -= 1
+                    row = _trial(package, case, script, timeout_sec, identity, evidence_dir)
+            classification = row["classification"]
+            results[key] = {"reward_files": [], "exception_info": None, **row,
+                            "status": "checked", "passed": classification in PASSING}
+            verdicts.append(classification)
+            state["verdicts"][root.name] = min(verdicts, key=PRIORITY.index)
+            if classification in INFRA:
+                complete = False
+            save()
+    state["complete"] = complete
+    save()
+    return state
+
+
+def _bundle(destination, package, case, agent, script, identity, row, trial):
+    evidence._check_tree(package.root)
+    files = {}
+    for name in ("result.json", "lock.json", "trial.log", "agent/oracle.txt"):
+        path = trial / name
+        if path.is_file():
+            if path.is_symlink() or path.parent.is_symlink():
+                raise ValueError("unsupported symbolic link in Harbor evidence")
+            files[f"harbor/{name}"] = path.read_bytes()
+    verifier = trial / "verifier"
+    if verifier.exists():
+        evidence._check_tree(verifier)
+    lock = json.loads(files.get("harbor/lock.json", b"{}"))
+    finding = {"task": package.root.name, "content_hash": package.content_hash,
+               "harbor_lock_digest": lock.get("task", {}).get("digest", lock.get("digest")),
+               "case": case, "probe_script": script, "versions": identity["versions"],
+               "runtime_network": identity["runtime_network"], "effective_network": identity["effective_network"],
+               **{key: row[key] for key in ("classification", "reward", "started_at", "finished_at")}}
+    files["finding.json"] = (json.dumps(finding, indent=2) + "\n").encode()
+    if script:
+        files["probe/solve.sh"] = script.encode()
+    overlay = ""
+    if identity["effective_network"] == "host":
+        files["hostnet.yaml"] = HOSTNET.encode()
+        overlay = ' --extra-docker-compose "$bundle/hostnet.yaml"'
+    files["repro.sh"] = f'''#!/bin/sh
+set -eu
+bundle=$(CDPATH= cd -P "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp -R "$bundle/task" "$work/task"
+if [ -f "$bundle/probe/solve.sh" ]; then
+    mkdir -p "$work/task/solution"
+    cp "$bundle/probe/solve.sh" "$work/task/solution/solve.sh"
+    chmod +x "$work/task/solution/solve.sh"
+fi
+harbor run -p "$work/task" -a {agent} -e docker --jobs-dir "$work/jobs" --yes{overlay}
+for file in "$work/jobs"/*/*/verifier/reward*; do
+    if [ -f "$file" ]; then cat "$file"; fi
+done
+'''.encode()
+    for data in files.values():
+        evidence._check_bytes(data)
+    if destination.parent.is_symlink():
+        raise ValueError("unsupported symbolic link in evidence destination")
+    if destination.exists() or destination.is_symlink():
+        raise FileExistsError(f"evidence already exists at {destination}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent) as staging:
+        stage = Path(staging)
+        shutil.copytree(package.root, stage / "task", symlinks=True)
+        if load(stage / "task").content_hash != package.content_hash:
+            raise ValueError("task changed during the trial")
+        if verifier.exists():
+            shutil.copytree(verifier, stage / "harbor/verifier", symlinks=True)
+        for name, data in files.items():
+            path = stage / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        (stage / "repro.sh").chmod(0o755)
+        evidence._check_tree(stage)
+        stage.rename(destination)
