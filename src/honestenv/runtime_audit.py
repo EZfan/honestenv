@@ -98,6 +98,12 @@ def _cases(root, config, tier, no_oracle):
     return cases
 
 
+def _requires_gpu(value):
+    if isinstance(value, str):
+        return value.strip().lower() not in ("", "0", "none", "false")
+    return isinstance(value, (int, float)) and value > 0
+
+
 def _classify(case, reward, log, failed, host):
     log = log.lower()
     if re.search(r"timeout(error|exception)|(?:trial|agent|verifier) timed out", log):
@@ -115,6 +121,7 @@ def _classify(case, reward, log, failed, host):
     if failed or reward is None or re.search(
         r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
         r"command not found|: (?:line )?\d+: [\w./-]+: not found|no module named|"
+        r"""\benv: ['"]?[\w./-]+['"]?: no such file or directory|"""
         r"failed to (fetch|download(?! artifact )|install)|"
         r"unable to locate package|could not find a version that satisfies|no matching distribution found|"
         r"curl: \(\d+\)|network is unreachable|connection (refused|timed out)|failed to establish a new connection|"
@@ -252,8 +259,12 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
         verifier = config.get("verifier", {})
         if not isinstance(environment, dict) or not isinstance(verifier, dict):
             raise ValueError(f"invalid environment or verifier in {root / 'task.toml'}")
-        gpu = any(float(section.get(key, 0)) > 0 for key in ("gpu", "gpus")
-                  for section in (config, environment, verifier.get("environment", {})))
+        gpu = any(
+            _requires_gpu(section.get(key))
+            for section in (config, environment, verifier.get("environment"))
+            if isinstance(section, dict)
+            for key in ("gpu", "gpus")
+        )
         verdicts = []
         for case, script in _cases(root, config, tier, no_oracle).items():
             key = f"{root.name}:{case}"

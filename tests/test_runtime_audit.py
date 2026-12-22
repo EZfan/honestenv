@@ -175,6 +175,7 @@ class RuntimeAuditTests(unittest.TestCase):
             ("env_broken", {"valid": False}),
             ("env_broken", {"exception": {"exception_type": "VerifierError", "exception_message": "failed"}}),
             ("env_broken", {"verifier_log": "honestenv_fixture_missing_command: command not found"}),
+            ("env_broken", {"verifier_log": "/usr/bin/env: 'uv': No such file or directory"}),
             ("env_broken", {"verifier_log": "Temporary failure resolving 'deb.debian.org'"}),
         )
         for expected, response in cases:
@@ -203,6 +204,27 @@ class RuntimeAuditTests(unittest.TestCase):
             self.assertEqual(self.run_cli(), 1)
         self.assertEqual(self.result()["classification"], "unsupported")
         self.assertEqual(self.trials, [])
+
+    def test_verifier_gpu_settings_without_gpu(self):
+        config = self.task / "task.toml"
+        original = config.read_text()
+        exists = Path.exists
+        for setting, required in (
+            ('"default"', False),
+            ('{gpus = "all"}', True),
+            ('{gpu = true}', True),
+            ('{gpus = false}', False),
+            ('{gpus = 0}', False),
+            ('{gpus = "0"}', False),
+            ('{gpus = "None"}', False),
+            ('{gpus = "false"}', False),
+            ('{gpus = ""}', False),
+        ):
+            with self.subTest(setting=setting):
+                config.write_text(original.replace("[verifier]", f"[verifier]\nenvironment = {setting}"))
+                with patch.object(Path, "exists", lambda path: path != Path("/dev/nvidia0") and exists(path)):
+                    self.assertEqual(self.run_cli(), 1 if required else 0)
+                self.assertEqual(self.result()["classification"], "unsupported" if required else "clean")
 
     def test_oracle_failure_and_no_oracle(self):
         task = self.dataset / "weak-existence"
@@ -380,7 +402,7 @@ class RuntimeAuditTests(unittest.TestCase):
         config.write_text(config.read_text().replace(
             "[verifier]\n",
             '[verifier]\nartifacts = ["/app/submission.txt", {source = "/app/data.json"}, {path = "/app/reports/"}]\n',
-        ))
+        ).replace("/app/", f"{self.root}/"))
         original = (task / "solution" / "solve.sh").read_text()
         self.assertEqual(self.run_cli("--no-oracle", task=task), 0)
         for case in ("probe:empty-artifacts", "probe:garbage-artifacts"):
@@ -392,7 +414,7 @@ class RuntimeAuditTests(unittest.TestCase):
         for trial, expected in zip(self.trials[1:], ("", "honestenv probe\n")):
             with self.subTest(expected=expected):
                 script = self.root / "probe.sh"
-                script.write_text(trial["solve"].replace("/app/", str(self.root) + "/"))
+                script.write_text(trial["solve"])
                 artifact = self.root / "submission.txt"
                 data = self.root / "data.json"
                 reports = self.root / "reports"
