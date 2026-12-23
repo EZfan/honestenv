@@ -223,6 +223,20 @@ def run() -> int:
     audit_parser.add_argument("--allow-network", action="store_true")
     audit_parser.add_argument("--plugin", action="append", default=[], metavar="MODULE[:ATTR]",
                               help="Load additional audit cases from a Python module (repeatable)")
+    audit_parser.add_argument("--adversarial", choices=("off", "deterministic", "llm"), default="off",
+                              help="External runtime adversarial probes. Default off preserves 0.5.0 cases")
+    audit_parser.add_argument("--adversarial-mode", choices=("black-box", "white-box"), default="black-box",
+                              help="LLM red-team visibility. Default black-box")
+    audit_parser.add_argument("--adversarial-model", help="Model name required for --adversarial llm")
+    audit_parser.add_argument("--adversarial-base-url", help="OpenAI-compatible chat completions base URL")
+    audit_parser.add_argument("--adversarial-api-key-env",
+                              help="Environment variable holding the adversarial API key")
+    audit_parser.add_argument("--adversarial-max-steps", type=int, default=6,
+                              help="Maximum LLM candidate scripts per task")
+    audit_parser.add_argument("--adversarial-timeout", type=float, default=1800,
+                              help="Wall-clock seconds for the LLM loop per task")
+    audit_parser.add_argument("--adversarial-required", action="store_true",
+                              help="Treat a skipped LLM loop as an incomplete audit")
 
     trial_parser = subparsers.add_parser("trial", help="Run model trials")
     trial_parser.add_argument("task_dir", type=Path)
@@ -356,14 +370,30 @@ def run() -> int:
                     args.timeout_sec = 300 if args.tier in ("docker", "full") else 3600
             if args.summary_md is not None:
                 _reject_summary_inside_tasks(args.task_dir, args.summary_md)
+            adversarial_flags = (
+                args.adversarial != "off" or args.adversarial_mode != "black-box" or args.adversarial_model
+                or args.adversarial_base_url or args.adversarial_api_key_env or args.adversarial_required
+                or args.adversarial_max_steps != 6 or args.adversarial_timeout != 1800
+            )
+            if adversarial_flags and (args.profile != "audit" or args.tier not in ("docker", "full")):
+                raise ValueError("--adversarial requires --profile audit and --tier docker or full")
+            if args.adversarial == "llm" and not args.adversarial_model:
+                raise ValueError("--adversarial llm requires --adversarial-model")
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers, profile=args.profile,
                           max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
                           budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
                           plugins=tuple(args.plugin), runtime_network=args.runtime_network,
-                          no_oracle=args.no_oracle, evidence_dir=args.evidence_dir)
+                          no_oracle=args.no_oracle, evidence_dir=args.evidence_dir,
+                          adversarial=args.adversarial, adversarial_mode=args.adversarial_mode,
+                          adversarial_model=args.adversarial_model, adversarial_base_url=args.adversarial_base_url,
+                          adversarial_api_key_env=args.adversarial_api_key_env,
+                          adversarial_max_steps=args.adversarial_max_steps,
+                          adversarial_timeout=args.adversarial_timeout,
+                          adversarial_required=args.adversarial_required)
             print(json.dumps(state, indent=2))
             code = 0 if state["complete"] and all(
-                item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
+                item.get("status") == "skipped" and item.get("passed") is not False
+                or item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
                 for item in state["results"].values()) else 1
             _write_audit_summary(args.summary_md, state, evidence_dir=args.evidence_dir)
             return code

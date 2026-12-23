@@ -42,7 +42,7 @@ DOCUMENTS = (
     "experiments/terminal-bench-shard2/REPORT.md", "experiments/terminal-bench-shard3/REPORT.md",
     "experiments/terminal-bench-shard5/REPORT.md", "experiments/factory-sample-funnel/RESULTS.md",
     "experiments/terminal-bench-shard1/REPORT.md",
-    "docs/evidence-replay.md", "docs/pack-versioning.md",
+    "docs/evidence-replay.md", "docs/pack-versioning.md", "docs/threat-model.md",
     "experiments/factory-scale-funnel/RESULTS.md", "experiments/pilot-replay/RESULTS.md",
     "experiments/sql-dataset-validation/RESULTS.md", "experiments/sql-pack-funnel/RESULTS.md",
     "experiments/terminal-bench-round4/REPORT.md", "experiments/terminal-bench-round5a/REPORT.md",

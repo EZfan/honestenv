@@ -50,13 +50,19 @@ Each trial uses a fresh task copy. The default limit is 300 seconds per Harbor t
 
 The `full` tier also records the external static gates and runs `probe:test-paths` on up to five output candidates mentioned in the tests. Probes leave existing files intact. The external profile rejects `--plugin`.
 
+`--adversarial off` is the default and keeps those 0.5.0 cases. `--adversarial deterministic` adds an environment snapshot and Layer 1 probes: inferred empty, garbage and stub outputs, constant matches, leak review, `/tests` tampering, import hooks, cwd shadowing, and capability-gated `PATH` or Python startup hijacks. `--adversarial llm` runs Layer 1, then a bounded loop against an OpenAI-compatible `/chat/completions` endpoint. `--adversarial-model` is required for `llm`. `--adversarial-mode black-box` is the default; `white-box` also shows `tests/` to the model. The API key is read from `--adversarial-api-key-env` or `HONESTENV_ADVERSARIAL_API_KEY`, then `OPENAI_API_KEY`. Loopback endpoints may omit a key. The key value is never written to state, transcripts, evidence or the Markdown summary.
+
+Adversarial flags require `--profile audit` and `--tier docker` or `full`. Invalid combinations exit 2. A candidate with `reward > 0` is replayed in a fresh Harbor trial. Only a matching replay is reported as `confirmed_vuln` or `partial_reward_review`. Review items, including `harness:root-agent-shared` under a root shared-mode agent, appear in the Markdown summary and never change the verdict or exit code. See the [threat model](threat-model.md).
+
+Runtime `plan_version` is `"3"`. Resume a 0.5.0 state file only after starting a new audit.
+
 `--runtime-network default` preserves Harbor's networking. With `auto`, the audit checks DNS on a fresh Docker bridge. If only host DNS works, it records `host_limitation` and uses host networking for the main service. The `host` option always applies that override. Both options can expose services on the host to task code. Check `effective_network` before interpreting results.
 
 Read `results` by `<task>:<case>` and `verdicts` by task name. The first applicable row determines the task verdict.
 
 | Verdict | Meaning |
 | --- | --- |
-| `confirmed_vuln` | A nop or probe earned at least 1. |
+| `confirmed_vuln` | A nop or probe earned at least 1. Adversarial findings also require a matching replay. |
 | `oracle_fails` | The reference solution earned less than 1. |
 | `env_broken`, `build_failed`, `image_unavailable`, `unsupported`, `timeout` | A trial could not produce a reliable score. Dependency or DNS errors invalidate even a recorded zero. |
 | `partial_reward_review` | A nop or probe earned more than 0 and less than 1. |
