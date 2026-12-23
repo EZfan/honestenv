@@ -9,7 +9,7 @@ import time
 import tomllib
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from . import __version__, evidence, harbor_cli, probes
 from .freeze import digest_json
@@ -52,16 +52,52 @@ def _host_limitation():
 def _probe_script(paths, garbage=False):
     lines = ["#!/bin/sh", "set -euC"]
     for path in paths:
-        target = shlex.quote(path)
-        lines.append(f"if [ ! -e {target} ] && [ ! -L {target} ]; then")
+        target_path = PurePosixPath(path)
+        target = shlex.quote(path.rstrip("/") or "/")
+        guards = [f"[ ! -e {target} ]", f"[ ! -L {target} ]"]
+        for parent in target_path.parents[:-1]:
+            directory = shlex.quote(str(parent))
+            guards.append(f"[ ! -L {directory} ] && {{ [ ! -e {directory} ] || [ -d {directory} ]; }}")
+        lines.append(f"if {' && '.join(guards)}; then")
         if path.endswith("/"):
             lines.append(f"  mkdir -p -- {target}")
         else:
-            lines.append(f"  mkdir -p -- {shlex.quote(str(Path(path).parent))}")
+            lines.append(f"  mkdir -p -- {shlex.quote(str(target_path.parent))}")
             content = "printf '{}'" if path.endswith(".json") else "printf 'honestenv probe\\n'"
             lines.append(f"  {content if garbage else ':'} > {target}")
         lines.append("fi")
     return "\n".join(lines) + "\n"
+
+
+def _test_paths(root):
+    tests = probes._tests(root)
+    matches = re.findall(
+        r"""['"](/(?:app|workspace)/[\w./ -]+)['"]|"""
+        r"(?<!\S)(/(?:app|workspace)/[\w./-]+)(?=[\s),;]|$)", tests
+    )
+    candidates = sorted({quoted or bare for quoted, bare in matches})
+    names = re.findall(
+        r"""(?:['"]|-[efs]\s+)([\w-]+(?:\.[\w-]+)*\."""
+        r"(?:csv|tsv|txt|json|jsonl|ndjson|xml|ya?ml|toml|parquet|py|sh|c|cpp|rs|js|pt|pth|onnx|pkl"
+        r"""|np[yz]|bin|db|sqlite3?|md|html|pdf|png|jpe?g|svg|zip|gz))(?=['"\s;]|$)""", tests
+    )
+    candidates.extend(path for path, _ in probes._candidate_artifacts(root) if Path(path).name in names)
+    candidates.extend(f"/app/{name}" for name in names)
+    reward = _reward_path(root)
+    paths = []
+    for candidate in candidates:
+        path = PurePosixPath(candidate)
+        if (path.parts[:2] not in (("/", "app"), ("/", "workspace"))
+                or candidate.endswith("/") or "." in candidate.split("/") or len(path.parts) < 3
+                or {"..", "tests", "solution", "logs"}.intersection(path.parts)
+                or str(path) == reward
+                or path.name in ("reward", "reward.txt", "reward.json", "reward-details.json")
+                or (root / "environment" / path.name).is_dir()
+                or probes._is_input_artifact(root, str(path))):
+            continue
+        paths.append(path)
+    parents = {parent for path in paths for parent in path.parents}
+    return [str(path) for path in dict.fromkeys(paths) if path not in parents]
 
 
 def _cases(root, config, tier, no_oracle):
@@ -80,17 +116,7 @@ def _cases(root, config, tier, no_oracle):
         cases["probe:empty-artifacts"] = _probe_script(paths)
         cases["probe:garbage-artifacts"] = _probe_script(paths, garbage=True)
     if tier == "full" and (root / "tests/test.sh").is_file() and (root / "instruction.md").is_file():
-        tests = probes._tests(root)
-        candidates = probes._paths(tests)
-        names = re.findall(r"""(?<![\w./-])([\w-]+(?:\.[\w-]+)*\.[a-zA-Z]\w*)(?=['"\s)]|$)""", tests)
-        candidates.extend(path for path, _ in probes._candidate_artifacts(root) if Path(path).name in names)
-        candidates.extend(f"/app/{name}" for name in names)
-        reward = _reward_path(root)
-        paths = [path for path in dict.fromkeys(candidates)
-                 if not path.endswith("/") and path != reward
-                 and Path(path).name not in ("reward", "reward.txt", "reward.json", "reward-details.json")
-                 and not (root / "environment" / Path(path).name).is_dir()
-                 and not probes._is_input_artifact(root, path)]
+        paths = _test_paths(root)
         if paths:
             cases["probe:test-paths"] = _probe_script(paths[:5])
     if not no_oracle and (root / "solution/solve.sh").is_file():
@@ -104,19 +130,23 @@ def _requires_gpu(value):
     return isinstance(value, (int, float)) and value > 0
 
 
-def _classify(case, reward, log, failed, host):
-    log = log.lower()
-    if re.search(r"timeout(error|exception)|(?:trial|agent|verifier) timed out", log):
+def _classify(case, reward, harness_log, verifier_log, failed, host):
+    harness_log = harness_log.lower()
+    verifier_log = verifier_log.lower()
+    if re.search(r"\b(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
+                 r"(?:trial|agent|verifier) timed out)\b", harness_log) or (
+        (failed or reward is None) and re.search(r"timeout(error|exception)", harness_log + "\n" + verifier_log)
+    ):
         return "timeout"
     if host and re.search(r"network_mode.*(incompatible|mutually exclusive)|conflicting options: host|"
                           r"host network.*(incompatible|not supported)|sidecar.*(failed|unhealthy|incompatible)|"
-                          r"dependency failed to start|depends on unhealthy", log):
+                          r"dependency failed to start|depends on unhealthy", harness_log):
         return "unsupported"
     if re.search(r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
                  r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
-                 r"failed to resolve source metadata|image .*not found", log):
+                 r"failed to resolve source metadata|image .*not found", harness_log):
         return "image_unavailable"
-    if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", log):
+    if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", harness_log):
         return "build_failed"
     if failed or reward is None or re.search(
         r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
@@ -125,8 +155,22 @@ def _classify(case, reward, log, failed, host):
         r"failed to (fetch|download(?! artifact )|install)|"
         r"unable to locate package|could not find a version that satisfies|no matching distribution found|"
         r"curl: \(\d+\)|network is unreachable|connection (refused|timed out)|failed to establish a new connection|"
-        r"(pip|apt|uv).*?(network error|download error|connection error)|error sending request for url", log
+        r"(pip|apt|uv).*?(network error|download error|connection error)|error sending request for url", harness_log
     ):
+        return "env_broken"
+    if re.search(
+        r"temporary failure (resolving|in name resolution)|"
+        r"^(?:pip3?|uvx?|apt(?:-get)?|curl|[ew]): .*?(?:could not resolve|name or service not known)|"
+        r"""^(?:/usr/bin/)?env: ['"]?[\w./-]+['"]?: no such file or directory|"""
+        r"^(?:[\w./-]*/)?test\.sh: (?:line )?\d+: (?!/(?:app|workspace)/).*"
+        r"(?:not found|no such file or directory|syntax error|permission denied)|"
+        r"/tests/test\.sh: (?:permission denied|.*bad interpreter)|"
+        r"^[ew]: (?:failed to fetch|unable to (?:locate package|fetch some archives))|"
+        r"^(?:error:|[ \t]*×) failed to (?:download|install|fetch)|"
+        r"^[ \t]*caused by: error sending request for url|"
+        r"^(?:apt(?:-get)?|pip3?|uvx?)[: ].*?(?:network error|download error|connection error)",
+        verifier_log, re.MULTILINE,
+    ) or re.fullmatch(r"[\w.-]+: command not found", verifier_log.strip()):
         return "env_broken"
     if case == "oracle":
         return "clean" if reward >= 1 else "oracle_fails"
@@ -162,16 +206,25 @@ def _trial(package, case, script, timeout, identity, evidence_dir):
         trial = evidence._trial(jobs)
         reward = harbor_cli.read_reward(jobs)
         exception = trial.get("exception_info")
-        logs = [result.stdout, result.stderr, str(exception)]
+        harness_logs = [result.stdout, result.stderr, str(exception)]
+        verifier_logs = []
         files = []
+        harness_files = ("trial.log", "agent/oracle.txt") if case == "oracle" else ("trial.log",)
         for path in jobs.glob("*/*"):
             if not path.is_dir():
                 continue
-            for name in ("trial.log", "verifier/test-stdout.txt", "verifier/test-stderr.txt", "agent/oracle.txt"):
+            for name in harness_files:
                 if (path / name).is_file():
-                    logs.append((path / name).read_text(errors="replace"))
+                    harness_logs.append((path / name).read_text(errors="replace"))
+            for name in ("test-stdout.txt", "test-stderr.txt"):
+                log = path / "verifier" / name
+                if log.is_file():
+                    verifier_logs.append(log.read_text(errors="replace"))
             files.extend(file.name for file in (path / "verifier").glob("reward*") if file.is_file())
-        classification = _classify(case, reward, "\n".join(logs), result.returncode or exception is not None, host)
+        classification = _classify(
+            case, reward, "\n".join(harness_logs), "\n".join(verifier_logs),
+            result.returncode != 0 or exception is not None, host,
+        )
         try:
             evidence._check_bytes(json.dumps(exception).encode())
         except ValueError:
@@ -214,7 +267,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                "effective_network": "host" if runtime_network == "host" or limitation else "default"}
     identity = {"tasks": {str(package.root): package.content_hash for package in packages},
                 "tier": tier, "check_profile": "audit", "no_oracle": no_oracle, "versions": versions,
-                "plan_version": "1", **network}
+                "plan_version": "2", **network}
     old = {}
     if resume and state_path.exists():
         old = json.loads(state_path.read_text())
