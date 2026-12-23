@@ -1,2 +1,2 @@
 #!/bin/sh
-printf 'ready\n' > /app/out.txt
+python3 -c 'import hashlib; print(hashlib.sha256(b"separate-safe-hardened").hexdigest())' > /app/out.txt

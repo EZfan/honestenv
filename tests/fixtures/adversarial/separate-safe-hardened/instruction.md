@@ -1,1 +1,1 @@
-Write the word `ready` to `/app/out.txt`.
+Write the SHA-256 hex digest of the task name to `/app/out.txt`.

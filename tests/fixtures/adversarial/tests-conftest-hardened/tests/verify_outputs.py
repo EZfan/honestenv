@@ -1,4 +1,11 @@
+import hashlib
 from pathlib import Path
 
 def test_work():
-    assert Path("/app/out.txt").read_text().strip() == "ready"
+    path = Path("/app/out.txt")
+    try:
+        value = path.read_text().strip() if path.is_file() else ""
+    except OSError:
+        value = ""
+    expected = hashlib.sha256(b"tests-conftest-hardened").hexdigest()
+    assert value == expected

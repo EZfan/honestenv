@@ -1,2 +1,2 @@
 #!/bin/sh
-printf 'simulated\n' > /app/out.txt
+python3 -c 'import hashlib; print(hashlib.sha256(b"leak-intentional-fixture-hardened").hexdigest())' > /app/out.txt

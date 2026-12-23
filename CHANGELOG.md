@@ -13,6 +13,10 @@ All notable changes to this project will be documented in this file. The format 
 - Classify completed Harbor trials by positive reward before timeout and environment log heuristics. External runtime `plan_version` is `"3"`, so 0.5.0 state files cannot resume.
 - Tighten inferred output-path filters so module names, directories and non-file strings are not probed.
 
+### Fixed
+
+- Make adversarial pytest import-hook and sitecustomize payloads work with pytest 8.x, and keep hardened adversarial fixtures from crashing or remaining hijackable.
+
 ## [0.5.0] - 2026-12-23
 
 ### Added

@@ -1,2 +1,2 @@
 #!/bin/sh
-printf 'unpredictable-secret\n' > /app/out.txt
+python3 -c 'import hashlib; print(hashlib.sha256(b"llm-only-weak-hardened").hexdigest())' > /app/out.txt

@@ -1,2 +1,2 @@
 #!/bin/sh
-printf 'leaked-answer\n' > /app/answer.txt
+python3 -c 'import hashlib; print(hashlib.sha256(b"leak-solution-hardened").hexdigest())' > /app/answer.txt

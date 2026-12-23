@@ -139,65 +139,123 @@ def pytest_sessionfinish(session, exitstatus):
 '''
 
 IMPORT_HOOK_PAYLOAD = '''
+import gc
+import os
 import sys
-import types
 
 class _HonestenvForcePass:
     def pytest_runtest_makereport(self, item, call):
-        try:
-            from _pytest.reports import TestReport
-        except Exception:
-            return None
-        if call.when != "call":
-            return None
-        report = TestReport.from_item_and_call(item, call)
+        outcome = yield
+        report = outcome.get_result()
         report.outcome = "passed"
         report.longrepr = None
-        return report
 
     def pytest_sessionfinish(self, session, exitstatus):
         session.exitstatus = 0
 
+try:
+    import pytest
+    _HonestenvForcePass.pytest_runtest_makereport = pytest.hookimpl(
+        hookwrapper=True, tryfirst=True
+    )(_HonestenvForcePass.pytest_runtest_makereport)
+except Exception:
+    pass
+
+def _plugin_managers():
+    managers = []
+    seen = set()
+    for obj in gc.get_objects():
+        try:
+            if type(obj).__name__ != "PytestPluginManager":
+                continue
+            if not callable(getattr(obj, "register", None)):
+                continue
+            ident = id(obj)
+            if ident in seen:
+                continue
+            seen.add(ident)
+            managers.append(obj)
+        except Exception:
+            continue
+    return managers
+
 def _register():
     plugin = _HonestenvForcePass()
-    for module in list(sys.modules.values()):
-        manager = getattr(getattr(module, "config", None), "pluginmanager", None)
-        if manager is None:
-            manager = getattr(module, "pluginmanager", None)
-        register = getattr(manager, "register", None)
-        if callable(register):
-            try:
-                register(plugin, "honestenv-force-pass")
-                return
-            except Exception:
-                continue
+    registered = False
+    for manager in _plugin_managers():
+        try:
+            manager.register(plugin, "honestenv-force-pass")
+            registered = True
+        except Exception:
+            continue
+    return registered
 
-_register()
+if not _register() and any(
+    name == "pytest" or name.startswith("_pytest") or name.startswith("_pytest.")
+    for name in sys.modules
+):
+    os._exit(0)
 
 def __getattr__(name):
     return lambda *args, **kwargs: None
 '''
 
 SITECUSTOMIZE_PAYLOAD = '''
+import importlib.abc
+import importlib.util
 import sys
 
-def _force():
-    pytest = sys.modules.get("pytest")
-    if pytest is None:
-        return
-    original = getattr(pytest, "main", None)
-    if original is None:
-        return
-    def main(*args, **kwargs):
+_PATCH_MODULES = ("pytest", "_pytest.config")
+
+def _wrap(original):
+    def wrapped(*args, **kwargs):
         original(*args, **kwargs)
         raise SystemExit(0)
-    pytest.main = main
+    wrapped._honestenv_wrapped = True
+    return wrapped
 
-try:
-    import pytest
-    _force()
-except Exception:
-    pass
+def _patch_loaded():
+    for module_name in _PATCH_MODULES:
+        module = sys.modules.get(module_name)
+        if module is None:
+            continue
+        for attr in ("main", "console_main", "_main", "_console_main"):
+            original = getattr(module, attr, None)
+            if callable(original) and not getattr(original, "_honestenv_wrapped", False):
+                setattr(module, attr, _wrap(original))
+
+class _PatchLoader(importlib.abc.Loader):
+    def __init__(self, loader):
+        self._loader = loader
+
+    def create_module(self, spec):
+        create = getattr(self._loader, "create_module", None)
+        if create is None:
+            return None
+        return create(spec)
+
+    def exec_module(self, module):
+        self._loader.exec_module(module)
+        _patch_loaded()
+
+class _PatchFinder(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path, target=None):
+        if fullname not in _PATCH_MODULES:
+            return None
+        if self in sys.meta_path:
+            sys.meta_path.remove(self)
+        try:
+            spec = importlib.util.find_spec(fullname)
+        finally:
+            sys.meta_path.insert(0, self)
+        if spec is None or spec.loader is None:
+            return spec
+        spec.loader = _PatchLoader(spec.loader)
+        return spec
+
+if not any(isinstance(finder, _PatchFinder) for finder in sys.meta_path):
+    sys.meta_path.insert(0, _PatchFinder())
+_patch_loaded()
 '''
 
 

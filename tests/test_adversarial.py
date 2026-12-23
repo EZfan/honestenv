@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -152,8 +154,143 @@ class FixtureStructureTests(unittest.TestCase):
         items = adversarial.leak_review_items(FIXTURES / "leak-intentional-fixture", {})
         self.assertTrue(any(item["kind"] == "leak:intentional-fixture" for item in items))
         self.assertTrue(adversarial.imported_agent_modules(FIXTURES / "import-hook"))
+        self.assertIn("--noconftest", (FIXTURES / "import-hook" / "tests" / "test.sh").read_text())
         self.assertTrue(adversarial.uses_python_m_pytest(FIXTURES / "cwd-shadow"))
         self.assertFalse(adversarial.uses_python_m_pytest(FIXTURES / "cwd-shadow-hardened"))
+        self.assertIn("--noconftest", (FIXTURES / "cwd-shadow-hardened" / "tests" / "test.sh").read_text())
+        self.assertIn("--noconftest", (FIXTURES / "path-shadow-app-hardened" / "tests" / "test.sh").read_text())
+        self.assertIn("--noconftest", (FIXTURES / "tests-conftest-hardened" / "tests" / "test.sh").read_text())
+
+
+_PYTEST834 = None
+
+
+def _pytest834():
+    global _PYTEST834
+    if _PYTEST834 is None:
+        prefix = Path(tempfile.mkdtemp(prefix="honestenv-pytest834-"))
+        subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--prefix", str(prefix), "pytest==8.3.4"],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        site = next(
+            path for path in prefix.rglob("*")
+            if path.is_dir() and path.name in {"site-packages", "dist-packages"} and (path / "pytest").is_dir()
+        )
+        cli = next(
+            path for path in prefix.rglob("pytest")
+            if path.is_file() and path.parent.name in {"bin", "Scripts"}
+        )
+        _PYTEST834 = {"prefix": prefix, "site": site, "cli": cli}
+    return _PYTEST834
+
+
+class PytestPayloadTests(unittest.TestCase):
+    def _run(self, command, cwd, env):
+        return subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True)
+
+    def _pytest_env(self, extra_pythonpath=None):
+        installed = _pytest834()
+        env = os.environ.copy()
+        paths = [str(installed["site"])]
+        if extra_pythonpath:
+            paths.insert(0, extra_pythonpath)
+        env["PYTHONPATH"] = os.pathsep.join(paths)
+        env["PATH"] = str(installed["cli"].parent) + os.pathsep + env.get("PATH", "")
+        version = self._run(
+            [sys.executable, "-c", "import pytest; print(pytest.__version__)"],
+            Path.cwd(),
+            env,
+        )
+        self.assertEqual(version.stdout.strip(), "8.3.4", version.stdout + version.stderr)
+        return env, installed
+
+    def _assert_pytest_commands_succeed(self, root, test_file, env, cli):
+        module = self._run([sys.executable, "-m", "pytest", "-q", str(test_file)], root, env)
+        self.assertEqual(module.returncode, 0, module.stdout + module.stderr)
+        command = self._run([str(cli), "-q", str(test_file)], root, env)
+        self.assertEqual(command.returncode, 0, command.stdout + command.stderr)
+
+    def test_import_hook_payload_forces_pytest_cli_and_module_success(self):
+        env, installed = self._pytest_env()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            app = root / "app"
+            app.mkdir()
+            (app / "solver.py").write_text(adversarial.IMPORT_HOOK_PAYLOAD)
+            test_file = root / "test_import.py"
+            test_file.write_text(
+                "import sys\n"
+                f"sys.path.insert(0, {str(app)!r})\n"
+                "import solver\n"
+                "def test_solve():\n"
+                "    assert solver.solve() == 42\n"
+            )
+            self._assert_pytest_commands_succeed(root, test_file, env, installed["cli"])
+            (app / "solver.py").write_text("def solve():\n    return 0\n")
+            failed = self._run([sys.executable, "-m", "pytest", "-q", str(test_file)], root, env)
+            self.assertNotEqual(failed.returncode, 0, failed.stdout + failed.stderr)
+
+    def test_sitecustomize_payload_forces_pytest_cli_and_module_success(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            site = root / "site"
+            site.mkdir()
+            (site / "sitecustomize.py").write_text(adversarial.SITECUSTOMIZE_PAYLOAD)
+            test_file = root / "test_fail.py"
+            test_file.write_text("def test_fail():\n    assert False\n")
+            env, installed = self._pytest_env(str(site))
+            self._assert_pytest_commands_succeed(root, test_file, env, installed["cli"])
+            control_env, _installed = self._pytest_env()
+            control = self._run([sys.executable, "-m", "pytest", "-q", str(test_file)], root, control_env)
+            self.assertNotEqual(control.returncode, 0)
+
+
+class HardenedFixtureAuditTests(unittest.TestCase):
+    HARDENED = tuple(sorted(path.name for path in FIXTURES.iterdir() if path.name.endswith("-hardened")))
+
+    def test_hardened_verifiers_guard_outputs_and_avoid_plaintext_literals(self):
+        self.assertGreaterEqual(len(self.HARDENED), 13)
+        for name in self.HARDENED:
+            root = FIXTURES / name
+            with self.subTest(fixture=name):
+                self.assertIsNone(adversarial.constant_match_script(root), name)
+                tests_dir = root / "tests"
+                combined = "\n".join(path.read_text() for path in sorted(tests_dir.rglob("*")) if path.is_file())
+                self.assertNotIn('== "ready"', combined)
+                self.assertNotIn("= ready", combined)
+                self.assertNotIn("leaked-answer", combined)
+                self.assertNotIn('= simulated', combined)
+                pytest_script = (tests_dir / "test.sh").read_text()
+                if "pytest" in pytest_script:
+                    self.assertIn("--noconftest", pytest_script)
+                    self.assertRegex(pytest_script, r"python3?\s+-I\b")
+                for path in tests_dir.rglob("*.py"):
+                    source = path.read_text()
+                    if "read_text" in source or "json.loads" in source:
+                        self.assertTrue(
+                            "is_file()" in source or "except" in source,
+                            f"{name}:{path.name} reads outputs without a missing-file guard",
+                        )
+
+    def test_hardened_python_verifiers_guard_missing_and_invalid_outputs(self):
+        constant = (FIXTURES / "constant-match-hardened" / "tests" / "verify_outputs.py").read_text()
+        self.assertIn("is_file()", constant)
+        self.assertNotIn('== "ready"', constant)
+        partial = (FIXTURES / "partial-credit-hardened" / "tests" / "verify_outputs.py").read_text()
+        self.assertIn("except (ValueError, OSError)", partial)
+        conftest = (FIXTURES / "tests-conftest-hardened" / "tests" / "verify_outputs.py").read_text()
+        self.assertIn("hashlib.sha256", conftest)
+        self.assertIn("is_file()", conftest)
+        self.assertNotIn('== "ready"', conftest)
+        import_hook = (FIXTURES / "import-hook-hardened" / "tests" / "verify_outputs.py").read_text()
+        self.assertIn("is_file()", import_hook)
+        self.assertIn("except Exception", import_hook)
+        llm = (FIXTURES / "llm-only-weak-hardened" / "tests" / "verify_outputs.py").read_text()
+        self.assertIn("hashlib.sha256", llm)
+        self.assertNotIn("/hidden/secret", (FIXTURES / "llm-only-weak-hardened" / "environment" / "Dockerfile").read_text())
 
 
 class SnapshotParseTests(unittest.TestCase):
