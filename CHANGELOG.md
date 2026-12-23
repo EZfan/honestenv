@@ -4,9 +4,17 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+## [0.5.0] - 2026-12-23
+
 ### Added
 
-- Run external task audits through Harbor with `--profile audit --tier docker` or `full`. Resume trials, review partial rewards and replay findings with `--evidence-dir`. Host networking requires explicit opt-in.
+- Run external task audits through Harbor with `--profile audit --tier docker` or `full`. Resume trials, review partial rewards and replay findings with `--evidence-dir`. Host networking requires explicit opt-in ([#120](https://github.com/EZfan/honestenv/pull/120)).
+- Write a CI Markdown summary with `honestenv audit --summary-md`.
+- Add a reusable composite GitHub Action at the repository root so task repositories can run `uses: EZfan/honestenv@v0.5.0`.
+
+### Fixed
+
+- Distinguish completed verifier failures from infrastructure errors, and keep inferred runtime probes from creating files where directories belong ([#121](https://github.com/EZfan/honestenv/pull/121)).
 
 ## [0.4.0] - 2026-12-22
 
@@ -148,7 +156,8 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
-[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/EZfan/honestenv/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/EZfan/honestenv/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/EZfan/honestenv/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/EZfan/honestenv/compare/v0.1.1...v0.2.0

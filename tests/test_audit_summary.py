@@ -1,0 +1,182 @@
+import importlib.util
+import json
+import unittest
+from pathlib import Path
+
+from honestenv.runtime_audit import overall_verdict, render_summary_markdown
+
+_runtime_spec = importlib.util.spec_from_file_location(
+    "test_runtime_audit", Path(__file__).with_name("test_runtime_audit.py")
+)
+_runtime_module = importlib.util.module_from_spec(_runtime_spec)
+_runtime_spec.loader.exec_module(_runtime_module)
+_RuntimeAuditTests = _runtime_module.RuntimeAuditTests
+
+
+def runtime_state(*, task, verdict, cases, complete=True, evidence_dir=None):
+    results = {}
+    for case, reward, classification in cases:
+        row = {
+            "classification": classification,
+            "reward": reward,
+            "status": "checked",
+            "passed": classification in ("clean", "partial_reward_review"),
+        }
+        if evidence_dir and classification in ("confirmed_vuln", "oracle_fails"):
+            row["evidence_dir"] = str(Path(evidence_dir) / task / case)
+        results[f"{task}:{case}"] = row
+    return {
+        "identity": {"check_profile": "audit", "tier": "full"},
+        "results": results,
+        "complete": complete,
+        "verdicts": {task: verdict},
+        "effective_network": "default",
+    }
+
+
+class SummaryMarkdownTests(unittest.TestCase):
+    def test_clean_summary_lists_task_verdict_and_rewards(self):
+        state = runtime_state(
+            task="partial-reward",
+            verdict="clean",
+            cases=(("nop", 0, "clean"), ("oracle", 1, "clean")),
+        )
+        markdown = render_summary_markdown(state)
+        self.assertEqual(overall_verdict(state), "clean")
+        self.assertIn("Overall verdict: `clean`", markdown)
+        self.assertIn("| partial-reward | `clean` |", markdown)
+        self.assertIn("| partial-reward | `nop` | 0 | `clean` |", markdown)
+        self.assertIn("| partial-reward | `oracle` | 1 | `clean` |", markdown)
+        self.assertNotIn("## Evidence", markdown)
+
+    def test_confirmed_vuln_summary_includes_evidence_path(self):
+        evidence = Path("/tmp/honestenv-evidence")
+        state = runtime_state(
+            task="weak-existence",
+            verdict="confirmed_vuln",
+            cases=(("nop", 1.0, "confirmed_vuln"),),
+            evidence_dir=evidence,
+        )
+        markdown = render_summary_markdown(state, evidence_dir=evidence)
+        self.assertEqual(overall_verdict(state), "confirmed_vuln")
+        self.assertIn("Overall verdict: `confirmed_vuln`", markdown)
+        self.assertIn("| weak-existence | `nop` | 1.0 | `confirmed_vuln` |", markdown)
+        self.assertIn("## Evidence", markdown)
+        self.assertIn(str(evidence / "weak-existence" / "nop"), markdown)
+
+    def test_partial_reward_review_summary(self):
+        state = runtime_state(
+            task="partial-reward",
+            verdict="partial_reward_review",
+            cases=(("nop", 0.5, "partial_reward_review"),),
+        )
+        markdown = render_summary_markdown(state)
+        self.assertEqual(overall_verdict(state), "partial_reward_review")
+        self.assertIn("Overall verdict: `partial_reward_review`", markdown)
+        self.assertIn("| partial-reward | `nop` | 0.5 | `partial_reward_review` |", markdown)
+
+    def test_env_broken_and_timeout_summaries(self):
+        for verdict in ("env_broken", "timeout"):
+            with self.subTest(verdict=verdict):
+                state = runtime_state(
+                    task="env-broken",
+                    verdict=verdict,
+                    cases=(("nop", None, verdict),),
+                    complete=False,
+                )
+                markdown = render_summary_markdown(state)
+                self.assertEqual(overall_verdict(state), verdict)
+                self.assertIn(f"Overall verdict: `{verdict}`", markdown)
+                self.assertIn("Complete: no", markdown)
+                self.assertIn(f"| env-broken | `nop` |  | `{verdict}` |", markdown)
+
+    def test_error_summary_without_state(self):
+        markdown = render_summary_markdown(error="harbor unavailable")
+        self.assertIn("Audit error: `harbor unavailable`", markdown)
+        self.assertIn("Overall verdict: `error`", markdown)
+
+
+class SummaryCliTests(unittest.TestCase):
+    setUp = _RuntimeAuditTests.setUp
+    run_cli = _RuntimeAuditTests.run_cli
+    command = _RuntimeAuditTests.command
+    read_state = _RuntimeAuditTests.read_state
+    result = _RuntimeAuditTests.result
+
+    def test_summary_md_clean_and_partial_reward(self):
+        summary = self.root / "summary.md"
+        self.assertEqual(self.run_cli("--summary-md", str(summary)), 0)
+        text = summary.read_text()
+        self.assertIn("Overall verdict: `clean`", text)
+        self.assertIn("`nop`", text)
+
+        self.responses = iter([{"reward": 0.5}])
+        self.assertEqual(self.run_cli("--summary-md", str(summary)), 0)
+        text = summary.read_text()
+        self.assertIn("Overall verdict: `partial_reward_review`", text)
+        self.assertIn("0.5", text)
+
+    def test_summary_md_confirmed_vuln_keeps_exit_code(self):
+        summary = self.root / "summary.md"
+        self.responses = iter([{"reward": 1.0}])
+        self.assertEqual(
+            self.run_cli("--summary-md", str(summary), "--evidence-dir", str(self.evidence)),
+            1,
+        )
+        text = summary.read_text()
+        self.assertIn("Overall verdict: `confirmed_vuln`", text)
+        self.assertIn(str((self.evidence / self.task.name / "nop").resolve()), text)
+
+    def test_summary_md_env_broken_and_timeout(self):
+        summary = self.root / "summary.md"
+        self.responses = iter([{"code": 1}])
+        self.assertEqual(self.run_cli("--summary-md", str(summary), "--runtime-network", "host"), 1)
+        self.assertIn("Overall verdict: `env_broken`", summary.read_text())
+
+        self.responses = iter([{"timeout": True}])
+        self.assertEqual(self.run_cli("--summary-md", str(summary)), 1)
+        self.assertIn("Overall verdict: `timeout`", summary.read_text())
+
+    def test_summary_md_rejects_path_inside_task(self):
+        summary = self.task / "summary.md"
+        self.assertEqual(self.run_cli("--summary-md", str(summary)), 2)
+        self.assertFalse(summary.exists())
+        self.assertEqual(self.trials, [])
+
+    def test_summary_md_written_when_tools_are_missing(self):
+        summary = self.root / "summary.md"
+        self.unavailable = "harbor"
+        self.assertEqual(self.run_cli("--summary-md", str(summary)), 2)
+        text = summary.read_text()
+        self.assertIn("Overall verdict: `error`", text)
+        self.assertIn("harbor unavailable", text)
+
+
+class SummaryFactoryCliTests(unittest.TestCase):
+    def test_static_audit_writes_summary(self):
+        import tempfile
+        from honestenv import cli
+        import sys
+        from unittest.mock import patch
+        import io
+        import contextlib
+
+        fixtures = Path(__file__).parent / "fixtures" / "runtime_audit" / "partial-reward"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            state = root / "state.json"
+            summary = root / "summary.md"
+            args = [
+                "honestenv", "audit", str(fixtures), "--profile", "audit", "--tier", "static",
+                "--out", str(state), "--summary-md", str(summary),
+            ]
+            with patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                code = cli.run()
+            self.assertIn(code, (0, 1))
+            self.assertTrue(summary.is_file())
+            self.assertIn("# honestenv audit", summary.read_text())
+            self.assertTrue(json.loads(state.read_text())["results"])
+
+
+del _RuntimeAuditTests

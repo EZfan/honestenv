@@ -25,6 +25,115 @@ PASSING = ("partial_reward_review", "clean")
 PRIORITY = FINDINGS + INFRA + PASSING
 
 
+def _md_cell(value):
+    if value is None:
+        return ""
+    return str(value).replace("|", "\\|").replace("\n", " ")
+
+
+def overall_verdict(state):
+    if not isinstance(state, dict):
+        return "error"
+    verdicts = state.get("verdicts")
+    if isinstance(verdicts, dict) and verdicts:
+        known = [value for value in verdicts.values() if value in PRIORITY]
+        if known:
+            return min(known, key=PRIORITY.index)
+        return str(next(iter(verdicts.values())))
+    results = state.get("results")
+    if not isinstance(results, dict):
+        return "error"
+    if state.get("complete") and all(
+        isinstance(item, dict) and item.get("passed") is not False for item in results.values()
+    ):
+        return "clean"
+    return "failed"
+
+
+def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
+    lines = ["# honestenv audit", ""]
+    if error:
+        lines += [f"Audit error: `{_md_cell(error)}`", ""]
+    if not isinstance(state, dict):
+        lines += ["Overall verdict: `error`", ""]
+        return "\n".join(lines)
+
+    identity = state.get("identity") if isinstance(state.get("identity"), dict) else {}
+    verdict = overall_verdict(state)
+    complete = "yes" if state.get("complete") else "no"
+    lines += [
+        f"- Overall verdict: `{_md_cell(verdict)}`",
+        f"- Complete: {complete}",
+    ]
+    if identity.get("check_profile") or identity.get("tier"):
+        profile = identity.get("check_profile") or "factory"
+        lines.append(f"- Profile: `{_md_cell(profile)}`")
+        if identity.get("tier"):
+            lines.append(f"- Tier: `{_md_cell(identity['tier'])}`")
+    if state.get("effective_network"):
+        lines.append(f"- Effective network: `{_md_cell(state['effective_network'])}`")
+    lines.append("")
+
+    verdicts = state.get("verdicts") if isinstance(state.get("verdicts"), dict) else {}
+    results = state.get("results") if isinstance(state.get("results"), dict) else {}
+    tasks = list(verdicts) or sorted({key.split(":", 1)[0] for key in results})
+    if tasks:
+        lines += ["## Tasks", "", "| Task | Verdict |", "| --- | --- |"]
+        for task in tasks:
+            task_verdict = verdicts.get(task)
+            if task_verdict is None:
+                rows = [row for key, row in results.items() if key.split(":", 1)[0] == task and isinstance(row, dict)]
+                if rows and all(row.get("passed") is not False for row in rows) and state.get("complete"):
+                    task_verdict = "clean"
+                elif rows:
+                    task_verdict = "failed"
+                else:
+                    task_verdict = verdict
+            lines.append(f"| {_md_cell(task)} | `{_md_cell(task_verdict)}` |")
+        lines.append("")
+
+    case_rows = []
+    evidence_paths = []
+    for key, row in results.items():
+        if not isinstance(row, dict):
+            continue
+        task, _, case = key.partition(":")
+        if row.get("classification"):
+            classification = row["classification"]
+        elif row.get("passed") is True:
+            classification = "passed"
+        elif row.get("passed") is False:
+            classification = "failed"
+        else:
+            classification = row.get("status") or ""
+        reward = row.get("reward")
+        if reward is None and isinstance(row.get("rewards"), list) and row["rewards"]:
+            reward = row["rewards"][-1]
+        case_rows.append((task, case or key, reward, classification, row.get("passed")))
+        path = row.get("evidence_dir")
+        if path:
+            evidence_paths.append(str(path))
+        elif row.get("evidence_error"):
+            evidence_paths.append(f"{task}/{case}: {row['evidence_error']}")
+    if case_rows:
+        lines += ["## Cases", "", "| Task | Case | Reward | Result |", "| --- | --- | --- | --- |"]
+        for task, case, reward, classification, _passed in case_rows:
+            lines.append(
+                f"| {_md_cell(task)} | `{_md_cell(case)}` | {_md_cell(reward)} | `{_md_cell(classification)}` |"
+            )
+        lines.append("")
+
+    unique_evidence = list(dict.fromkeys(evidence_paths))
+    if unique_evidence or evidence_dir:
+        lines += ["## Evidence", ""]
+        if evidence_dir and not unique_evidence:
+            lines.append(f"- Directory: `{_md_cell(evidence_dir)}`")
+        for path in unique_evidence:
+            lines.append(f"- `{_md_cell(path)}`")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def _command(*args):
     try:
         return subprocess.run(list(args), capture_output=True, text=True, timeout=30)
