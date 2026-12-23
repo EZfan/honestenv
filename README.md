@@ -2,15 +2,15 @@
 <p align="center">Verifiable agent tasks, checked before they ship.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.4.0/"><img src="https://img.shields.io/badge/PyPI-0.4.0-blue" alt="PyPI 0.4.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.5.0/"><img src="https://img.shields.io/badge/PyPI-0.5.0-blue" alt="PyPI 0.5.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. This profile supports `static` and `fast` only. The `docker` and `full` tiers exit with code 2.
+honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. Static and fast tiers check files. Docker and full tiers run Harbor trials, including nop, artifact probes and the reference solution.
 
-[Quickstart](#quickstart) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Quickstart](#quickstart) · [Audit](#audit-external-tasks) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Quickstart
 
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI currently provides 0.4.0. To install the development version from main:
+PyPI currently provides 0.5.0. To install the development version from main:
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -39,6 +39,26 @@ honestenv check tasks/my-task --static-only
 
 The generated task is local to your current directory. Full checks require Docker and Docker Compose.
 
+## Audit external tasks
+
+Install Harbor and start Docker. Audit one task or a folder of tasks:
+
+```sh
+honestenv audit path/to/tasks --profile audit --tier full --out state.json --summary-md summary.md --evidence-dir findings
+```
+
+`--tier docker` runs the Harbor trials only. `--tier full` also records the external static gates. `--summary-md` writes a Markdown report of tasks, verdicts, per-case rewards and evidence paths. Keep `state.json`, `summary.md` and `findings` outside every task package.
+
+| Verdict | Meaning |
+| --- | --- |
+| `clean` | Negative cases scored 0, and any tested reference solution scored at least 1. |
+| `partial_reward_review` | A nop or probe scored more than 0 and less than 1. |
+| `confirmed_vuln` | A nop or probe scored at least 1. |
+| `oracle_fails` | The reference solution scored less than 1. |
+| `env_broken`, `build_failed`, `image_unavailable`, `unsupported`, `timeout` | The trial did not produce a reliable score. |
+
+Exit 0 requires a complete run and only `clean` or `partial_reward_review` verdicts. Confirmed findings, oracle failures, infrastructure verdicts and incomplete runs exit 1. Invalid arguments, missing Harbor or Docker, and state errors exit 2. See the [audit guide](docs/audit.md#run-external-tasks-with-harbor).
+
 ## Scope
 
 | Tool / stage | Role |
@@ -49,6 +69,7 @@ The generated task is local to your current directory. Full checks require Docke
 | honestenv 0.2.0 | Adds static, Docker and full audit tiers, deterministic probes and mutations, repeats and resume, and evidence-pack replay. |
 | honestenv 0.3.0 | Adds multi-rule tasks, difficulty studies, compatibility guidance and factory gate improvements. |
 | honestenv 0.4.0 | Adds the opt-in `audit` profile for static checks of external Terminal-Bench and Harbor tasks. |
+| honestenv 0.5.0 | Adds Harbor runtime audits for external tasks, a Markdown summary, and a reusable GitHub Action. |
 
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
@@ -106,10 +127,10 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.4.0 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.5.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.4.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.5.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -167,7 +188,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
 - `honestenv verify-pack <dataset-dir>` checks the manifest, task hashes, schema versions, and unlisted task directories without running Harbor or Docker. The recorded tool version is provenance and need not match the running version.
-- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` runs the same external checks and saves resumable results. The external profile accepts `static` and `fast` and defaults to a shared 3,600-second timeout. Docker and full exit 2 before running a verifier. See the [external task guide](docs/audit.md#external-tasks).
+- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` runs the same external checks and saves resumable results. Static and fast default to a shared 3,600-second timeout. `--tier docker` or `--tier full` runs Harbor trials with a default 300-second limit per trial. `--summary-md summary.md` writes a Markdown report. See the [external task guide](docs/audit.md#external-tasks).
 - `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit with the default `factory` profile. `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop, tests-precreate, `probes(package)`, `mutations(package, seed)` and `variants(package)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version, plan version and quality profile; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines; the summary counts each kind and label and reports the must-reject kill rate and must-accept false-rejection rate, null with a reason when no eligible case was judged. See [audit guide](docs/audit.md). Defaults: tier static, `--workers` 1, max-cases 1000, timeout-sec 60, unlimited budget, repeats 1 and seed 0. For every tier, `--workers` must be at least 1, max-cases at least 0, and timeout-sec greater than 0. Docker and full tiers also require repeats at least 1 and budget greater than 0.
 - `honestenv profile [--digest]` prints the [quality profile](docs/quality-profile.md) as JSON, or only its digest.
 - `honestenv card <pack-dir> --out card.json --purpose reference` collects freeze metadata, lineage, licensing, supplied audit and calibration reports, and optional review notes; fields with missing information are listed under `missing`. See the [quality card guide](docs/quality-card.md).
@@ -254,7 +275,33 @@ jobs:
 
 Use a commit SHA or tag for each `<ref>`. The runtime action requires full Git
 history to compare the PR base. This repository uses these composite actions in
-its own `test` and `runtime` jobs. A standalone action repository may come later.
+its own `test` and `runtime` jobs.
+
+Harbor and Terminal-Bench task repositories can run the root action. Docker and
+full tiers need Docker on the runner:
+
+```yaml
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EZfan/honestenv@v0.5.0
+        with:
+          task-path: tasks
+          profile: audit
+          tier: full
+          runtime-network: auto
+          evidence-dir: honestenv-evidence
+```
+
+`@v0` follows the latest 0.x release after that tag exists. The action installs
+honestenv from the referenced revision, writes the Markdown summary to the job
+summary, and exits with the `honestenv audit` status. Inputs include `task-path`,
+`profile`, `tier`, `runtime-network`, `timeout`, `oracle`, `no-oracle`,
+`evidence-dir`, `python-version` and `extra-args`. Outputs are `verdict`,
+`summary-path` and `evidence-dir`.
 
 ## Factory policy
 
@@ -279,8 +326,7 @@ See the [method and results technical report](docs/technical-report.md) for the 
 - Verifiers that install dependencies over the network need explicit `--allow-network`.
 - **HE-003:** Static heuristics can produce false positives, including `date` in comments; passing checks does not prove a verifier correct.
 - The `audit` profile warns when it cannot trace a delegated or unknown grading path.
-
-The next milestone is runtime auditing for external Terminal-Bench and Harbor tasks. We plan to run the empty agent (`nop`) and simple tampering probes in each task's own container, then report confirmed findings upstream with steps to reproduce them.
+- External runtime audits run nop, artifact probes and the reference solution. They do not search for arbitrary exploits.
 
 </details>
 
@@ -289,6 +335,8 @@ The next milestone is runtime auditing for external Terminal-Bench and Harbor ta
 0.1.1 ships static and Docker-backed runtime gates, task initialization, packing and pack verification, incremental CI checks, and ten tasks; 0.2.0 adds case records, evidence replay and verifier comparison, audit tiers and deterministic operators, and a [five-task SQL pilot](packs/vertical_sql_pilot/README.md), along with expanded static heuristics and scan findings. It also adds 130 factory tasks from three sources, `honestenv trial`, and the `freeze`, `verify-freeze`, and `retract` commands. 0.3.0 adds 40 multi-rule factory tasks, model trial records, difficulty studies, repeated-command stopping, a compatibility matrix and contribution guide, and factory gate and verifier checks.
 
 0.4.0 adds `--profile audit` to `honestenv check` and `honestenv audit` to trace common reward paths through pytest, delegated Python scripts, and RewardKit.
+
+0.5.0 runs those external tasks through Harbor, classifies trial outcomes, writes a Markdown summary, and ships a reusable GitHub Action for CI.
 
 ## License
 

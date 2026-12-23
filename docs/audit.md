@@ -37,7 +37,10 @@ Install the Harbor CLI and start Docker. Only run tasks you trust. Harbor builds
 honestenv audit path/to/task --profile audit --tier docker --out state.json --evidence-dir findings
 honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600
 honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600 --resume
+honestenv audit path/to/tasks --profile audit --tier full --out full.json --summary-md summary.md
 ```
+
+`--summary-md` writes a Markdown report of audited tasks, verdicts, per-case rewards and evidence paths. Keep that file outside every task package. The JSON state and exit code are unchanged.
 
 Each trial uses a fresh task copy. The default limit is 300 seconds per Harbor trial. Use `--timeout` or `--timeout-sec` to change it. Both tiers run the following cases when applicable.
 

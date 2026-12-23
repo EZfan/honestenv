@@ -60,6 +60,35 @@ def is_sha256(value) -> bool:
     return isinstance(value, str) and len(value) == 64 and all(c in "0123456789abcdef" for c in value)
 
 
+def _task_roots(task_dir: Path) -> list[Path]:
+    if (task_dir / "task.toml").is_file() or (task_dir / "instruction.md").is_file():
+        return [task_dir]
+    if task_dir.is_dir():
+        return sorted(
+            path for path in task_dir.iterdir()
+            if path.is_dir() and ((path / "task.toml").is_file() or (path / "instruction.md").is_file())
+        )
+    return []
+
+
+def _reject_summary_inside_tasks(task_dir: Path, summary_md: Path) -> None:
+    summary = summary_md.resolve()
+    for root in _task_roots(task_dir) or [task_dir]:
+        if summary.is_relative_to(root.resolve()):
+            raise ValueError("summary markdown must be outside audited packages")
+
+
+def _write_audit_summary(path: Path | None, state, *, error=None, evidence_dir=None) -> None:
+    if path is None:
+        return
+    from .runtime_audit import render_summary_markdown
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        render_summary_markdown(state, error=error, evidence_dir=evidence_dir),
+        encoding="utf-8",
+    )
+
+
 def read_manifest(dataset: Path) -> dict:
     path = dataset / "dataset-manifest.json"
     try:
@@ -186,6 +215,7 @@ def run() -> int:
                               help="Keep Harbor networking by default. Auto may select host networking after a DNS check")
     audit_parser.add_argument("--no-oracle", action="store_true", help="Skip the reference solution trial")
     audit_parser.add_argument("--evidence-dir", type=Path, help="Save external runtime findings here")
+    audit_parser.add_argument("--summary-md", type=Path, help="Write a Markdown audit summary")
     audit_parser.add_argument("--resume", action="store_true")
     audit_parser.add_argument("--budget", type=float, default=float("inf"))
     audit_parser.add_argument("--repeats", type=int, default=1)
@@ -324,15 +354,19 @@ def run() -> int:
                 args.timeout_sec = 60
                 if args.profile == "audit":
                     args.timeout_sec = 300 if args.tier in ("docker", "full") else 3600
+            if args.summary_md is not None:
+                _reject_summary_inside_tasks(args.task_dir, args.summary_md)
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers, profile=args.profile,
                           max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
                           budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
                           plugins=tuple(args.plugin), runtime_network=args.runtime_network,
                           no_oracle=args.no_oracle, evidence_dir=args.evidence_dir)
             print(json.dumps(state, indent=2))
-            return 0 if state["complete"] and all(
+            code = 0 if state["complete"] and all(
                 item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
                 for item in state["results"].values()) else 1
+            _write_audit_summary(args.summary_md, state, evidence_dir=args.evidence_dir)
+            return code
 
         if args.command == "replay":
             return replay(args.pack)
@@ -431,6 +465,20 @@ def run() -> int:
         return 0 if report.passed else 1
     except (OSError, ValueError, KeyError) as error:
         print(f"honestenv: {error}", file=sys.stderr)
+        if args.command == "audit" and getattr(args, "summary_md", None) is not None:
+            try:
+                _reject_summary_inside_tasks(args.task_dir, args.summary_md)
+                state = None
+                if args.out.exists():
+                    try:
+                        loaded = json.loads(args.out.read_text(encoding="utf-8"))
+                        if isinstance(loaded, dict):
+                            state = loaded
+                    except (OSError, ValueError):
+                        state = None
+                _write_audit_summary(args.summary_md, state, error=error, evidence_dir=args.evidence_dir)
+            except (OSError, ValueError):
+                pass
         return 2 if args.command in ("audit", "lineage", "record-exposure", "trial", "calibrate", "card") else 1
 
 
