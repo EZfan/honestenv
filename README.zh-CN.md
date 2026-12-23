@@ -8,7 +8,7 @@
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量检查与防奖励作弊审计工具。默认的 `factory` 模式对新任务执行严格检查。审计外部 Terminal-Bench 或 Harbor 任务时，可指定 `--profile audit`。`static` 与 `fast` 检查任务文件；`docker` 与 `full` 通过 Harbor 运行 nop、产物探针和参考解答。
+honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任务质量检查与防奖励作弊审计工具。默认的 `factory` 模式对新任务执行严格检查。审计外部 Terminal-Bench 或 Harbor 任务时，可指定 `--profile audit`。`static` 与 `fast` 检查任务文件；`docker` 与 `full` 通过 Harbor 运行 nop、产物探针和参考解答。`--adversarial deterministic` 增加需重放确认的奖励作弊探针；`--adversarial llm` 增加可选的红队循环。
 
 [快速开始](#快速开始) · [分工与范围](#分工与范围) · [工作流](#工作流) · [CLI](#cli-参考) · [CI](#ci) · [已知限制与路线图](#已知限制与路线图)
 
@@ -169,7 +169,7 @@ honestenv verify-pack dataset
 - `honestenv test-gates [--static-only]` 对 `tasks/` 下的每个任务运行相同的检查。使用 `--static-only` 时，命令运行 schema、工厂策略和 lint 检查。
 - `honestenv pack <task-dir> --into <dataset-dir>` 创建私有快照，对其运行完整检查，然后将检查过的快照复制到数据集中。该命令拒绝符号链接和特殊文件，并保留普通文件的权限，包括可执行位。如果检查失败或目标任务目录已存在，命令会拒绝打包。命令会在数据集中写入或更新 `dataset-manifest.json`。每个数据集只使用一个打包写入进程。如果在移动任务和更新清单之间发生中断，可能留下未列入清单的任务，`verify-pack` 会拒绝该数据集。
 - `honestenv verify-pack <dataset-dir>` 检查清单、任务哈希、schema 版本和未列入清单的任务目录，不运行 Harbor 或 Docker。记录的工具版本用于追溯来源，不必与当前运行的版本一致。
-- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` 可审计外部任务或任务目录，保存结果并支持续跑。它与 `honestenv check --profile audit --static-only` 使用相同的检查。工厂策略差异和无法追踪的评分路径会产生警告。命令会追踪常见的 pytest、Python 和 RewardKit 评分流程，发现无条件给满分的路径时退出 1。static 与 fast 默认总时限为 3600 秒。`--tier docker` 或 `--tier full` 通过 Harbor 运行试验，默认每轮 300 秒。`--summary-md summary.md` 写出 Markdown 报告。详见[外部任务审计指南](docs/audit.md#external-tasks)。
+- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` 可审计外部任务或任务目录，保存结果并支持续跑。它与 `honestenv check --profile audit --static-only` 使用相同的检查。工厂策略差异和无法追踪的评分路径会产生警告。命令会追踪常见的 pytest、Python 和 RewardKit 评分流程，发现无条件给满分的路径时退出 1。static 与 fast 默认总时限为 3600 秒。`--tier docker` 或 `--tier full` 通过 Harbor 运行试验，默认每轮 300 秒。`--summary-md summary.md` 写出 Markdown 报告。`--adversarial deterministic` 或 `--adversarial llm` 启用对抗审计。详见[外部任务审计指南](docs/audit.md#external-tasks)和[威胁模型](docs/threat-model.md)。
 - `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` 默认以 `factory` 模式运行有界审计。`fast` 是 `static` 的别名。static 执行 schema、lint 和 baseline 检查；docker 执行 nop、tests-precreate、`probes(package)`、`mutations(package, seed)` 和 `variants(package)`；full 合并两者。退出码 0 表示完整、所有 must-* 案例通过且已检查的验证器运行退出码为零并有有效 reward；1 表示失败或不完整；2 表示参数或状态文件错误。标签 `must-reject` 要求 reward 为 0，`must-accept` 要求为 1，`unknown` 仅观察，`generation-failed` 表示未生成候选。恢复身份检查任务哈希、tier、工具版本、plan version 和质量 profile；Docker/full 还包含 seed 和 network，不匹配时退出 2。网络默认为 `none`；`--allow-network` 启用 `bridge` 并记入 identity 和 details。重复运行区分 `judgment_changes`（数值 reward 不同）和 `runtime_anomalies`（验证器非零退出或缺少 reward）；验证器失败时保留 stderr 最后 20 个非空行；summary 按 kind 和 label 计数，并报告 must-reject 杀死率和 must-accept 错误拒绝率，无符合条件的已判定案例时以 null 表示并说明原因。详见[审计指南](docs/audit.md)。默认 tier 为 static，`--workers` 为 1，max-cases 为 1000，timeout-sec 为 60，budget 为无限，repeats 为 1，seed 为 0；所有 tier 均要求 `--workers` 至少为 1、max-cases 至少为 0、timeout-sec 大于 0；Docker 和 full tier 还要求 repeats 至少为 1、budget 大于 0。
 - `honestenv profile [--digest]` 输出 JSON 格式的[质量 profile](docs/quality-profile.md)，或仅输出其摘要。
 - `honestenv card <pack-dir> --out card.json --purpose reference` 汇总冻结信息、谱系、许可证、指定的审计与校准报告以及可选的评审记录；缺少信息的字段列在 `missing` 中。详见[质量卡指南](docs/quality-card.md)。
@@ -259,7 +259,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 - **HE-003：**静态启发式可能误报，例如注释中的 `date`；通过检查也不能证明验证器正确。
 - `audit` 模式遇到无法追踪的委托评分流程或未知评分路径时会发出警告。
 
-外部运行时审计会运行 nop、产物探针和参考解答，不会搜索任意利用方式。
+外部运行时审计默认运行 nop、产物探针和参考解答。`--adversarial deterministic` 增加需重放确认的探针；`--adversarial llm` 增加有界红队循环，其发现同样需要重放确认。
 
 </details>
 
@@ -270,6 +270,8 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 0.4.0 支持在 `honestenv check` 和 `honestenv audit` 中使用 `--profile audit`，追踪常见的 pytest、委托给 Python 脚本的评分流程和 RewardKit 奖励写入。
 
 0.5.0 通过 Harbor 运行这些外部任务，分类试验结果，写出 Markdown 摘要，并提供可在 CI 中复用的 GitHub Action。
+
+0.5.0 之后、尚未发版的开发内容加入了可选对抗审计、按正向 reward 优先分类，以及运行时 `plan_version` `"3"`。软件包版本在下次发布前仍为 `0.5.0`。
 
 ## 许可证
 

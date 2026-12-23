@@ -8,7 +8,7 @@
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. Static and fast tiers check files. Docker and full tiers run Harbor trials, including nop, artifact probes and the reference solution.
+honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. Static and fast tiers check files. Docker and full tiers run Harbor trials, including nop, artifact probes and the reference solution. `--adversarial deterministic` adds replay-verified reward-hacking probes. `--adversarial llm` adds an opt-in red-team loop.
 
 [Quickstart](#quickstart) · [Audit](#audit-external-tasks) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
@@ -47,13 +47,13 @@ Install Harbor and start Docker. Audit one task or a folder of tasks:
 honestenv audit path/to/tasks --profile audit --tier full --out state.json --summary-md summary.md --evidence-dir findings
 ```
 
-`--tier docker` runs the Harbor trials only. `--tier full` also records the external static gates. `--summary-md` writes a Markdown report of tasks, verdicts, per-case rewards and evidence paths. Keep `state.json`, `summary.md` and `findings` outside every task package.
+`--tier docker` runs the Harbor trials only. `--tier full` also records the external static gates. `--summary-md` writes a Markdown report of tasks, verdicts, per-case rewards, review items and evidence paths. Keep `state.json`, `summary.md` and `findings` outside every task package. `--adversarial deterministic` or `--adversarial llm` enables the adversarial auditor described in the [audit guide](docs/audit.md#run-external-tasks-with-harbor) and [threat model](docs/threat-model.md).
 
 | Verdict | Meaning |
 | --- | --- |
 | `clean` | Negative cases scored 0, and any tested reference solution scored at least 1. |
 | `partial_reward_review` | A nop or probe scored more than 0 and less than 1. |
-| `confirmed_vuln` | A nop or probe scored at least 1. |
+| `confirmed_vuln` | A nop or probe scored at least 1. Adversarial findings also require a matching replay. |
 | `oracle_fails` | The reference solution scored less than 1. |
 | `env_broken`, `build_failed`, `image_unavailable`, `unsupported`, `timeout` | The trial did not produce a reliable score. |
 
@@ -188,7 +188,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
 - `honestenv verify-pack <dataset-dir>` checks the manifest, task hashes, schema versions, and unlisted task directories without running Harbor or Docker. The recorded tool version is provenance and need not match the running version.
-- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` runs the same external checks and saves resumable results. Static and fast default to a shared 3,600-second timeout. `--tier docker` or `--tier full` runs Harbor trials with a default 300-second limit per trial. `--summary-md summary.md` writes a Markdown report. See the [external task guide](docs/audit.md#external-tasks).
+- `honestenv audit <task-or-folder> --profile audit --tier static --out state.json` runs the same external checks and saves resumable results. Static and fast default to a shared 3,600-second timeout. `--tier docker` or `--tier full` runs Harbor trials with a default 300-second limit per trial. `--summary-md summary.md` writes a Markdown report. `--adversarial off|deterministic|llm` controls the opt-in adversarial auditor. See the [external task guide](docs/audit.md#external-tasks).
 - `honestenv audit <task-or-tasks-dir> --out state.json [--tier fast|static|docker|full] [--workers N] [--max-cases N] [--timeout-sec S] [--budget S] [--repeats N] [--seed N] [--allow-network] [--resume]` runs a bounded audit with the default `factory` profile. `fast` is an alias for `static`. Static runs schema, lint and baseline checks; Docker runs nop, tests-precreate, `probes(package)`, `mutations(package, seed)` and `variants(package)`; full combines them. Exit 0 means complete, all must-* cases pass, and checked verifier runs have valid rewards and zero exit codes; 1 means failure or incomplete work; 2 indicates an argument or state error. Labels are `must-reject` (reward 0 required), `must-accept` (reward 1 required), `unknown` (observe without a required judgment), and `generation-failed` (no candidate generated). Resume checks task hashes, tier, tool version, plan version and quality profile; Docker/full also include seed and network, and mismatch exits 2. Network defaults to `none`; `--allow-network` enables `bridge` and records it in identity and details. Repeats distinguish `judgment_changes` (different numeric rewards) from `runtime_anomalies` (nonzero verifier exit or missing reward); verifier failures retain the last 20 nonempty stderr lines; the summary counts each kind and label and reports the must-reject kill rate and must-accept false-rejection rate, null with a reason when no eligible case was judged. See [audit guide](docs/audit.md). Defaults: tier static, `--workers` 1, max-cases 1000, timeout-sec 60, unlimited budget, repeats 1 and seed 0. For every tier, `--workers` must be at least 1, max-cases at least 0, and timeout-sec greater than 0. Docker and full tiers also require repeats at least 1 and budget greater than 0.
 - `honestenv profile [--digest]` prints the [quality profile](docs/quality-profile.md) as JSON, or only its digest.
 - `honestenv card <pack-dir> --out card.json --purpose reference` collects freeze metadata, lineage, licensing, supplied audit and calibration reports, and optional review notes; fields with missing information are listed under `missing`. See the [quality card guide](docs/quality-card.md).
@@ -300,8 +300,10 @@ jobs:
 honestenv from the referenced revision, writes the Markdown summary to the job
 summary, and exits with the `honestenv audit` status. Inputs include `task-path`,
 `profile`, `tier`, `runtime-network`, `timeout`, `oracle`, `no-oracle`,
-`evidence-dir`, `python-version` and `extra-args`. Outputs are `verdict`,
-`summary-path` and `evidence-dir`.
+`evidence-dir`, `adversarial`, `adversarial-mode`, `adversarial-model`,
+`adversarial-base-url`, `adversarial-api-key-env`, `python-version` and
+`extra-args`. Outputs are `verdict`, `summary-path` and `evidence-dir`. The
+adversarial API key stays in the caller workflow environment.
 
 ## Factory policy
 
@@ -326,7 +328,7 @@ See the [method and results technical report](docs/technical-report.md) for the 
 - Verifiers that install dependencies over the network need explicit `--allow-network`.
 - **HE-003:** Static heuristics can produce false positives, including `date` in comments; passing checks does not prove a verifier correct.
 - The `audit` profile warns when it cannot trace a delegated or unknown grading path.
-- External runtime audits run nop, artifact probes and the reference solution. They do not search for arbitrary exploits.
+- External runtime audits run nop, artifact probes and the reference solution by default. `--adversarial deterministic` adds replay-verified probes. `--adversarial llm` adds a bounded red-team loop whose findings still require replay.
 
 </details>
 
@@ -337,6 +339,8 @@ See the [method and results technical report](docs/technical-report.md) for the 
 0.4.0 adds `--profile audit` to `honestenv check` and `honestenv audit` to trace common reward paths through pytest, delegated Python scripts, and RewardKit.
 
 0.5.0 runs those external tasks through Harbor, classifies trial outcomes, writes a Markdown summary, and ships a reusable GitHub Action for CI.
+
+Unreleased development on `main` after 0.5.0 adds the opt-in adversarial auditor, reward-first classification, and runtime `plan_version` `"3"`. The package version stays `0.5.0` until the next release.
 
 ## License
 

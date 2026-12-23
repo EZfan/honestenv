@@ -99,4 +99,11 @@ class GitHubActionTests(unittest.TestCase):
         self.assertIn("--summary-md", runner)
         self.assertIn("return code", runner)
         self.assertIn("honestenv", runner)
+        self.assertIn("--adversarial", runner)
         self.assertTrue((ROOT / "scripts" / "honestenv_audit_action.py").is_file())
+        text, data = load_action()
+        if data is not None:
+            for name in ("adversarial", "adversarial-mode", "adversarial-model",
+                         "adversarial-base-url", "adversarial-api-key-env"):
+                self.assertIn(name, data["inputs"])
+            self.assertEqual(data["inputs"]["adversarial"]["default"], "")

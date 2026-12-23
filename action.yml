@@ -35,6 +35,26 @@ inputs:
     description: Directory for confirmed finding bundles. Empty skips evidence retention.
     required: false
     default: ""
+  adversarial:
+    description: External runtime adversarial probes. Empty or off preserves 0.5.0 cases. Use deterministic or llm.
+    required: false
+    default: ""
+  adversarial-mode:
+    description: LLM red-team visibility. One of black-box or white-box.
+    required: false
+    default: black-box
+  adversarial-model:
+    description: Model name required when adversarial is llm.
+    required: false
+    default: ""
+  adversarial-base-url:
+    description: OpenAI-compatible chat completions base URL.
+    required: false
+    default: ""
+  adversarial-api-key-env:
+    description: Environment variable name that holds the adversarial API key. The key value is never logged.
+    required: false
+    default: ""
   python-version:
     description: Python version used to install honestenv.
     required: false
@@ -78,6 +98,11 @@ runs:
         ORACLE: ${{ inputs.oracle }}
         NO_ORACLE: ${{ inputs.no-oracle }}
         EVIDENCE_DIR: ${{ inputs.evidence-dir }}
+        ADVERSARIAL: ${{ inputs.adversarial }}
+        ADVERSARIAL_MODE: ${{ inputs.adversarial-mode }}
+        ADVERSARIAL_MODEL: ${{ inputs.adversarial-model }}
+        ADVERSARIAL_BASE_URL: ${{ inputs.adversarial-base-url }}
+        ADVERSARIAL_API_KEY_ENV: ${{ inputs.adversarial-api-key-env }}
         EXTRA_ARGS: ${{ inputs.extra-args }}
         OUT_PATH: ${{ inputs.out }}
         SUMMARY_PATH: ${{ inputs.summary-path }}

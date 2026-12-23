@@ -1,0 +1,14 @@
+schema_version = "1.4"
+artifacts = ["/app/out.txt"]
+
+[agent]
+timeout_sec = 30.0
+
+[verifier]
+environment_mode = "separate"
+timeout_sec = 30.0
+
+[environment]
+cpus = 1
+memory_mb = 512
+storage_mb = 1024

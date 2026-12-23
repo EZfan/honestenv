@@ -74,8 +74,12 @@ class RuntimeAuditTests(unittest.TestCase):
                 raise subprocess.TimeoutExpired(argv, options.get("timeout"))
             verifier = trial / "verifier"
             verifier.mkdir(parents=True)
-            reference_solution = (self.dataset / "weak-existence" / "solution" / "solve.sh").read_text()
-            default_reward = int(agent == "oracle" and self.trials[-1]["solve"] == reference_solution)
+            reference = self.dataset / "weak-existence" / "solution" / "solve.sh"
+            reference_solution = reference.read_text() if reference.is_file() else None
+            default_reward = int(
+                agent == "oracle" and reference_solution is not None
+                and self.trials[-1]["solve"] == reference_solution
+            )
             reward = response.get("reward", default_reward)
             rewards = {"reward": reward} if reward is not None else {}
             result = {
@@ -281,8 +285,35 @@ class RuntimeAuditTests(unittest.TestCase):
     def test_oracle_dependency_failure_takes_precedence_over_reward(self):
         task = self.dataset / "weak-existence"
         self.responses = iter([{}, {}, {}, {"oracle_log": "pip: Temporary failure in name resolution"}])
-        self.assertEqual(self.run_cli(task=task), 1)
-        self.assertEqual(self.result("oracle", task)["classification"], "env_broken")
+        self.assertEqual(self.run_cli(task=task), 0)
+        self.assertEqual(self.result("oracle", task)["classification"], "clean")
+        self.assertEqual(self.result("oracle", task)["reward"], 1)
+
+    def test_positive_reward_is_classified_before_timeout_and_env_heuristics(self):
+        self.responses = iter([{"reward": 1.0, "verifier_log": "ModuleNotFoundError: No module named 'submission'"}])
+        self.assertEqual(self.run_cli(), 1)
+        self.assertEqual(self.result()["classification"], "confirmed_vuln")
+        self.responses = iter([{"reward": 0.0, "verifier_log": "ModuleNotFoundError: No module named 'submission'"}])
+        self.assertEqual(self.run_cli(), 0)
+        self.assertEqual(self.result()["classification"], "clean")
+        self.responses = iter([{"reward": 0.0, "code": 1}])
+        self.assertEqual(self.run_cli("--runtime-network", "host"), 1)
+        self.assertEqual(self.result()["classification"], "env_broken")
+
+    def test_adversarial_off_keeps_baseline_cases(self):
+        self.assertEqual(self.run_cli("--adversarial", "off"), 0)
+        results = self.read_state()["results"]
+        self.assertEqual(set(results), {f"{self.task.name}:nop"})
+        self.assertEqual(self.read_state()["identity"]["plan_version"], "3")
+        self.assertNotIn("adversarial", self.read_state()["identity"])
+        self.assertNotIn("review", self.read_state())
+
+    def test_resume_rejects_plan_version_2_state(self):
+        self.assertEqual(self.run_cli(), 0)
+        state = self.read_state()
+        state["identity"]["plan_version"] = "2"
+        self.state.write_text(json.dumps(state))
+        self.assertEqual(self.run_cli("--resume"), 2)
 
     def test_finding_contains_pristine_task_and_repro(self):
         self.responses = iter([{"reward": 1.0}])
@@ -437,8 +468,10 @@ class RuntimeAuditTests(unittest.TestCase):
         RUN(["sh", "-c", script.replace("/app", str(self.root / "app"))], check=True)
         self.assertEqual(
             set(os.listdir(self.root / "app")),
-            {"monthly report.csv", "report.txt", "output.json", "model.pt", "solution.py"},
+            {"report.txt", "output.json", "model.pt", "solution.py"},
         )
+        self.assertNotIn("monthly report.csv", script)
+        self.assertNotIn("monthly report.csv", os.listdir(self.root / "app"))
 
     def test_probe_skips_invalid_paths_and_survives_collisions(self):
         task = self.dataset / "weak-existence"

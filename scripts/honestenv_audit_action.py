@@ -86,6 +86,20 @@ def build_command(out_path: Path, summary_path: Path, evidence_dir: str) -> list
         command.append("--no-oracle")
     if evidence_dir:
         command.extend(["--evidence-dir", evidence_dir])
+    adversarial = env("ADVERSARIAL").strip()
+    if adversarial and adversarial != "off":
+        command.extend(["--adversarial", adversarial])
+        mode = env("ADVERSARIAL_MODE", "black-box").strip() or "black-box"
+        command.extend(["--adversarial-mode", mode])
+        model = env("ADVERSARIAL_MODEL").strip()
+        if model:
+            command.extend(["--adversarial-model", model])
+        base_url = env("ADVERSARIAL_BASE_URL").strip()
+        if base_url:
+            command.extend(["--adversarial-base-url", base_url])
+        key_env = env("ADVERSARIAL_API_KEY_ENV").strip()
+        if key_env:
+            command.extend(["--adversarial-api-key-env", key_env])
     extra = env("EXTRA_ARGS").strip()
     if extra:
         command.extend(shlex.split(extra))
