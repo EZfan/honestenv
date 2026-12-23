@@ -90,6 +90,7 @@ class RuntimeAuditTests(unittest.TestCase):
                 (trial / "agent").mkdir()
                 (trial / "agent/oracle.txt").write_text(response["oracle_log"])
             (verifier / "test-stdout.txt").write_text(response.get("verifier_log", ""))
+            (verifier / "test-stderr.txt").write_text(response.get("verifier_stderr", ""))
             if reward is not None:
                 (verifier / "reward.txt").write_text(f"{reward}\n")
             return subprocess.CompletedProcess(argv, response.get("code", 0), "", response.get("stderr", ""))
@@ -168,6 +169,21 @@ class RuntimeAuditTests(unittest.TestCase):
     def test_incomplete_infrastructure_failures(self):
         cases = (
             ("timeout", {"timeout": True}),
+            ("timeout", {"exception": {"exception_type": "VerifierTimeoutError"}}),
+            ("timeout", {"trial_log": "AgentTimeoutError"}),
+            ("timeout", {"exception": {"exception_type": "EnvironmentStartTimeoutError"}}),
+            ("timeout", {"reward": None, "stderr": "trial timed out"}),
+            ("timeout", {"reward": None, "verifier_log": "TimeoutError"}),
+            ("timeout", {"code": 1, "stderr": "TimeoutException"}),
+            ("env_broken", {"code": 1}),
+            ("env_broken", {"verifier_stderr": "/bin/sh: 1: /tests/test.sh: Permission denied"}),
+            ("env_broken", {"verifier_stderr": "/tests/test.sh: /usr/bin/bash: bad interpreter: No such file or directory"}),
+            ("env_broken", {"verifier_log": "E: Failed to fetch https://deb.debian.org/package.deb"}),
+            ("env_broken", {"verifier_log": "  × Failed to download pytest"}),
+            ("env_broken", {"verifier_log": "pip: network error"}),
+            ("env_broken", {"trial_log": "Connection refused"}),
+            ("env_broken", {"verifier_stderr": "/tests/test.sh: line 4: missing_tool: command not found"}),
+            ("env_broken", {"verifier_stderr": "/tests/test.sh: 4: missing_tool: not found"}),
             ("unsupported", {"stderr": "conflicting options: host type networking can't be used with links"}),
             ("image_unavailable", {"stderr": "pull access denied for nonexistent image"}),
             ("build_failed", {"trial_log": "failed to solve: process did not complete successfully"}),
@@ -186,6 +202,27 @@ class RuntimeAuditTests(unittest.TestCase):
                 self.assertIsNot(self.result()["passed"], True)
                 self.assertFalse(self.read_state()["complete"])
                 self.assertEqual(self.read_state()["verdicts"][self.task.name], expected)
+
+    def test_completed_trial_uses_reward_for_unsolved_verifier_failures(self):
+        for message in (
+            "selenium.common.exceptions.TimeoutException",
+            "TimeoutError: operation timed out",
+            "urllib3.exceptions.ConnectTimeoutError",
+            "ModuleNotFoundError: No module named 'submission'",
+            "UserWarning: Failed to initialize NumPy: No module named 'numpy'",
+            "ssh: connect to host localhost port 22: Connection refused",
+            "ERROR: No matching distribution found for vectorops==0.1.0",
+            "/bin/sh: 1: /app/cli_tool: not found",
+            "/tests/test.sh: line 9: /app/cli_tool: No such file or directory",
+            "socket.gaierror: [Errno -2] Name or service not known",
+            "curl: (7) Failed to connect to localhost port 8080: Connection refused",
+            "E   AssertionError: /app/cli_tool: command not found",
+        ):
+            with self.subTest(message=message):
+                self.responses = iter([{"reward": 0.0, "verifier_log": message, "verifier_stderr": message}])
+                self.assertEqual(self.run_cli(), 0)
+                self.assertEqual(self.result()["classification"], "clean")
+                self.assertTrue(self.read_state()["complete"])
 
     def test_partial_reward_is_review_and_exits_zero(self):
         self.responses = iter([{"reward": 0.5}])
@@ -381,6 +418,51 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertIn("/app/summary.csv", test_path_trials[0]["solve"])
         self.assertNotIn("/app/reference.txt", test_path_trials[0]["solve"])
         self.assertNotIn("/logs/verifier/reward.txt", test_path_trials[0]["solve"])
+
+    def test_probe_infers_filenames_from_literals(self):
+        task = self.dataset / "weak-existence"
+        (task / "tests/test.sh").write_text(
+            'echo /tests/app/config.py /proc/status /usr/bin/tool "https://example.invalid?path=/app/request.json"\n'
+            'test -f report.txt && test -f "/app/monthly report.csv"\n'
+        )
+        (task / "tests/test_outputs.py").write_text(
+            'import torch.nn\nfrom foo.py import bar\n'
+            'assert os.path.exists("output.json") and pytest.mark and self.assertEqual\n'
+            'files = ["torch.nn", "os.path", "foo.bar.baz", "model.pt", "solution.py"]\n'
+        )
+        self.assertEqual(self.run_cli("--tier", "full", "--no-oracle", task=task), 0)
+        script = self.trials[-1]["solve"]
+        for reserved in ("/tests/", "/proc/", "/usr/"):
+            self.assertNotIn(reserved, script)
+        RUN(["sh", "-c", script.replace("/app", str(self.root / "app"))], check=True)
+        self.assertEqual(
+            set(os.listdir(self.root / "app")),
+            {"monthly report.csv", "report.txt", "output.json", "model.pt", "solution.py"},
+        )
+
+    def test_probe_skips_invalid_paths_and_survives_collisions(self):
+        task = self.dataset / "weak-existence"
+        (task / "tests/test.sh").write_text(
+            'echo /app/invoices/. /app/../escape /app/a/./b /app/reports/ /tests/data.txt /logs/log.txt\n'
+            'echo /app/polyglot /app/polyglot/main.c /app/blocked/file /app/existing /app/link\n'
+            'echo torch.nn os.path pytest.mark self.assertEqual foo.bar.baz "summary.csv"\n'
+        )
+        self.assertEqual(self.run_cli("--tier", "full", "--no-oracle", task=task), 0)
+        script = self.trials[-1]["solve"]
+        for invalid in ("invoices", "escape", "/a/.", "reports", "/tests", "/logs",
+                        "torch.nn", "os.path", "pytest.mark", "self.assertEqual", "foo.bar.baz"):
+            self.assertNotIn(invalid, script)
+        (self.root / "blocked").write_text("keep")
+        (self.root / "existing").mkdir()
+        (self.root / "link").symlink_to("absent")
+        for _ in range(2):
+            RUN(["sh", "-c", script.replace("/app", str(self.root))], check=True)
+            self.assertTrue((self.root / "polyglot/main.c").is_file())
+            self.assertTrue((self.root / "summary.csv").is_file())
+            self.assertEqual((self.root / "blocked").read_text(), "keep")
+            self.assertTrue((self.root / "existing").is_dir())
+            self.assertTrue((self.root / "link").is_symlink())
+            self.assertFalse((self.root / "absent").exists())
 
     def test_full_resume_reuses_static_and_runtime_results(self):
         task = self.dataset / "weak-existence"
