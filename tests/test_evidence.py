@@ -11,6 +11,7 @@ from unittest.mock import patch
 from honestenv.evidence import _check_bytes, run_case, sanitize_bytes, sanitize_tree
 
 
+
 class EvidenceTest(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -252,3 +253,50 @@ class EvidenceCorpusRound5Tests(unittest.TestCase):
         raw = b"ODOO_API_KEY_FILE: /etc/odoo/api_key\n"
         self.assertEqual(sanitize_bytes(raw), raw)
         _check_bytes(raw)
+
+
+class CorpusFalsePositiveTests(unittest.TestCase):
+    """Must never be modified by sanitize_bytes (Round 6 refactor)."""
+
+    BENIGN_SNIPPETS = (
+        b'name = "demo-task"\n',
+        b'description = "Train a model on the sample data."\n',
+        b'docker_image = "ghcr.io/example/torch:latest"\n',
+        b'source = "terminal-bench"\n',
+        b'[[package]]\nname = "tiktoken"\nversion = "0.5.0"\n',
+        b"deepseek_token_count = 42\n",
+        b'os.environ["ODOO_API_KEY"]\n',
+        b'ODOO_API_KEY="${ODOO_API_KEY}" odoo shell -d "$DB_NAME"\n',
+        b'secret_key=$(echo "$output" | grep "Secret:" | sed \'s/.*Secret: //\')\n',
+        b'Path("/app/secret.txt")\n',
+        b'subject = "Secret Announcement"\n',
+        b'{"tokenizer": "stabilityai/stablelm-2-1_6b"}\n',
+    )
+
+    def test_benign_corpus_snippets_unchanged(self):
+        for raw in self.BENIGN_SNIPPETS:
+            with self.subTest(raw=raw[:50]):
+                self.assertEqual(sanitize_bytes(raw), raw)
+                _check_bytes(sanitize_bytes(raw))
+
+    def test_sanitize_git_repo_json_stays_valid(self):
+        payload = (
+            b'{\n  "password": "SuperSecretPassword12345",\n'
+            b'  "metadata": {"name": "sanitize-git-repo", "description": "ok"}\n}\n'
+        )
+        redacted = sanitize_bytes(payload)
+        parsed = json.loads(redacted.decode())
+        self.assertEqual(parsed["password"], "[REDACTED]")
+        self.assertEqual(parsed["metadata"]["name"], "sanitize-git-repo")
+        _check_bytes(redacted)
+
+    def test_sanitize_then_check_invariant_on_secret_matrix(self):
+        secrets = SecretFormatRedactionTests.SECRETS + (
+            b'FAKE_AWS_SECRET_ACCESS_KEY = "D4w8z9wKN1" + "aVeT3BpQj6kIuN7wH8X0M9KfV5OqzF"',
+            b"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+            b"token: abcdefghijklmnop1234",
+            b"github_token: abcdefghijklmnop1234",
+        )
+        for raw in secrets:
+            with self.subTest(raw=raw[:48]):
+                _check_bytes(sanitize_bytes(raw))
