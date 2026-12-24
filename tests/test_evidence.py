@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from honestenv.evidence import run_case
+from honestenv.evidence import run_case, sanitize_bytes
 
 
 class EvidenceTest(unittest.TestCase):
@@ -61,21 +61,26 @@ echo replay-ok
                                 env=env, capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
 
-    def test_secrets_rejected_and_success_not_retained(self):
+    def test_success_not_retained_without_confirmed_defect(self):
         pack = self.root / "pack"
         self.assertFalse(run_case(self.task, pack, agent="nop", expected="must_fail"))
         self.assertFalse(pack.exists())
-        (self.task / ".env").write_text("x")
-        with self.assertRaises(ValueError):
-            run_case(self.task, pack, agent="nop", expected="must_fail", confirmed_defect=True)
-        (self.task / ".env").unlink()
-        (self.task / "task.toml").write_text('api_key = "hidden-value"')
-        with self.assertRaises(ValueError):
-            run_case(self.task, pack, agent="nop", expected="must_fail", confirmed_defect=True)
-        self.assertFalse(pack.exists())
 
-    def test_known_environment_patterns_are_rejected(self):
-        for secret in ('AWS_SECRET_ACCESS_KEY=examplevalue', '"api_key": "examplevalue"'):
+    def test_runtime_secrets_are_redacted_in_retained_evidence(self):
+        pack = self.root / "pack"
+        (self.task / ".env").write_text("OPENAI_API_KEY=sk-test-123456789012345678901234\n")
+        self.assertTrue(run_case(self.task, pack, agent="nop", expected="must_fail", confirmed_defect=True))
+        self.assertTrue(pack.is_dir())
+        self.assertNotIn("sk-test", (pack / "task" / ".env").read_text())
+
+    def test_benign_task_literals_are_not_treated_as_secrets(self):
+        for secret in ('PASSWORD=example', 'token = lexer.next()', '"api_key": "short"'):
             (self.task / "task.toml").write_text(secret)
-            with self.subTest(secret=secret), self.assertRaises(ValueError):
-                run_case(self.task, self.root / "pack", agent="nop", expected="must_fail")
+            with self.subTest(secret=secret):
+                self.assertEqual(secret.encode(), sanitize_bytes(secret.encode()))
+                pack = self.root / f"pack-{hash(secret)}"
+                if pack.exists():
+                    shutil.rmtree(pack)
+                run_case(self.task, pack, agent="nop", expected="must_fail", confirmed_defect=True)
+                self.assertEqual((pack / "task" / "task.toml").read_text(), secret)
+                shutil.rmtree(pack, ignore_errors=True)

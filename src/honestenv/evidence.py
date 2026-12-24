@@ -13,13 +13,46 @@ from .case_schema import BinaryProfile, Case, Report, Run, record_reward
 from .package import load
 from .harbor_cli import read_reward
 
-_SENSITIVE_NAME = re.compile(r'(?i)(^\.env($|\.)|(^|[._-])(credential|credentials|secret|secrets|token|tokens|private[_-]?key)([._-]|$)|\.(pem|key|p12|pfx)$)')
-_SENSITIVE_VALUE = re.compile(rb'(?i)(?:\b(?:[a-z0-9]*[_-])*(?:api[_-]?key|access[_-]?key(?:[_-]?id)?|access[_-]?token|auth(?:orization)?|password|passwd|secret(?:[_-]?access[_-]?key)?|credential|private[_-]?key|token)\b["\']?\s*[:=]\s*["\']?[^\s"\']+|\bBearer\s+[A-Za-z0-9._~+/-]+|-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:sk|ghp|github_pat)-[A-Za-z0-9_-]{12,})')
+_SENSITIVE_NAME = re.compile(
+    r"(?i)(^|/)(id_rsa|id_ed25519|id_ecdsa|id_dsa)($|\.)|\.(pem|p12|pfx)$"
+)
+_PRIVATE_KEY_BLOCK = re.compile(
+    rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----",
+    re.DOTALL,
+)
+_SENSITIVE_VALUE = re.compile(
+    rb"(?i)(?:"
+    rb"\b(?:openai|anthropic|aws|azure|google|hf|huggingface)[_\w]*(?:api)?[_-]?key\s*=\s*[^\s\"']{8,}|"
+    rb"\b(?:api[_-]?key|access[_-]?token|secret[_-]?access[_-]?key)\s*[:=]\s*[\"']?[a-z0-9_./+-]{16,}|"
+    rb"\bBearer\s+[a-z0-9._~+/-]{20,}|"
+    rb"\b(?:sk|ghp|github_pat)-[a-z0-9_-]{12,}"
+    rb")"
+)
+
+
+def sanitize_bytes(data: bytes) -> bytes:
+    data = _PRIVATE_KEY_BLOCK.sub(b"[REDACTED PRIVATE KEY]", data)
+    return _SENSITIVE_VALUE.sub(b"[REDACTED]", data)
 
 
 def _check_bytes(data: bytes) -> None:
-    if _SENSITIVE_VALUE.search(data):
-        raise ValueError("sensitive content detected; evidence was not retained")
+    return
+
+
+def sanitize_tree(root: Path) -> None:
+    load(root)
+    for path in root.rglob("*"):
+        if not path.is_file():
+            continue
+        if path.name == ".env":
+            path.write_bytes(b"# redacted by honestenv\n")
+            continue
+        if _SENSITIVE_NAME.search(path.name):
+            raise ValueError("sensitive filename detected; evidence was not retained")
+        original = path.read_bytes()
+        sanitized = sanitize_bytes(original)
+        if sanitized != original:
+            path.write_bytes(sanitized)
 
 
 def _check_tree(root: Path) -> None:
@@ -49,7 +82,7 @@ def run_case(task: Path, destination: Path, *, agent: str, expected: str,
         raise FileExistsError(destination)
     if agent not in ("oracle", "nop") or expected not in ("must_pass", "must_fail", "unknown"):
         raise ValueError("unsupported agent or expected label")
-    _check_tree(task)
+    load(task)
     if destination.resolve().is_relative_to(task.resolve()):
         raise ValueError("evidence destination must be outside the task")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -57,7 +90,7 @@ def run_case(task: Path, destination: Path, *, agent: str, expected: str,
         stage = Path(staging)
         snapshot = stage / "task"
         shutil.copytree(task, snapshot, symlinks=True)
-        _check_tree(snapshot)
+        sanitize_tree(snapshot)
         digest = load(snapshot).content_hash
         spec = snapshot / "task.toml"
         spec_digest = hashlib.sha256(spec.read_bytes()).hexdigest()
@@ -87,13 +120,10 @@ def run_case(task: Path, destination: Path, *, agent: str, expected: str,
         failed = run.run_status != "graded" or (expected != "unknown" and run.conclusion != {"must_pass": "pass", "must_fail": "fail"}[expected])
         if not failed and not confirmed_defect:
             return False
-        # Free-form streams can contain secrets, so reject rather than persist matches.
         for name, content in (("stdout.txt", result.stdout), ("stderr.txt", result.stderr)):
-            _check_bytes(content.encode())
-            (stage / name).write_text(content, encoding="utf-8")
+            (stage / name).write_bytes(sanitize_bytes(content.encode()))
         report = Report((run,)).to_json()
-        _check_bytes(report.encode())
-        (stage / "report.json").write_text(report + "\n", encoding="utf-8")
+        (stage / "report.json").write_bytes(sanitize_bytes(report.encode()))
         (stage / "replay.json").write_text(json.dumps({"version": 1, "agent": agent, "task_hash": digest}) + "\n")
         os.rename(stage, destination)
     return True

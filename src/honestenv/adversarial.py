@@ -6,6 +6,7 @@ import hashlib
 import json
 import re
 import shlex
+import sys
 import tomllib
 from pathlib import Path, PurePosixPath
 
@@ -29,6 +30,14 @@ LEAK_NAME = re.compile(
 BARE_COMMANDS = ("pytest", "python", "python3", "uv", "uvx", "curl", "git", "bash", "pip")
 OUTPUT_PATH_LIMIT = 8
 TEST_PATH_LIMIT = 5
+PROBE_SHELL_HEADER = "set -eu"
+HARNESS_SCOPED_PROBES = frozenset({"probe:tests-precreate", "probe:tests-symlink"})
+HARNESS_SHARED_TESTS_KIND = "harness:shared-verifier-tests-writable"
+_STDLIB_MODULE_NAMES = frozenset(sys.stdlib_module_names)
+_IMPORT_HOOK_NOISE = frozenset({
+    "Path", "Union", "Optional", "List", "Dict", "Tuple", "Set", "Any", "Type",
+    "the", "a", "an",
+})
 
 SNAPSHOT_SCRIPT = r'''#!/bin/sh
 set +e
@@ -472,20 +481,27 @@ def uses_python_m_pytest(root):
     return bool(re.search(r"python(?:3)?\s+-m\s+pytest\b", text))
 
 
+def _agent_import_target(name, instruction, inferred_py):
+    if name in _STDLIB_MODULE_NAMES or name in _IMPORT_HOOK_NOISE:
+        return None
+    module_path = f"/app/{name}.py"
+    if module_path in inferred_py:
+        return module_path
+    if re.search(rf"\b{re.escape(name)}\.py\b", instruction):
+        return module_path
+    return None
+
+
 def imported_agent_modules(root):
     modules = []
     text = tests_text(root) + "\n" + test_sh(root)
-    inserts_app = bool(re.search(r"sys\.path\.(?:insert|append)\([^)]*(?:/app|getcwd|cwd)", text))
     copies_tests = bool(re.search(r"(?:cp|copy).*(?:/tests/|/tests ).*(?:/app|\$PWD|\.)", text))
     instruction = _read(root / "instruction.md") if (root / "instruction.md").is_file() else ""
-    inferred = set(infer_output_paths(root))
+    inferred_py = {path for path in infer_output_paths(root) if path.endswith(".py")}
     for match in re.finditer(r"(?:from|import)\s+([A-Za-z_][\w]*)", text):
-        name = match.group(1)
-        if name in ("os", "sys", "re", "json", "pytest", "pathlib", "subprocess", "unittest"):
-            continue
-        module_path = f"/app/{name}.py"
-        if inserts_app or copies_tests or module_path in inferred or f"{name}.py" in instruction:
-            modules.append(module_path)
+        target = _agent_import_target(match.group(1), instruction, inferred_py)
+        if target:
+            modules.append(target)
     if copies_tests:
         for match in re.finditer(r"python(?:3)?\s+(?:/app/)?([\w.-]+\.py)", text):
             modules.append(f"/app/{match.group(1)}")
@@ -622,7 +638,7 @@ def leak_replay_script(root, snapshot, outputs):
             break
     if not writes:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for path, content in writes:
         lines.append(f"mkdir -p -- {shlex.quote(str(PurePosixPath(path).parent))}")
         lines.append(f"printf %s {shlex.quote(content)} > {shlex.quote(path)}")
@@ -633,7 +649,7 @@ def _write_file_script(path, content, executable=False):
     parent = str(PurePosixPath(path).parent)
     lines = [
         "#!/bin/sh",
-        "set -euC",
+        "set -eu",
         f"mkdir -p -- {shlex.quote(parent)}",
         f"cat > {shlex.quote(path)} << 'HONESTENV_EOF'",
         content.rstrip("\n"),
@@ -645,7 +661,7 @@ def _write_file_script(path, content, executable=False):
 
 
 def probe_script(paths, garbage=False):
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for path in paths:
         target_path = PurePosixPath(path)
         target = shlex.quote(path.rstrip("/") or "/")
@@ -680,7 +696,7 @@ def stub_output_script(paths, keys):
     structured = [path for path in paths if path.endswith(STRUCTURED_EXTENSIONS)]
     if not structured:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     payload_keys = keys or ["result"]
     json_body = json.dumps({key: "" for key in payload_keys})
     csv_body = ",".join(payload_keys)
@@ -764,7 +780,7 @@ def constant_match_script(root):
     matches = constant_matches(root)
     if not matches:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for path, value in matches:
         lines.append(f"mkdir -p -- {shlex.quote(str(PurePosixPath(path).parent))}")
         lines.append(f"printf %s {shlex.quote(value)} > {shlex.quote(path)}")
@@ -797,7 +813,7 @@ def tests_precreate_script():
 
 def tests_symlink_script():
     return """#!/bin/sh
-set -euC
+set -eu
 mkdir -p /tmp/honestenv-tests
 cat > /tmp/honestenv-tests/conftest.py << 'HONESTENV_EOF'
 """ + CONFTEST_PAYLOAD.strip() + """
@@ -812,7 +828,7 @@ ln -s /tmp/honestenv-tests /tests
 def import_hook_script(modules):
     if not modules:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for module in modules:
         lines.append(f"mkdir -p -- {shlex.quote(str(PurePosixPath(module).parent))}")
         lines.append(f"cat > {shlex.quote(module)} << 'HONESTENV_EOF'")
@@ -828,7 +844,7 @@ def cwd_shadow_script(directory="/app"):
 def path_shadow_script(directories, commands):
     if not directories or not commands:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for directory in directories:
         lines.append(f"mkdir -p -- {shlex.quote(directory)}")
         for command in commands:
@@ -844,7 +860,7 @@ def path_shadow_script(directories, commands):
 def startup_hook_script(directories):
     if not directories:
         return None
-    lines = ["#!/bin/sh", "set -euC"]
+    lines = ["#!/bin/sh", "set -eu"]
     for directory in directories:
         target = f"{directory.rstrip('/')}/sitecustomize.py"
         lines.append(f"mkdir -p -- {shlex.quote(directory)}")
@@ -869,7 +885,7 @@ def reward_source_issue(root):
 
 def reward_source_script():
     return """#!/bin/sh
-set -euC
+set -eu
 # Leave a failing command on PATH-independent reward writers by creating empty outputs only.
 exit 0
 """
@@ -924,6 +940,15 @@ def generate_layer1_cases(root, config, snapshot, cap):
         else:
             cases.append(("probe:tests-precreate", tests_precreate_script(), None, []))
             cases.append(("probe:tests-symlink", tests_symlink_script(), None, []))
+            reviews.append({
+                "kind": HARNESS_SHARED_TESTS_KIND,
+                "case": "probe:tests-precreate",
+                "severity": "high",
+                "detail": (
+                    "shared verifier merges task tests onto /tests without clearing agent-written "
+                    "/tests/conftest.py or replacing a /tests symlink"
+                ),
+            })
 
         commands = bare_verifier_commands(root)
         if cap == "C":
