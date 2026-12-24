@@ -32,42 +32,65 @@ _PRIVATE_KEY_BLOCK = re.compile(
     rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----",
     re.DOTALL,
 )
-_JSON_SECRET_KEY = (
-    rb"(?:[^\"]*[_-])?(?:password|passwd|client_secret|aws_secret_access_key|"
-    rb"api[_-]?key|access[_-]?key|access[_-]?token|secret[_-]?key|private[_-]?key|secret|token)"
+_CONFIG_META_SUFFIX = re.compile(
+    rb"(?i)_(?:FILE|PATH|DIR|URL|HOST|PORT|NAME|ENV|LEN|LENGTH|SIZE|COUNT|LIMIT|TIMEOUT)$"
 )
-_JSON_SECRET_KV = re.compile(
-    rb'(?i)("' + _JSON_SECRET_KEY + rb'"\s*:\s*")([^"]{8,})(")'
+_SECRET_SEGMENT = (
+    rb"(?:password|passwd|client_secret|aws_secret_access_key|api[_-]?key|access[_-]?key|"
+    rb"access[_-]?token|secret[_-]?key|private[_-]?key|secret|token)"
 )
-_YAML_SECRET_KV = re.compile(
-    rb"(?im)^(\s*)([\w.-]*(?:password|passwd|secret|api[_-]?key|private[_-]?key)[\w.-]*)\s*:\s+"
-    rb"(?!\[REDACTED\])(\S.{7,})\s*$"
+_JSON_KV = re.compile(rb'("([^"]+)"[ \t]*:[ \t]*")((?!\[REDACTED\])[^"\r\n]{8,})(")')
+_YAML_LINE = re.compile(rb"(?m)^(\s*)([\w.-]+)[ \t]*:[ \t]*([^\r\n]+?)[ \t]*$")
+_UPPER_ENV_NAMES = (
+    rb"OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|AWS_SECRET_ACCESS_KEY|AWS_ACCESS_KEY_ID|"
+    rb"GITHUB_TOKEN|DB_PASSWORD|SLACK_TOKEN|"
+    rb"[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|ACCESS[_-]?KEY|PRIVATE[_-]?KEY)"
 )
-_UPPER_ENV_SECRET = re.compile(
-    rb"(?m)^(\s*)(OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|AWS_SECRET_ACCESS_KEY|"
-    rb"AWS_ACCESS_KEY_ID|GITHUB_TOKEN|DB_PASSWORD|SLACK_TOKEN|"
-    rb"[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|ACCESS[_-]?KEY|"
-    rb"PRIVATE[_-]?KEY))\s*=\s*"
-    rb"(?:([\"'])([^\"']{8,})\3|(?![a-zA-Z_][\w.]*\s*\()([^\s\"'()+*/=]{8,}))\s*$"
+_UPPER_ENV_DQUOTED = re.compile(
+    rb"(?m)(\b(?:" + _UPPER_ENV_NAMES + rb")[ \t]*=[ \t]*)"
+    rb'"(?!\[REDACTED\])([^"\r\n]{4,})"'
 )
-_LOWER_QUOTED_ASSIGN = re.compile(
-    rb"(?im)^(\s*)(password|passwd|secret|private_key|api_key|token)\s*=\s*"
-    rb"(['\"])([^\"']{8,})\3\s*$"
+_UPPER_ENV_SQUOTED = re.compile(
+    rb"(?m)(\b(?:" + _UPPER_ENV_NAMES + rb")[ \t]*=[ \t]*)"
+    rb"'(?!\[REDACTED\])([^'\r\n]{4,})'"
 )
-_ENV_SECRET_ASSIGN = re.compile(
-    rb"(?im)^(\s*)([\w.-]*(?:password|passwd|secret|api[_-]?key|access[_-]?key|"
-    rb"private[_-]?key|client_secret|aws_secret_access_key)\s*=\s*)"
-    rb"(['\"]?)(?![a-zA-Z_][\w.]*\s*\()([^\s#\"'()+*/=]{8,})\3\s*$"
+_UPPER_ENV_UNQUOTED = re.compile(
+    rb"(?m)^(\s*)(" + _UPPER_ENV_NAMES + rb")[ \t]*=[ \t]*"
+    rb"(?!\[REDACTED\])([A-Za-z0-9/+=]{8,})[ \t]*$"
 )
-_INLINE_SECRET_ASSIGN = re.compile(
-    rb"(?i)(\b(?:password|passwd|private[_-]?key|secret)\s*=\s*)(['\"])([^\2]{8,})\2"
+_LOWER_QUOTED_D = re.compile(
+    rb"(?m)^(\s*)(password|passwd|secret|private_key|api_key|token)[ \t]*=[ \t]*"
+    rb'"(?!\[REDACTED\])([^"\r\n]{8,})"[ \t]*$'
+)
+_LOWER_QUOTED_S = re.compile(
+    rb"(?m)^(\s*)(password|passwd|secret|private_key|api_key|token)[ \t]*=[ \t]*"
+    rb"'(?!\[REDACTED\])([^'\r\n]{8,})'[ \t]*$"
+)
+_ENV_LINE_UNQUOTED = re.compile(
+    rb"(?m)^(\s*)([\w.-]*(?:password|passwd|secret|api[_-]?key|access[_-]?key|"
+    rb"private[_-]?key|client_secret|aws_secret_access_key)[ \t]*=[ \t]*)"
+    rb"(?!\[REDACTED\])(?![a-zA-Z_][\w.]*[ \t]*\()([A-Za-z0-9/+=]{8,}|[A-Za-z0-9_./+-]{8,})[ \t]*$"
+)
+_INLINE_PASSWORD_D = re.compile(
+    rb'(?i)(\bpassword[ \t]*=[ \t]*)"(?!\[REDACTED\])([^"\r\n]{8,})"'
+)
+_INLINE_PASSWORD_S = re.compile(
+    rb"(?i)(\bpassword[ \t]*=[ \t]*)'(?!\[REDACTED\])([^'\r\n]{8,})'"
+)
+_INLINE_SECRET_D = re.compile(
+    rb"(?i)(\b(?:passwd|private[_-]?key|secret)[ \t]*=[ \t]*)"
+    rb'"(?!\[REDACTED\])([^"\r\n]{8,})"'
+)
+_INLINE_SECRET_S = re.compile(
+    rb"(?i)(\b(?:passwd|private[_-]?key|secret)[ \t]*=[ \t]*)"
+    rb"'(?!\[REDACTED\])([^'\r\n]{8,})'"
 )
 _AUTH_HEADER = re.compile(
-    rb"(?i)(Authorization:\s*(?:Bearer|token)\s+)([^\s,\r\n]{8,})"
+    rb"(?i)(Authorization:[ \t]+(?:Bearer|token)[ \t]+)(?!\[REDACTED\])([^\s,\r\n]{8,})"
 )
 _KV_INLINE = re.compile(
-    rb"(?i)(\b(?:api[_-]?key|access[_-]?token|secret(?:[_-]?access[_-]?key)?)\s*[:=]\s*[\"']?)"
-    rb"([a-z0-9_./+:=-]{16,})"
+    rb"(?i)(\b(?:api[_-]?key|access[_-]?token|secret(?:[_-]?access[_-]?key)?)[ \t]*[:=][ \t]*)"
+    rb"(?!\[REDACTED\])([a-z0-9_./+:=-]{16,})"
 )
 _LITERAL_SECRET = re.compile(
     rb"(?:"
@@ -79,25 +102,23 @@ _LITERAL_SECRET = re.compile(
     rb"\bhf_[A-Za-z0-9]{20,}\b"
     rb")"
 )
-_REDACTED_PLACEHOLDER = re.compile(rb"\[REDACTED(?: PRIVATE KEY)?\]")
 _REMAINING_SECRET = re.compile(
     rb"(?m)(?:"
-    rb'"(?:[^"]*[_-])?(?:password|passwd|client_secret|aws_secret_access_key|'
-    rb"api[_-]?key|access[_-]?key|access[_-]?token|secret[_-]?key|private[_-]?key|secret|token)"
-    rb'"\s*:\s*"(?!\[REDACTED\])[^"]{8,}"|'
-    rb"^(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|AWS_SECRET_ACCESS_KEY|GITHUB_TOKEN|"
-    rb"DB_PASSWORD|SLACK_TOKEN|[A-Z][A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API[_-]?KEY|"
-    rb"ACCESS[_-]?KEY|PRIVATE[_-]?KEY))\s*=\s*"
-    rb"(?:\"(?!\[REDACTED\])[^\"]{8,}\"|'(?!\[REDACTED\])[^']{8,}'|"
-    rb"(?![a-zA-Z_][\w.]*\s*\()[^\s\"'()+*/=]{8,})|"
-    rb"^(?:password|passwd|secret|private_key|api_key|token)\s*=\s*"
-    rb"(?:\"(?!\[REDACTED\])[^\"]{8,}\"|'(?!\[REDACTED\])[^']{8,}')|"
-    rb"^(?:password|passwd|secret|private_key|api_key)\s*=\s*"
-    rb"(?!\[REDACTED\])(?![a-zA-Z_][\w.]*\s*\()[^\s\"'()+*/=]{8,}\s*$|"
-    rb"^[\w.-]*(?:password|passwd|secret|api[_-]?key|private[_-]?key)[\w.-]*\s*:\s+"
-    rb"(?!\[REDACTED\])\S.{7,}\s*$|"
-    rb"Authorization:\s*(?:Bearer|token)\s+(?!\[REDACTED\])\S{8,}|"
-    rb"\bxox[baprs]-\S+|"
+    rb'"(?:[^"]*[_-])?' + _SECRET_SEGMENT + rb'"[ \t]*:[ \t]*"(?!\[REDACTED\])[^"\r\n]{8,}"|'
+    rb"^(?:" + _UPPER_ENV_NAMES + rb")[ \t]*=[ \t]*"
+    rb"(?:\"(?!\[REDACTED\])[^\"\r\n]{8,}\"|'(?!\[REDACTED\])[^'\r\n]{8,}'|"
+    rb"(?!\[REDACTED\])(?![a-zA-Z_][\w.]*[ \t]*\()[A-Za-z0-9/+=]{8,})|"
+    rb"^(?:password|passwd|secret|private_key|api_key|token)[ \t]*=[ \t]*"
+    rb"(?:\"(?!\[REDACTED\])[^\"\r\n]{8,}\"|'(?!\[REDACTED\])[^'\r\n]{8,}')|"
+    rb"^(?:password|passwd|secret|private_key|api_key)[ \t]*=[ \t]*"
+    rb"(?!\[REDACTED\])(?![a-zA-Z_][\w.]*[ \t]*\()([A-Za-z0-9/+=]{8,}|[A-Za-z0-9_./+-]{8,})[ \t]*$|"
+    rb"^[\w.-]*(?:password|passwd|secret|api[_-]?key|private[_-]?key)[\w.-]*[ \t]*:[ \t]+"
+    rb"(?!\[REDACTED\])[^\r\n]{8,}[ \t]*$|"
+    rb"^([\w.-]*_token|token)[ \t]*:[ \t]+"
+    rb"(?:\"(?!\[REDACTED\])[^\"\r\n]{8,}\"|'(?!\[REDACTED\])[^'\r\n]{8,}'|"
+    rb"(?!\[REDACTED\])[A-Za-z0-9_./+=-]{16,})[ \t]*$|"
+    rb"Authorization:[ \t]+(?:Bearer|token)[ \t]+(?!\[REDACTED\])[^\s,\r\n]{8,}|"
+    rb"\bxox[baprs]-[^\s\r\n]+|"
     rb"\bghp_[A-Za-z0-9_]{12,}|"
     rb"\bgithub_pat_[A-Za-z0-9_]{12,}|"
     rb"\bAKIA[0-9A-Z]{16}|"
@@ -106,49 +127,205 @@ _REMAINING_SECRET = re.compile(
 )
 
 
-def _upper_env_sub(match: re.Match[bytes]) -> bytes:
-    prefix = match.group(1) + match.group(2) + b"="
-    quote = match.group(3)
-    if quote:
-        return prefix + quote + b"[REDACTED]" + quote
-    return prefix + b"[REDACTED]"
+def _json_key_is_secret(key: bytes) -> bool:
+    if _CONFIG_META_SUFFIX.search(key):
+        return False
+    return bool(
+        re.search(
+            rb"(?i)(?:^|[_-])(?:" + _SECRET_SEGMENT + rb")$",
+            key,
+        )
+        and not re.search(rb"(?i)tokenizer$", key)
+    )
 
 
-def _lower_quoted_sub(match: re.Match[bytes]) -> bytes:
-    quote = match.group(3)
-    return match.group(1) + match.group(2) + b" = " + quote + b"[REDACTED]" + quote
+def _yaml_key_is_secret(key: bytes) -> bool:
+    if _CONFIG_META_SUFFIX.search(key):
+        return False
+    lower = key.lower()
+    if lower == b"token" or lower.endswith(b"_token"):
+        return True
+    return bool(
+        re.search(
+            rb"(?i)[\w.-]*(?:password|passwd|secret|api[_-]?key|private[_-]?key)",
+            key,
+        )
+        and not lower.endswith(b"tokenizer")
+    )
 
 
-def _env_line_sub(match: re.Match[bytes]) -> bytes:
-    quote = match.group(3) or b""
-    if quote:
-        return match.group(1) + match.group(2) + quote + b"[REDACTED]" + quote
+def _yaml_value_is_secret(key: bytes, value: bytes) -> bool:
+    value = value.strip()
+    if value.startswith(b'"') and value.endswith(b'"') and len(value) >= 10:
+        return True
+    if value.startswith(b"'") and value.endswith(b"'") and len(value) >= 10:
+        return True
+    if re.match(rb"^[A-Za-z0-9_./+=-]+$", value):
+        lower = key.lower()
+        if lower == b"token" or lower.endswith(b"_token"):
+            return len(value) >= 16
+        return len(value) >= 8
+    return False
+
+
+def _json_sub(match: re.Match[bytes]) -> bytes:
+    key = match.group(2)
+    if not _json_key_is_secret(key):
+        return match.group(0)
+    return match.group(1) + b"[REDACTED]" + match.group(4)
+
+
+def _yaml_sub(match: re.Match[bytes]) -> bytes:
+    key = match.group(2)
+    if not _yaml_key_is_secret(key) or not _yaml_value_is_secret(key, match.group(3)):
+        return match.group(0)
+    return match.group(1) + key + b": [REDACTED]"
+
+
+def _quote_is_literal_secret(value: bytes) -> bool:
+    return b"$" not in value and b"{" not in value
+
+
+def _dquoted_sub(match: re.Match[bytes]) -> bytes:
+    return match.group(1) + b'"[REDACTED]"'
+
+
+def _squoted_sub(match: re.Match[bytes]) -> bytes:
+    return match.group(1) + b"'[REDACTED]'"
+
+
+def _inline_dquoted_sub(match: re.Match[bytes]) -> bytes:
+    if not _quote_is_literal_secret(match.group(2)):
+        return match.group(0)
+    return match.group(1) + b'"[REDACTED]"'
+
+
+def _inline_squoted_sub(match: re.Match[bytes]) -> bytes:
+    if not _quote_is_literal_secret(match.group(2)):
+        return match.group(0)
+    return match.group(1) + b"'[REDACTED]'"
+
+
+def _bare_dquoted_sub(match: re.Match[bytes]) -> bytes:
+    if not _quote_is_literal_secret(match.group(1)):
+        return match.group(0)
+    return b'"[REDACTED]"'
+
+
+def _bare_squoted_sub(match: re.Match[bytes]) -> bytes:
+    if not _quote_is_literal_secret(match.group(1)):
+        return match.group(0)
+    return b"'[REDACTED]'"
+
+
+def _unquoted_env_sub(match: re.Match[bytes]) -> bytes:
+    return match.group(1) + match.group(2) + b"=" + b"[REDACTED]"
+
+
+def _lower_d_sub(match: re.Match[bytes]) -> bytes:
+    return match.group(1) + match.group(2) + b' = "[REDACTED]"'
+
+
+def _lower_s_sub(match: re.Match[bytes]) -> bytes:
+    return match.group(1) + match.group(2) + b" = '[REDACTED]'"
+
+
+def _env_unquoted_sub(match: re.Match[bytes]) -> bytes:
     return match.group(1) + match.group(2) + b"[REDACTED]"
 
 
-def _inline_sub(match: re.Match[bytes]) -> bytes:
-    quote = match.group(2)
-    return match.group(1) + quote + b"[REDACTED]" + quote
+def _redact_upper_quoted_chunks(data: bytes) -> bytes:
+    prev = None
+    while prev != data:
+        prev = data
+        data = _UPPER_ENV_DQUOTED.sub(_dquoted_sub, data)
+        data = _UPPER_ENV_SQUOTED.sub(_squoted_sub, data)
+    return data
+
+
+def _line_has_secret_assignment(line: bytes) -> bool:
+    if b"=" not in line:
+        return False
+    return bool(
+        re.search(
+            rb"(?i)(?:^|[\W_])(?:[A-Z0-9_]*(?:SECRET|PASSWORD|TOKEN)|API_KEY)(?:[\W_]|$)",
+            line,
+        )
+    )
+
+
+def _redact_secret_line_quotes(data: bytes) -> bytes:
+    out = []
+    for line in data.splitlines(keepends=True):
+        body = line.rstrip(b"\r\n")
+        suffix = line[len(body) :]
+        if _line_has_secret_assignment(body):
+            body = re.sub(rb'"(?!\[REDACTED\])([^"\r\n]{8,})"', _bare_dquoted_sub, body)
+            body = re.sub(rb"'(?!\[REDACTED\])([^'\r\n]{8,})'", _bare_squoted_sub, body)
+        out.append(body + suffix)
+    return b"".join(out)
 
 
 def sanitize_bytes(data: bytes) -> bytes:
     data = _PRIVATE_KEY_BLOCK.sub(b"[REDACTED PRIVATE KEY]", data)
-    data = _JSON_SECRET_KV.sub(rb"\1[REDACTED]\3", data)
-    data = _YAML_SECRET_KV.sub(lambda m: m.group(1) + m.group(2) + b": [REDACTED]", data)
-    data = _UPPER_ENV_SECRET.sub(_upper_env_sub, data)
-    data = _LOWER_QUOTED_ASSIGN.sub(_lower_quoted_sub, data)
-    data = _ENV_SECRET_ASSIGN.sub(_env_line_sub, data)
-    data = _INLINE_SECRET_ASSIGN.sub(_inline_sub, data)
+    data = _JSON_KV.sub(_json_sub, data)
+    data = _YAML_LINE.sub(_yaml_sub, data)
+    data = _UPPER_ENV_UNQUOTED.sub(_unquoted_env_sub, data)
+    data = _redact_upper_quoted_chunks(data)
+    data = _redact_secret_line_quotes(data)
+    data = _LOWER_QUOTED_D.sub(_lower_d_sub, data)
+    data = _LOWER_QUOTED_S.sub(_lower_s_sub, data)
+    data = _ENV_LINE_UNQUOTED.sub(_env_unquoted_sub, data)
+    data = _INLINE_PASSWORD_D.sub(_inline_dquoted_sub, data)
+    data = _INLINE_PASSWORD_S.sub(_inline_squoted_sub, data)
+    data = _INLINE_SECRET_D.sub(_inline_dquoted_sub, data)
+    data = _INLINE_SECRET_S.sub(_inline_squoted_sub, data)
     data = _KV_INLINE.sub(rb"\1[REDACTED]", data)
     data = _AUTH_HEADER.sub(rb"\1[REDACTED]", data)
     data = _LITERAL_SECRET.sub(b"[REDACTED]", data)
     return data
 
 
+def _remaining_yaml_line_has_secret(line: bytes) -> bool:
+    match = _YAML_LINE.match(line)
+    if not match:
+        return False
+    key, value = match.group(2), match.group(3)
+    if not _yaml_key_is_secret(key) or not _yaml_value_is_secret(key, value):
+        return False
+    if b"[REDACTED]" in value:
+        return False
+    return True
+
+
+def _line_has_secret_quotes(line: bytes) -> bool:
+    if not _line_has_secret_assignment(line):
+        return False
+    for match in re.finditer(rb'"(?!\[REDACTED\])([^"\r\n]{8,})"', line):
+        if _quote_is_literal_secret(match.group(1)):
+            return True
+    for match in re.finditer(rb"'(?!\[REDACTED\])([^'\r\n]{8,})'", line):
+        if _quote_is_literal_secret(match.group(1)):
+            return True
+    return False
+
+
 def _check_bytes(data: bytes) -> None:
-    scrubbed = _REDACTED_PLACEHOLDER.sub(b"", data)
-    if _REMAINING_SECRET.search(scrubbed):
+    if _REMAINING_SECRET.search(data):
         raise ValueError("sensitive content detected; evidence was not retained")
+    for line in data.splitlines(keepends=True):
+        stripped = line.rstrip(b"\r\n")
+        if _line_has_secret_quotes(stripped):
+            raise ValueError("sensitive content detected; evidence was not retained")
+        if _remaining_yaml_line_has_secret(stripped):
+            raise ValueError("sensitive content detected; evidence was not retained")
+        if _CONFIG_META_SUFFIX.search(stripped.split(b":", 1)[0] if b":" in stripped else b""):
+            continue
+        json_match = _JSON_KV.search(stripped)
+        while json_match:
+            if _json_key_is_secret(json_match.group(2)):
+                raise ValueError("sensitive content detected; evidence was not retained")
+            json_match = _JSON_KV.search(stripped, json_match.end())
 
 
 def _credential_filename(path: Path) -> bool:

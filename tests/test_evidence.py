@@ -193,3 +193,62 @@ class EvidenceRegexRegressionTests(unittest.TestCase):
                 _check_bytes(expected)
                 with self.assertRaises(ValueError):
                     _check_bytes(raw)
+
+
+class EvidenceCorpusRound5Tests(unittest.TestCase):
+    def test_multiline_shell_script_not_gutted(self):
+        script = (
+            b'#!/bin/bash\nexport PASSWORD="${PASSWORD:-odoo}"\n'
+            b'export OTHER=1\n'
+            b'echo "hello"\n' * 20
+        )
+        self.assertEqual(sanitize_bytes(script), script)
+        _check_bytes(script)
+
+    def test_inline_conn_password_preserves_tail(self):
+        raw = b'conn(password="supersecretvalue", host="x")'
+        expected = b'conn(password="[REDACTED]", host="x")'
+        self.assertEqual(sanitize_bytes(raw), expected)
+        _check_bytes(expected)
+        with self.assertRaises(ValueError):
+            _check_bytes(raw)
+
+    def test_redacted_password_blank_line_does_not_bridge(self):
+        raw = b"password = [REDACTED]\n\n[analysis]\n"
+        self.assertEqual(sanitize_bytes(raw), raw)
+        _check_bytes(raw)
+
+    def test_concatenated_aws_secret_literals(self):
+        raw = (
+            b'FAKE_AWS_SECRET_ACCESS_KEY = "D4w8z9wKN1" + '
+            b'"aVeT3BpQj6kIuN7wH8X0M9KfV5OqzF"\n'
+        )
+        redacted = sanitize_bytes(raw)
+        self.assertIn(b'"[REDACTED]"', redacted)
+        self.assertNotIn(b"aVeT3BpQ", redacted)
+        _check_bytes(redacted)
+        with self.assertRaises(ValueError):
+            _check_bytes(raw)
+
+    def test_aws_secret_access_key_base64_unquoted(self):
+        raw = b"AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+        expected = b"AWS_SECRET_ACCESS_KEY=[REDACTED]"
+        self.assertEqual(sanitize_bytes(raw), expected)
+        _check_bytes(expected)
+        with self.assertRaises(ValueError):
+            _check_bytes(raw)
+
+    def test_yaml_token_keys(self):
+        for raw in (b"token: abcdefghijklmnop1234", b"github_token: abcdefghijklmnop1234"):
+            with self.subTest(raw=raw):
+                redacted = sanitize_bytes(raw)
+                self.assertEqual(redacted, raw.split(b":", 1)[0] + b": [REDACTED]")
+                _check_bytes(redacted)
+                with self.assertRaises(ValueError):
+                    _check_bytes(raw)
+        self.assertEqual(sanitize_bytes(b"token: value"), b"token: value")
+
+    def test_config_metadata_yaml_keys_ignored(self):
+        raw = b"ODOO_API_KEY_FILE: /etc/odoo/api_key\n"
+        self.assertEqual(sanitize_bytes(raw), raw)
+        _check_bytes(raw)
