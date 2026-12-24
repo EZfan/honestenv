@@ -136,3 +136,60 @@ class SecretFormatRedactionTests(unittest.TestCase):
         body = (root / "my_credentials.json").read_text()
         self.assertNotIn("SuperSecret", body)
         self.assertIn(body.strip(), ("{}", ""))
+
+
+class EvidenceRegexRegressionTests(unittest.TestCase):
+    """104-task corpus regressions (evidence.py only)."""
+
+    def test_secrets_7z_archive_not_wiped(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        (root / "task.toml").write_text('version = "1"\n')
+        payload = b"PKfake-seven-zip-archive"
+        (root / "secrets.7z").write_bytes(payload)
+        deps = root / "environment" / "task-deps"
+        deps.mkdir(parents=True)
+        (deps / "secrets.7z").write_bytes(payload)
+        sanitize_tree(root)
+        self.assertEqual((root / "secrets.7z").read_bytes(), payload)
+        self.assertEqual((deps / "secrets.7z").read_bytes(), payload)
+
+    def test_hf_cache_and_lean_identifiers_not_redacted(self):
+        samples = (
+            b"args.hf_cache_dir",
+            b"have hF_eval_complex : x",
+        )
+        for raw in samples:
+            with self.subTest(raw=raw):
+                self.assertEqual(sanitize_bytes(raw), raw)
+                _check_bytes(raw)
+
+    def test_json_tokenizer_key_preserved(self):
+        raw = b'{"tokenizer": "stabilityai/stablelm-2-1_6b"}'
+        self.assertEqual(sanitize_bytes(raw), raw)
+        _check_bytes(raw)
+
+    def test_sqlite_db_code_assignments_unchanged(self):
+        samples = (
+            b"db_host = postgres",
+            b"db_data = db_file.read()",
+            b"next_token = token_end + 1;",
+            b"start_token = start_item * TOKENS_PER_ITEM",
+        )
+        for raw in samples:
+            with self.subTest(raw=raw):
+                self.assertEqual(sanitize_bytes(raw), raw)
+                _check_bytes(raw)
+
+    def test_quoted_secrets_redacted_with_balanced_quotes(self):
+        cases = (
+            (b'OPENAI_API_KEY="sk-proj-abcdefghijklmnopqrstuvwxyz"', b'OPENAI_API_KEY="[REDACTED]"'),
+            (b"secret = 'my_super_secret_value_12345'", b"secret = '[REDACTED]'"),
+            (b'token = "abcdefghijklmnop1234"', b'token = "[REDACTED]"'),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw[:40]):
+                self.assertEqual(sanitize_bytes(raw), expected)
+                _check_bytes(expected)
+                with self.assertRaises(ValueError):
+                    _check_bytes(raw)
