@@ -2,7 +2,7 @@
 <p align="center">Verifiable agent tasks, checked before they ship.</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.5.0/"><img src="https://img.shields.io/badge/PyPI-0.5.0-blue" alt="PyPI 0.5.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.6.0/"><img src="https://img.shields.io/badge/PyPI-0.6.0-blue" alt="PyPI 0.6.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI currently provides 0.5.0. To install the development version from main:
+PyPI currently provides 0.6.0. To install the development version from main:
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -70,6 +70,7 @@ Exit 0 requires a complete run and only `clean` or `partial_reward_review` verdi
 | honestenv 0.3.0 | Adds multi-rule tasks, difficulty studies, compatibility guidance and factory gate improvements. |
 | honestenv 0.4.0 | Adds the opt-in `audit` profile for static checks of external Terminal-Bench and Harbor tasks. |
 | honestenv 0.5.0 | Adds Harbor runtime audits for external tasks, a Markdown summary, and a reusable GitHub Action. |
+| honestenv 0.6.0 | Adds opt-in adversarial runtime probes, reward-first classification, and Docker-scan hardening for external audits. |
 
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
@@ -127,10 +128,10 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.5.0 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the 0.6.0 tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.5.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.6.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -287,7 +288,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv@v0.5.0
+      - uses: EZfan/honestenv@v0.6.0
         with:
           task-path: tasks
           profile: audit
@@ -340,7 +341,7 @@ See the [method and results technical report](docs/technical-report.md) for the 
 
 0.5.0 runs those external tasks through Harbor, classifies trial outcomes, writes a Markdown summary, and ships a reusable GitHub Action for CI.
 
-Unreleased development on `main` after 0.5.0 adds the opt-in adversarial auditor, reward-first classification, and runtime `plan_version` `"3"`. The package version stays `0.5.0` until the next release.
+0.6.0 ships the opt-in adversarial auditor (`--adversarial deterministic|llm`), reward-first trial classification with runtime `plan_version` `"3"`, and fixes from a real-Docker scan of public Terminal-Bench tasks, including harness-scoped findings, evidence redaction, probe shell semantics, import-hook targeting, and observational env-snapshot handling.
 
 ## License
 

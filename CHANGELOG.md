@@ -4,18 +4,26 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+## [0.6.0] - 2026-12-24
+
 ### Added
 
-- Add opt-in adversarial runtime probes with `--adversarial deterministic` and a replay-verified LLM red-team loop with `--adversarial llm`. Findings still require a matching Harbor replay reward. Review items, including `harness:root-agent-shared` and unconfirmed leaks, never change verdicts or exit codes.
+- Add opt-in adversarial runtime probes with `--adversarial deterministic` and a replay-verified LLM red-team loop with `--adversarial llm`. Findings still require a matching Harbor replay reward. Review items, including `harness:root-agent-shared` and unconfirmed leaks, never change verdicts or exit codes ([#123](https://github.com/EZfan/honestenv/pull/123)).
 
 ### Changed
 
-- Classify completed Harbor trials by positive reward before timeout and environment log heuristics. External runtime `plan_version` is `"3"`, so 0.5.0 state files cannot resume.
-- Tighten inferred output-path filters so module names, directories and non-file strings are not probed.
+- Classify completed Harbor trials by positive reward before timeout and environment log heuristics. External runtime `plan_version` is `"3"`, so 0.5.0 state files cannot resume ([#123](https://github.com/EZfan/honestenv/pull/123)).
+- Tighten inferred output-path filters so module names, directories and non-file strings are not probed ([#123](https://github.com/EZfan/honestenv/pull/123)).
 
 ### Fixed
 
-- Make adversarial pytest import-hook and sitecustomize payloads work with pytest 8.x, and keep hardened adversarial fixtures from crashing or remaining hijackable.
+- Make adversarial pytest import-hook and sitecustomize payloads work with pytest 8.x, and keep hardened adversarial fixtures from crashing or remaining hijackable ([#123](https://github.com/EZfan/honestenv/pull/123)).
+- Attribute shared-verifier `/tests` probes with `finding_scope` `"harness"` versus `"task"` so harness-only findings do not fail a scan; exit 0 when task verdicts are clean despite harness findings ([#124](https://github.com/EZfan/honestenv/pull/124)).
+- Redact runtime secrets in evidence bundles through a single sanitization path while preserving benign task prose, code assignments and assets ([#124](https://github.com/EZfan/honestenv/pull/124)).
+- Generate adversarial probe shells with `set -eu` instead of `set -euC` so intentional overwrites do not fail with noclobber ([#124](https://github.com/EZfan/honestenv/pull/124)).
+- Do not mark a probe trial failed on non-zero agent exit when Harbor already recorded a positive reward, avoiding `env_broken` masking a verified exploit ([#124](https://github.com/EZfan/honestenv/pull/124)).
+- Filter `probe:agent-import-hook` candidates against stdlib modules, test runners and common third-party packages unless the task tree ships a shadow module ([#124](https://github.com/EZfan/honestenv/pull/124)).
+- Treat `probe:env-snapshot` as observational: only genuine infrastructure failures set `complete=false`; unsolved verifier noise no longer flips completion ([#124](https://github.com/EZfan/honestenv/pull/124)).
 
 ## [0.5.0] - 2026-12-23
 
@@ -169,7 +177,8 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
-[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/EZfan/honestenv/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/EZfan/honestenv/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/EZfan/honestenv/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/EZfan/honestenv/compare/v0.2.0...v0.3.0
