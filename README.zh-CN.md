@@ -2,7 +2,7 @@
 <p align="center">可验证的智能体任务，在交付前完成检查。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.5.0/"><img src="https://img.shields.io/badge/PyPI-0.5.0-blue" alt="PyPI 0.5.0"></a>
+  <a href="https://pypi.org/project/honestenv/0.6.0/"><img src="https://img.shields.io/badge/PyPI-0.6.0-blue" alt="PyPI 0.6.0"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -24,7 +24,7 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI 当前提供 0.5.0。如需从 main 安装开发版本：
+PyPI 当前提供 0.6.0。如需从 main 安装开发版本：
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -50,6 +50,7 @@ honestenv check tasks/my-task --static-only
 | honestenv 0.3.0 | 增加多规则任务、难度研究、兼容性指南和工厂门禁改进。 |
 | honestenv 0.4.0 | 新增可选的 `audit` 模式，用于静态审计外部 Terminal-Bench 和 Harbor 任务。 |
 | honestenv 0.5.0 | 新增外部任务的 Harbor 运行时审计、Markdown 摘要和可复用的 GitHub Action。 |
+| honestenv 0.6.0 | 新增可选对抗运行时探针、按正向 reward 优先分类，以及基于真实 Docker 扫描的外部审计加固。 |
 
 OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
@@ -109,10 +110,10 @@ flowchart TD
 <details>
 <summary>查看任务包示例</summary>
 
-wheel 不包含仓库中的任务包。检出 0.5.0 标签以使用该版本的示例：
+wheel 不包含仓库中的任务包。检出 0.6.0 标签以使用该版本的示例：
 
 ```sh
-git clone --branch v0.5.0 https://github.com/EZfan/honestenv.git
+git clone --branch v0.6.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -271,7 +272,7 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 
 0.5.0 通过 Harbor 运行这些外部任务，分类试验结果，写出 Markdown 摘要，并提供可在 CI 中复用的 GitHub Action。
 
-0.5.0 之后、尚未发版的开发内容加入了可选对抗审计、按正向 reward 优先分类，以及运行时 `plan_version` `"3"`。软件包版本在下次发布前仍为 `0.5.0`。
+0.6.0 发布可选对抗审计（`--adversarial deterministic|llm`）、按正向 reward 优先分类的运行时 `plan_version` `"3"`，以及对公开 Terminal-Bench 任务真实 Docker 扫描所暴露问题的修复，包括 harness 作用域、证据脱敏、探针 shell 语义、import-hook 目标筛选与观测型 env-snapshot 处理。
 
 ## 许可证
 
