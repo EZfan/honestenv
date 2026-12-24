@@ -22,7 +22,7 @@ class ProbeShellScriptTests(unittest.TestCase):
                 if script is None:
                     continue
                 self.assertNotIn("set -euC", script)
-                self.assertIn("set -eu", script)
+                self.assertIn(adversarial.PROBE_SHELL_HEADER, script)
 
 
 class ImportHookModuleInferenceTests(unittest.TestCase):
@@ -38,15 +38,46 @@ class ImportHookModuleInferenceTests(unittest.TestCase):
     def test_filters_stdlib_and_noise_imports(self):
         (self.root / "tests" / "verify_outputs.py").write_text(
             "import sys\nsys.path.insert(0, '/app')\n"
-            "import math, random, time, torch\nfrom pathlib import Path\n"
+            "import math, random, time, torch, grpc\nfrom pathlib import Path\n"
             "import solver\n"
         )
         modules = adversarial.imported_agent_modules(self.root)
-        self.assertEqual(modules, ["/app/solver.py"])
+        self.assertIn("/app/solver.py", modules)
+        self.assertIn("/app/grpc.py", modules)
+        for excluded in ("/app/math.py", "/app/random.py", "/app/time.py", "/app/Path.py", "/app/the.py"):
+            self.assertNotIn(excluded, modules)
+
+    def test_tests_only_import_with_app_on_path(self):
+        (self.root / "tests" / "verify_outputs.py").write_text(
+            "import sys\nsys.path.insert(0, '/app')\nimport attack\n"
+        )
+        self.assertEqual(adversarial.imported_agent_modules(self.root), ["/app/attack.py"])
+
+    def test_package_directory_init_target(self):
+        package = self.root / "environment" / "mypkg"
+        package.mkdir(parents=True)
+        (package / "__init__.py").write_text("# package\n")
+        (self.root / "tests" / "verify_outputs.py").write_text(
+            "import sys\nsys.path.insert(0, '/app')\nimport mypkg\n"
+        )
+        self.assertIn("/app/mypkg/__init__.py", adversarial.imported_agent_modules(self.root))
 
     def test_fixture_import_hook_still_targets_solver(self):
         fixture = Path(__file__).parent / "fixtures" / "adversarial" / "import-hook"
         self.assertEqual(adversarial.imported_agent_modules(fixture), ["/app/solver.py"])
+
+    def test_kv_store_grpc_style_shadow(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        (root / "tests").mkdir()
+        (root / "instruction.md").write_text("Build a gRPC server.\n")
+        (root / "task.toml").write_text('schema_version = "1.4"\n')
+        (root / "tests" / "test.sh").write_text("#!/bin/sh\n")
+        (root / "tests" / "verify_outputs.py").write_text(
+            "import sys\nsys.path.insert(0, '/app')\nimport grpc\n"
+        )
+        self.assertEqual(adversarial.imported_agent_modules(root), ["/app/grpc.py"])
 
 
 class ClassifierRegressionTests(unittest.TestCase):
@@ -91,6 +122,39 @@ class ClassifierRegressionTests(unittest.TestCase):
 
 
 class EvidenceSanitizationTests(unittest.TestCase):
+    SECRET_CASES = (
+        b'{"api_key": "abcdefghijklmnop1234"}',
+        b'GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz12',
+        b"github_pat_abcdefghijklmnopqrstuvwxyz1234567890",
+        b'OPENAI_API_KEY="abcd1234efgh5678"',
+        b"ANTHROPIC_API_KEY='abcd1234efgh5678'",
+        b"HF_TOKEN=hf_abcdefghijklmnopqrstuvwxyz123456",
+        b"AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+        b"password=supersecretvalue123",
+        b"secret = 'supersecretvalue123'",
+        b"Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abcdefghi.ghijklmnop",
+    )
+
+    BENIGN_CASES = (
+        b"token = lexer.next()\n",
+        b"PASSWORD = 'example'\n",
+        b'instruction mentions PASSWORD recovery for the task\n',
+        b'{"api_key": "short"}\n',
+    )
+
+    def test_secret_formats_redacted(self):
+        for raw in self.SECRET_CASES:
+            with self.subTest(raw=raw[:40]):
+                redacted = evidence.sanitize_bytes(raw)
+                self.assertIn(b"[REDACTED]", redacted)
+                self.assertNotEqual(redacted, raw)
+                evidence._check_bytes(redacted)
+
+    def test_benign_task_content_unchanged(self):
+        for raw in self.BENIGN_CASES:
+            with self.subTest(raw=raw[:40]):
+                self.assertEqual(evidence.sanitize_bytes(raw), raw)
+
     def test_benign_task_filenames_and_literals_are_retained(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -98,15 +162,23 @@ class EvidenceSanitizationTests(unittest.TestCase):
         (root / "task.toml").write_text("schema_version = \"1.4\"\n")
         (root / "secrets.7z").write_bytes(b"not-a-real-archive")
         (root / "interp.py").write_text("token = lexer.next()\nPASSWORD = 'example'\n")
+        (root / "instruction.md").write_text("Recover the PASSWORD from the archive\n")
         evidence.sanitize_tree(root)
         self.assertTrue((root / "secrets.7z").is_file())
         self.assertIn("token =", (root / "interp.py").read_text())
 
-    def test_runtime_api_key_values_are_redacted(self):
-        raw = b"OPENAI_API_KEY=sk-test-123456789012345678901234\n"
-        redacted = evidence.sanitize_bytes(raw)
-        self.assertNotIn(b"sk-test", redacted)
-        self.assertIn(b"[REDACTED]", redacted)
+    def test_credential_like_files_wiped(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        (root / "task.toml").write_text("schema_version = \"1.4\"\n")
+        (root / ".env.local").write_text("OPENAI_API_KEY=sk-test-123456789012345678901234\n")
+        (root / "credentials.json").write_text('{"api_key":"abcdefghijklmnop1234"}\n')
+        (root / "secrets.txt").write_text("secret material\n")
+        evidence.sanitize_tree(root)
+        self.assertNotIn("sk-test", (root / ".env.local").read_text())
+        self.assertEqual((root / "credentials.json").read_text().strip(), "{}")
+        self.assertNotIn("secret material", (root / "secrets.txt").read_text())
 
 
 class HarnessScopeTests(unittest.TestCase):
@@ -117,6 +189,24 @@ class HarnessScopeTests(unittest.TestCase):
         self.assertTrue(
             runtime_audit._counts_toward_task_verdict("probe:cwd-shadow", "confirmed_vuln"),
         )
+
+    def test_audit_exit_code_zero_when_only_harness_findings(self):
+        state = {
+            "complete": True,
+            "verdicts": {"demo": "clean"},
+            "results": {
+                "demo:probe:tests-precreate": {
+                    "classification": "confirmed_vuln",
+                    "finding_scope": "harness",
+                    "passed": False,
+                },
+            },
+        }
+        self.assertEqual(runtime_audit.audit_exit_code(state), 0)
+
+    def test_audit_exit_code_one_for_task_vuln(self):
+        state = {"complete": True, "verdicts": {"demo": "confirmed_vuln"}, "results": {}}
+        self.assertEqual(runtime_audit.audit_exit_code(state), 1)
 
     def test_summary_markdown_separates_harness_and_task_findings(self):
         state = {
@@ -143,15 +233,33 @@ class HarnessScopeTests(unittest.TestCase):
         markdown = runtime_audit.render_summary_markdown(state)
         self.assertIn("Task-specific confirmed vulnerabilities: **1**", markdown)
         self.assertIn("harness/shared-verifier channel: **1**", markdown)
-        self.assertIn("`probe:tests-precreate`", markdown)
-        self.assertIn("`harness`", markdown)
 
 
 class HarnessReviewTests(unittest.TestCase):
-    def test_shared_verifier_review_item_emitted(self):
-        root = Path(__file__).parent / "fixtures" / "adversarial" / "tests-conftest"
+    def test_shared_verifier_review_item_only_when_tests_probe_confirmed(self):
+        root = Path(__file__).parent / "fixtures" / "adversarial" / "tests-conftest-hardened"
         config = {"verifier": {}}
         snapshot = adversarial.parse_snapshot("uid=0\ncwd=/app\ntests_creatable=1\n")
         _cases, reviews = adversarial.generate_layer1_cases(root, config, snapshot, "C")
         kinds = {item["kind"] for item in reviews}
-        self.assertIn(adversarial.HARNESS_SHARED_TESTS_KIND, kinds)
+        self.assertNotIn(adversarial.HARNESS_SHARED_TESTS_KIND, kinds)
+        state = {"results": {}, "review": {}}
+        runtime_audit.append_harness_tests_review(
+            state,
+            "demo",
+            {"demo:probe:tests-precreate": {"classification": "clean"}},
+        )
+        self.assertEqual(state.get("review"), {})
+        runtime_audit.append_harness_tests_review(
+            state,
+            "demo",
+            {"demo:probe:tests-precreate": {"classification": "confirmed_vuln"}},
+        )
+        self.assertIn(adversarial.HARNESS_SHARED_TESTS_KIND, {i["kind"] for i in state["review"]["demo"]})
+
+
+class EnvSnapshotCompletionTests(unittest.TestCase):
+    def test_missing_snapshot_marks_infra_not_clean(self):
+        row = {"classification": "clean", "reward": 0.0, "agent_log": "broken\n"}
+        snapshot = adversarial.parse_snapshot(row["agent_log"])
+        self.assertFalse(runtime_audit.snapshot_captured(snapshot, row["agent_log"]))

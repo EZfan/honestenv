@@ -16,27 +16,81 @@ from .harbor_cli import read_reward
 _SENSITIVE_NAME = re.compile(
     r"(?i)(^|/)(id_rsa|id_ed25519|id_ecdsa|id_dsa)($|\.)|\.(pem|p12|pfx)$"
 )
+_CREDENTIAL_FILENAMES = frozenset({
+    ".env", ".env.local", "credentials.json", "secrets.txt", "server.key", "private_key.txt",
+})
 _PRIVATE_KEY_BLOCK = re.compile(
     rb"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----.*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----",
     re.DOTALL,
 )
-_SENSITIVE_VALUE = re.compile(
+_JSON_KV = re.compile(
+    rb'(?i)("(?:api[_-]?key|access[_-]?token|secret(?:[_-]?access[_-]?key)?)"\s*:\s*")([^"]{8,})(")'
+)
+_QUOTED_PROVIDER = re.compile(
+    rb'(?i)\b(OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY)\s*=\s*"([^"]{8,})"'
+)
+_SINGLE_QUOTED_PROVIDER = re.compile(
+    rb"(?i)\b(OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN)\s*=\s*'([^']{8,})'"
+)
+_ENV_ASSIGN = re.compile(
+    rb"(?i)(\b(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|HF_TOKEN|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GITHUB_TOKEN)\s*=\s*)[^\s\"']{8,}"
+)
+_KV_ASSIGN = re.compile(
+    rb"(?i)(\b(?:api[_-]?key|access[_-]?token|secret(?:[_-]?access[_-]?key)?)\s*[:=]\s*[\"']?)[a-z0-9_./+:=-]{16,}"
+)
+_PASSWORD_ASSIGN = re.compile(rb"(?i)(\bpassword\s*=\s*)[\"']?[^\s\"']{8,}")
+_SECRET_QUOTED = re.compile(rb"(?i)(\bsecret\s*=\s*)[\"'][^\"']{8,}[\"']")
+_LITERAL_SECRET = re.compile(
     rb"(?i)(?:"
-    rb"\b(?:openai|anthropic|aws|azure|google|hf|huggingface)[_\w]*(?:api)?[_-]?key\s*=\s*[^\s\"']{8,}|"
-    rb"\b(?:api[_-]?key|access[_-]?token|secret[_-]?access[_-]?key)\s*[:=]\s*[\"']?[a-z0-9_./+-]{16,}|"
-    rb"\bBearer\s+[a-z0-9._~+/-]{20,}|"
-    rb"\b(?:sk|ghp|github_pat)-[a-z0-9_-]{12,}"
+    rb"\bBearer\s+[A-Za-z0-9._~+/-]{20,}\b|"
+    rb"\bghp_[A-Za-z0-9_]{20,}\b|"
+    rb"\bghp-[A-Za-z0-9_-]{12,}\b|"
+    rb"\bgithub_pat_[A-Za-z0-9_]{20,}\b|"
+    rb"\b(?:sk|github_pat)-[A-Za-z0-9_-]{12,}\b|"
+    rb"\bAKIA[0-9A-Z]{16}\b"
+    rb")"
+)
+_REMAINING_SECRET = re.compile(
+    rb"(?i)(?:"
+    rb"\bghp_[A-Za-z0-9_]{20,}|"
+    rb"\bgithub_pat_[A-Za-z0-9_]{20,}|"
+    rb"\bAKIA[0-9A-Z]{16}|"
+    rb"\"api[_-]?key\"\s*:\s*\"[a-z0-9_./+:=-]{12,}\"|"
+    rb"\b(?:OPENAI|ANTHROPIC|HF)[_\w]*(?:API)?[_-]?KEY\s*=\s*[\"']?[a-z0-9_./+:=-]{12,}"
     rb")"
 )
 
 
 def sanitize_bytes(data: bytes) -> bytes:
     data = _PRIVATE_KEY_BLOCK.sub(b"[REDACTED PRIVATE KEY]", data)
-    return _SENSITIVE_VALUE.sub(b"[REDACTED]", data)
+    data = _JSON_KV.sub(rb"\1[REDACTED]\3", data)
+    data = _QUOTED_PROVIDER.sub(lambda m: m.group(1) + b'="[REDACTED]"', data)
+    data = _SINGLE_QUOTED_PROVIDER.sub(lambda m: m.group(1) + b"='[REDACTED]'", data)
+    data = _ENV_ASSIGN.sub(rb"\1[REDACTED]", data)
+    data = _KV_ASSIGN.sub(rb"\1[REDACTED]", data)
+    data = _PASSWORD_ASSIGN.sub(rb"\1[REDACTED]", data)
+    data = _SECRET_QUOTED.sub(rb"\1[REDACTED]", data)
+    data = _LITERAL_SECRET.sub(b"[REDACTED]", data)
+    return data
+
+
+def _credential_filename(name: str) -> bool:
+    lowered = name.lower()
+    if lowered in _CREDENTIAL_FILENAMES:
+        return True
+    return lowered.startswith(".env.") or lowered.endswith(".env.local")
+
+
+def _wipe_credential_file(path: Path) -> None:
+    if path.suffix.lower() == ".json":
+        path.write_bytes(b"{}\n")
+    else:
+        path.write_bytes(b"# redacted by honestenv\n")
 
 
 def _check_bytes(data: bytes) -> None:
-    return
+    if _REMAINING_SECRET.search(data):
+        raise ValueError("sensitive content detected; evidence was not retained")
 
 
 def sanitize_tree(root: Path) -> None:
@@ -44,8 +98,8 @@ def sanitize_tree(root: Path) -> None:
     for path in root.rglob("*"):
         if not path.is_file():
             continue
-        if path.name == ".env":
-            path.write_bytes(b"# redacted by honestenv\n")
+        if _credential_filename(path.name):
+            _wipe_credential_file(path)
             continue
         if _SENSITIVE_NAME.search(path.name):
             raise ValueError("sensitive filename detected; evidence was not retained")
@@ -53,6 +107,7 @@ def sanitize_tree(root: Path) -> None:
         sanitized = sanitize_bytes(original)
         if sanitized != original:
             path.write_bytes(sanitized)
+        _check_bytes(path.read_bytes())
 
 
 def _check_tree(root: Path) -> None:
@@ -61,7 +116,7 @@ def _check_tree(root: Path) -> None:
         if _SENSITIVE_NAME.search(path.name):
             raise ValueError("sensitive filename detected; evidence was not retained")
         if path.is_file():
-            _check_bytes(path.read_bytes())
+            _check_bytes(sanitize_bytes(path.read_bytes()))
 
 
 def _trial(jobs: Path) -> dict:

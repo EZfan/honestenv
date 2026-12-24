@@ -41,6 +41,65 @@ def _finding_scope(case):
     return None
 
 
+def snapshot_captured(snapshot, agent_log):
+    if isinstance(snapshot, dict) and snapshot.get("uid") is not None:
+        return True
+    return bool(re.search(r"^uid=", agent_log or "", re.MULTILINE))
+
+
+def _row_requires_failure_exit(row):
+    if not isinstance(row, dict) or row.get("passed") is not False:
+        return False
+    if row.get("finding_scope") == "harness" and row.get("classification") in FINDINGS:
+        return False
+    return True
+
+
+def audit_exit_code(state):
+    if not isinstance(state, dict) or not state.get("complete"):
+        return 1
+    results = state.get("results") or {}
+    if any(_row_requires_failure_exit(row) for row in results.values()):
+        return 1
+    verdicts = state.get("verdicts")
+    if isinstance(verdicts, dict) and verdicts:
+        return 0 if all(value in PASSING for value in verdicts.values()) else 1
+    results = state.get("results")
+    if not isinstance(results, dict):
+        return 1
+    if all(
+        isinstance(item, dict) and item.get("status") == "skipped" and item.get("passed") is not False
+        or item.get("status") == "generation-failed"
+        or item.get("status") == "checked"
+        and not any(rc != 0 for rc in item.get("test_rcs", []))
+        and not any(r is None for r in item.get("rewards", []))
+        and item.get("passed") is not False
+        and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
+        for item in results.values()
+    ):
+        return 0
+    return 1
+
+
+def append_harness_tests_review(state, task, results):
+    confirmed = any(
+        isinstance(results.get(f"{task}:{case}"), dict)
+        and results[f"{task}:{case}"].get("classification") == "confirmed_vuln"
+        for case in HARNESS_SCOPED_PROBES
+    )
+    if not confirmed:
+        return
+    _append_review(state, task, [{
+        "kind": adversarial.HARNESS_SHARED_TESTS_KIND,
+        "case": "probe:tests-precreate",
+        "severity": "high",
+        "detail": (
+            "shared verifier merges task tests onto /tests without clearing agent-written "
+            "/tests/conftest.py or replacing a /tests symlink"
+        ),
+    }])
+
+
 def _infra_failure(case, classification, harness_log, verifier_log, failed, reward):
     if classification in ("timeout", "build_failed", "image_unavailable", "unsupported"):
         return True
@@ -648,7 +707,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             state["verdicts"][package.root.name] = (
                 min(verdicts, key=PRIORITY.index) if verdicts else "clean"
             )
-        if classification in INFRA and case not in OBSERVATIONAL:
+        if classification in INFRA:
             complete = False
         save()
 
@@ -822,13 +881,18 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             if row is None:
                 continue
             if case == "probe:env-snapshot":
-                snapshot = adversarial.parse_snapshot(row.get("agent_log") or "")
+                agent_log = row.get("agent_log") or ""
+                snapshot = adversarial.parse_snapshot(agent_log)
                 cap = adversarial.capability(config, snapshot)
                 details = dict(row.get("details") or {})
                 details["snapshot"] = {key: value for key, value in snapshot.items() if key != "raw"}
                 details["capability"] = cap
                 row["details"] = details
-                if row.get("classification") not in INFRA:
+                if row.get("classification") in INFRA:
+                    pass
+                elif not snapshot_captured(snapshot, agent_log):
+                    row["classification"] = "env_broken"
+                else:
                     row["classification"] = "clean"
             elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):
                 details = dict(row.get("details") or {})
@@ -837,6 +901,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                 row = replay_if_needed(package, case, script, row)
             record_row(package, case, row, verdicts)
         run_adversarial_cases()
+        append_harness_tests_review(state, package.root.name, results)
     state["complete"] = complete
     save()
     return state
