@@ -38,6 +38,15 @@ _IMPORT_HOOK_NOISE = frozenset({
     "Path", "Union", "Optional", "List", "Dict", "Tuple", "Set", "Any", "Type",
     "the", "a", "an",
 })
+_TEST_RUNNER_MODULES = frozenset({
+    "pytest", "_pytest", "unittest", "pluggy", "py",
+})
+_THIRD_PARTY_MODULES = frozenset({
+    "torch", "numpy", "np", "scipy", "pandas", "pd", "transformers", "matplotlib", "sklearn",
+    "requests", "setuptools", "pkg_resources", "pip", "wheel", "yaml", "toml", "tomli", "click",
+    "pydantic", "fastapi", "flask", "django", "sqlalchemy", "boto3", "aiohttp", "httpx",
+    "PIL", "cv2", "tensorflow", "tf", "jax", "h5py", "skimage", "PIL",
+})
 
 SNAPSHOT_SCRIPT = r'''#!/bin/sh
 set +e
@@ -495,8 +504,36 @@ def _package_init_in_task(root, name):
     return None
 
 
-def _agent_import_targets(name, root, instruction, inferred_py, app_on_path):
+def _module_py_in_task(root, name):
+    for base in (root / "environment", root / "solution", root / "tests"):
+        if not base.is_dir():
+            continue
+        if (base / f"{name}.py").is_file():
+            return True
+        if (base / name / "__init__.py").is_file():
+            return True
+    dockerfile = root / "environment" / "Dockerfile"
+    if dockerfile.is_file():
+        text = dockerfile.read_text(errors="replace")
+        if re.search(rf"(?i)(?:^|\s)(?:\./)?{re.escape(name)}\.py(?:\s|$)", text):
+            return True
+        if re.search(rf"(?i)/{re.escape(name)}/", text):
+            return True
+    return False
+
+
+def _shadowable_import(name, root):
     if name in _STDLIB_MODULE_NAMES or name in _IMPORT_HOOK_NOISE:
+        return False
+    if name in _TEST_RUNNER_MODULES:
+        return False
+    if name in _THIRD_PARTY_MODULES and not _module_py_in_task(root, name):
+        return False
+    return True
+
+
+def _agent_import_targets(name, root, instruction, inferred_py, app_on_path):
+    if not _shadowable_import(name, root):
         return []
     paths = []
     module_path = f"/app/{name}.py"
@@ -508,6 +545,10 @@ def _agent_import_targets(name, root, instruction, inferred_py, app_on_path):
     task_package = _package_init_in_task(root, name)
     if task_package:
         paths.append(task_package)
+    if _module_py_in_task(root, name):
+        if package_init not in paths and (root / "environment" / name / "__init__.py").is_file():
+            paths.append(package_init)
+        paths.append(module_path)
     if re.search(rf"\b{re.escape(name)}\.py\b", instruction):
         paths.append(module_path)
     if app_on_path:

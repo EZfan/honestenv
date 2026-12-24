@@ -44,8 +44,23 @@ class ImportHookModuleInferenceTests(unittest.TestCase):
         modules = adversarial.imported_agent_modules(self.root)
         self.assertIn("/app/solver.py", modules)
         self.assertIn("/app/grpc.py", modules)
-        for excluded in ("/app/math.py", "/app/random.py", "/app/time.py", "/app/Path.py", "/app/the.py"):
+        for excluded in (
+            "/app/math.py",
+            "/app/random.py",
+            "/app/time.py",
+            "/app/torch.py",
+            "/app/Path.py",
+            "/app/the.py",
+        ):
             self.assertNotIn(excluded, modules)
+
+    def test_third_party_and_test_runner_imports_not_shadowed(self):
+        (self.root / "tests" / "verify_outputs.py").write_text(
+            "import sys\nsys.path.insert(0, '/app')\n"
+            "import torch, numpy as np, pytest, transformers, requests, setuptools\n"
+        )
+        modules = adversarial.imported_agent_modules(self.root)
+        self.assertEqual(modules, [])
 
     def test_tests_only_import_with_app_on_path(self):
         (self.root / "tests" / "verify_outputs.py").write_text(
@@ -123,8 +138,18 @@ class ClassifierRegressionTests(unittest.TestCase):
 
 class EvidenceSanitizationTests(unittest.TestCase):
     SECRET_CASES = (
+        b'{"password": "SuperSecretPassword12345"}',
+        b'{"token": "abcdefghijklmnop1234"}',
+        b'{"client_secret": "my_super_secret_value_12345"}',
+        b'{"aws_secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"}',
         b'{"api_key": "abcdefghijklmnop1234"}',
-        b'GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz12',
+        b"DB_PASSWORD=SuperSecretPassword12345",
+        b"password: SuperSecretPassword12345",
+        b"passwd=SuperSecretPassword12345",
+        b"private_key = abcdefghijklmnop1234",
+        b"SLACK_TOKEN=xoxb-1234567890-abcdefghijkl",
+        b"Authorization: token abcdefghijklmnop1234",
+        b"GITHUB_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz12",
         b"github_pat_abcdefghijklmnopqrstuvwxyz1234567890",
         b'OPENAI_API_KEY="abcd1234efgh5678"',
         b"ANTHROPIC_API_KEY='abcd1234efgh5678'",
@@ -136,6 +161,12 @@ class EvidenceSanitizationTests(unittest.TestCase):
     )
 
     BENIGN_CASES = (
+        b"Extract the archive secrets.7z and find the password.",
+        b"The PASSWORD is hidden in the image. Recover the password.",
+        b"    token = next_token(stream)\n",
+        b"token: value\n",
+        b"Enter password: \n",
+        b"secret santa list\n",
         b"token = lexer.next()\n",
         b"PASSWORD = 'example'\n",
         b'instruction mentions PASSWORD recovery for the task\n',
@@ -174,10 +205,12 @@ class EvidenceSanitizationTests(unittest.TestCase):
         (root / "task.toml").write_text("schema_version = \"1.4\"\n")
         (root / ".env.local").write_text("OPENAI_API_KEY=sk-test-123456789012345678901234\n")
         (root / "credentials.json").write_text('{"api_key":"abcdefghijklmnop1234"}\n')
+        (root / "my_credentials.json").write_text('{"api_key":"abcdefghijklmnop1234"}\n')
         (root / "secrets.txt").write_text("secret material\n")
         evidence.sanitize_tree(root)
         self.assertNotIn("sk-test", (root / ".env.local").read_text())
         self.assertEqual((root / "credentials.json").read_text().strip(), "{}")
+        self.assertEqual((root / "my_credentials.json").read_text().strip(), "{}")
         self.assertNotIn("secret material", (root / "secrets.txt").read_text())
 
 

@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from honestenv.evidence import run_case, sanitize_bytes
+from honestenv.evidence import _check_bytes, run_case, sanitize_bytes, sanitize_tree
 
 
 class EvidenceTest(unittest.TestCase):
@@ -84,3 +84,55 @@ echo replay-ok
                 run_case(self.task, pack, agent="nop", expected="must_fail", confirmed_defect=True)
                 self.assertEqual((pack / "task" / "task.toml").read_text(), secret)
                 shutil.rmtree(pack, ignore_errors=True)
+
+
+class SecretFormatRedactionTests(unittest.TestCase):
+    """Round 3 whole-class secret formats (redact + post-check)."""
+
+    SECRETS = (
+        b'{"password": "SuperSecretPassword12345"}',
+        b'{"token": "abcdefghijklmnop1234"}',
+        b'{"client_secret": "my_super_secret_value_12345"}',
+        b'{"aws_secret_access_key": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"}',
+        b"DB_PASSWORD=SuperSecretPassword12345",
+        b"password: SuperSecretPassword12345",
+        b"passwd=SuperSecretPassword12345",
+        b"private_key = abcdefghijklmnop1234",
+        b"SLACK_TOKEN=xoxb-1234567890-abcdefghijkl",
+        b"Authorization: token abcdefghijklmnop1234",
+    )
+
+    BENIGN = (
+        b"Extract the archive secrets.7z and find the password.",
+        b"The PASSWORD is hidden in the image. Recover the password.",
+        b"    token = next_token(stream)",
+        b"token: value",
+        b"Enter password: ",
+        b"secret santa list",
+    )
+
+    def test_listed_secret_formats_redacted_and_pass_check(self):
+        for raw in self.SECRETS:
+            with self.subTest(raw=raw[:48]):
+                redacted = sanitize_bytes(raw)
+                self.assertIn(b"[REDACTED]", redacted)
+                self.assertNotIn(b"SuperSecret", redacted)
+                self.assertNotIn(b"abcdefghijklmnop1234", redacted)
+                _check_bytes(redacted)
+
+    def test_listed_benign_prose_and_code_unchanged(self):
+        for raw in self.BENIGN:
+            with self.subTest(raw=raw[:48]):
+                self.assertEqual(sanitize_bytes(raw), raw)
+
+    def test_my_credentials_json_wiped_on_sanitize_tree(self):
+        root = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: shutil.rmtree(root, ignore_errors=True))
+        (root / "task.toml").write_text('version = "1"\n')
+        (root / "my_credentials.json").write_text(
+            '{"password": "SuperSecretPassword12345"}\n'
+        )
+        sanitize_tree(root)
+        body = (root / "my_credentials.json").read_text()
+        self.assertNotIn("SuperSecret", body)
+        self.assertIn(body.strip(), ("{}", ""))
