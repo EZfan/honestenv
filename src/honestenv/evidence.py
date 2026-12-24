@@ -61,10 +61,10 @@ _PATTERN_D = re.compile(
     rb'"([^"\\\r\n]+)"[ \t]*:[ \t]*"(?!\[REDACTED\])((?:[^"\\\r\n]|\\.){8,})"'
 )
 _PATTERN_E_HEAD = re.compile(
-    rb"(?:^([ \t]*(?:export[ \t]+)?)|([(,][ \t]*))"
-    rb"([A-Za-z_][\w.-]*)"
-    rb"([ \t]*(?:=[ \t]*|:[ \t]+))"
+    rb"(?:^([ \t]*(?:export[ \t]+)?)([A-Za-z_][\w.-]*)([ \t]*=[ \t]*)"
+    rb"|(?<=[ \t\"',(])([A-Za-z_][\w.-]*)([ \t]*=[ \t]*))"
 )
+_UNQUOTED_VALUE = rb"[^\s\"'#$,;()\[\]{}\r\n]"
 _PATTERN_E_YAML = re.compile(
     rb"^([ \t]*)([A-Za-z_][\w.-]*)([ \t]*:[ \t]+)([^\r\n]*)$"
 )
@@ -101,37 +101,89 @@ def _value_already_redacted(text: bytes) -> bool:
     return stripped.startswith(_REDACTED) or stripped.startswith(_REDACTED_PEM)
 
 
+def _redact_quoted_chain(rest: bytes) -> tuple[bytes, bool]:
+    first = re.match(rb'"(?!\[REDACTED\])([^"\r\n$]*)"', rest)
+    if not first:
+        return rest, False
+    segments = [first.group(1)]
+    tail = rest[first.end() :]
+    while True:
+        concat = re.match(rb'[ \t]*\+[ \t]*"(?!\[REDACTED\])([^"\r\n$]*)"', tail)
+        if not concat:
+            break
+        segments.append(concat.group(1))
+        tail = tail[concat.end() :]
+    total = sum(len(segment) for segment in segments)
+    if len(segments) == 1:
+        if total < 8:
+            return rest, False
+        return b'"[REDACTED]"' + tail, True
+    if total < 8:
+        return rest, False
+    out = b'"[REDACTED]"' + (b' + "[REDACTED]"' * (len(segments) - 1))
+    return out + tail, True
+
+
+def _redact_single_quoted_chain(rest: bytes) -> tuple[bytes, bool]:
+    first = re.match(rb"'(?!\[REDACTED\])([^'\r\n]*)'", rest)
+    if not first:
+        return rest, False
+    segments = [first.group(1)]
+    tail = rest[first.end() :]
+    while True:
+        concat = re.match(rb"[ \t]*\+[ \t]*'(?!\[REDACTED\])([^'\r\n]*)'", tail)
+        if not concat:
+            break
+        segments.append(concat.group(1))
+        tail = tail[concat.end() :]
+    total = sum(len(segment) for segment in segments)
+    if len(segments) == 1:
+        if total < 8:
+            return rest, False
+        return b"'[REDACTED]'" + tail, True
+    if total < 8:
+        return rest, False
+    out = b"'[REDACTED]'" + (b" + '[REDACTED]'" * (len(segments) - 1))
+    return out + tail, True
+
+
+def _match_unquoted_secret(rest: bytes, min_len: int) -> re.Match[bytes] | None:
+    pattern = (
+        rb"(?!\[REDACTED\])(" + _UNQUOTED_VALUE + rb"{" + str(min_len).encode() + rb",})"
+    )
+    match = re.match(pattern + rb"(?=[ \t]*(?:#.*)?$)", rest)
+    if match:
+        return match
+    return re.match(pattern + rb'(?=")', rest)
+
+
 def _redact_assignment_value(key: bytes, text: bytes, yaml_colon: bool) -> tuple[bytes, bool]:
     if _value_already_redacted(text):
         return text, False
     rest = text.lstrip()
     lead = text[: len(text) - len(rest)]
 
-    match = re.match(rb'"(?!\[REDACTED\])([^"\r\n$]{8,})"', rest)
-    if match:
-        out = b'"[REDACTED]"'
-        tail = rest[match.end() :]
-        while True:
-            concat = re.match(rb'[ \t]*\+[ \t]*"(?!\[REDACTED\])([^"\r\n$]+)"', tail)
-            if not concat:
-                break
-            out += b' + "[REDACTED]"'
-            tail = tail[concat.end() :]
-        return lead + out + tail, True
+    chained, changed = _redact_quoted_chain(rest)
+    if changed:
+        return lead + chained, True
 
-    match = re.match(rb"'(?!\[REDACTED\])([^'\r\n]{8,})'", rest)
-    if match:
-        return lead + b"'[REDACTED]'" + rest[match.end() :], True
+    chained, changed = _redact_single_quoted_chain(rest)
+    if changed:
+        return lead + chained, True
 
     min_len = _unquoted_min_len(key, yaml_colon)
-    match = re.match(
-        rb"(?!\[REDACTED\])([A-Za-z0-9/+=._-]{" + str(min_len).encode() + rb",})"
-        rb"(?=[ \t]*(?:#.*)?$)",
-        rest,
-    )
+    match = _match_unquoted_secret(rest, min_len)
     if match:
         return lead + _REDACTED + rest[match.end() :], True
     return text, False
+
+
+def _pattern_e_equals_key(match: re.Match[bytes]) -> tuple[bytes | None, int | None]:
+    if match.group(2) is not None:
+        return match.group(2), match.end(3)
+    if match.group(4) is not None:
+        return match.group(4), match.end(5)
+    return None, None
 
 
 def _apply_pattern_e_line(line: bytes) -> bytes:
@@ -148,15 +200,11 @@ def _apply_pattern_e_line(line: bytes) -> bytes:
     while True:
         changed_any = False
         for match in _PATTERN_E_HEAD.finditer(result):
-            key = match.group(3)
-            op = match.group(4)
-            if b":" in op and match.start() != 0:
+            key, val_start = _pattern_e_equals_key(match)
+            if key is None or val_start is None or not _is_secret_key(key):
                 continue
-            if not _is_secret_key(key):
-                continue
-            val_start = match.end()
             new_suffix, changed = _redact_assignment_value(
-                key, result[val_start:], yaml_colon=b":" in op
+                key, result[val_start:], yaml_colon=False
             )
             if changed:
                 result = result[:val_start] + new_suffix
@@ -199,20 +247,22 @@ def sanitize_bytes(data: bytes) -> bytes:
     return _sanitize_core(data)
 
 
+def _quoted_chain_is_secret(rest: bytes) -> bool:
+    _, changed = _redact_quoted_chain(rest)
+    return changed
+
+
+def _single_quoted_chain_is_secret(rest: bytes) -> bool:
+    _, changed = _redact_single_quoted_chain(rest)
+    return changed
+
+
 def _assignment_value_is_secret(key: bytes, text: bytes, *, yaml_colon: bool) -> bool:
     rest = text.lstrip()
-    if re.match(rb'"(?!\[REDACTED\])([^"\r\n$]{8,})"', rest):
-        return True
-    if re.match(rb"'(?!\[REDACTED\])([^'\r\n]{8,})'", rest):
+    if _quoted_chain_is_secret(rest) or _single_quoted_chain_is_secret(rest):
         return True
     min_len = _unquoted_min_len(key, yaml_colon)
-    return bool(
-        re.match(
-            rb"(?!\[REDACTED\])([A-Za-z0-9/+=._-]{" + str(min_len).encode() + rb",})"
-            rb"(?=[ \t]*(?:#.*)?$)",
-            rest,
-        )
-    )
+    return _match_unquoted_secret(rest, min_len) is not None
 
 
 def _check_bytes(data: bytes) -> None:
@@ -238,15 +288,12 @@ def _check_bytes(data: bytes) -> None:
             ):
                 raise ValueError("sensitive content detected; evidence was not retained")
         for match in _PATTERN_E_HEAD.finditer(stripped):
-            key = match.group(3)
-            op = match.group(4)
-            if b":" in op and match.start() != 0:
+            key, val_start = _pattern_e_equals_key(match)
+            if key is None or val_start is None or not _is_secret_key(key):
                 continue
-            if not _is_secret_key(key):
-                continue
-            tail = stripped[match.end() :]
+            tail = stripped[val_start:]
             if not _value_already_redacted(tail) and _assignment_value_is_secret(
-                key, tail, yaml_colon=b":" in op
+                key, tail, yaml_colon=False
             ):
                 raise ValueError("sensitive content detected; evidence was not retained")
 

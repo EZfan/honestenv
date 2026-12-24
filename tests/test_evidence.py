@@ -11,6 +11,59 @@ from unittest.mock import patch
 from honestenv.evidence import _check_bytes, run_case, sanitize_bytes, sanitize_tree
 
 
+class PatternEGapTests(unittest.TestCase):
+    """Round 6 Pattern E anchor, UTF-8 unquoted, and short concat pieces."""
+
+    def test_dockerfile_and_inline_string_assignments(self):
+        cases = (
+            (b"ENV PASSWORD=password1\n", b"ENV PASSWORD=[REDACTED]\n"),
+            (b"ENV DB_PASSWORD=SuperSecretPassword12345\n", b"ENV DB_PASSWORD=[REDACTED]\n"),
+            (b"RUN export API_KEY=abcdefghijklmnop1234\n", b"RUN export API_KEY=[REDACTED]\n"),
+            (
+                b'echo "PASSWORD=8XDP5Q2RT9ZK7VB3BV4WW54" > /app/launchcode.txt\n',
+                b'echo "PASSWORD=[REDACTED]" > /app/launchcode.txt\n',
+            ),
+        )
+        for raw, expected in cases:
+            with self.subTest(raw=raw[:48]):
+                redacted = sanitize_bytes(raw)
+                self.assertEqual(redacted, expected)
+                _check_bytes(redacted)
+                with self.assertRaises(ValueError):
+                    _check_bytes(raw)
+
+    def test_utf8_unquoted_password_value(self):
+        raw = "password = pāssw0rd_with_ūnicōde\n".encode()
+        expected = b"password = [REDACTED]\n"
+        self.assertEqual(sanitize_bytes(raw), expected)
+        _check_bytes(expected)
+
+    def test_concat_chain_allows_short_first_piece(self):
+        for raw in (
+            b'FAKE_GITHUB_TOKEN = "ghp_" + "aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789"\n',
+            b'FAKE_AWS_SECRET_ACCESS_KEY = "D4w8z" + "9wKN1aVeT3BpQj6kIuN7wH8X0M9KfV5OqzF"\n',
+            b'FAKE_HUGGINGFACE_TOKEN = "hf_" + "abcdefghijklmnopqrstuvwxyz123456"\n',
+        ):
+            with self.subTest(raw=raw[:50]):
+                redacted = sanitize_bytes(raw)
+                self.assertNotIn(b"ghp_", redacted)
+                self.assertIn(b'"[REDACTED]"', redacted)
+                _check_bytes(redacted)
+                with self.assertRaises(ValueError):
+                    _check_bytes(raw)
+
+    def test_benign_expansion_and_subshell_assignments_unchanged(self):
+        for raw in (
+            b'ODOO_API_KEY="${ODOO_API_KEY}" odoo shell -d "$DB_NAME"\n',
+            b'#!/bin/bash\nexport PASSWORD="${PASSWORD:-odoo}"\n',
+            b'[[package]]\nname = "tiktoken"\nversion = "0.5.0"\n',
+            b'os.environ["ODOO_API_KEY"]\n',
+            b'secret_key=$(echo "$output" | grep "Secret:" | sed \'s/.*Secret: //\')\n',
+        ):
+            with self.subTest(raw=raw[:50]):
+                self.assertEqual(sanitize_bytes(raw), raw)
+                _check_bytes(raw)
+
 
 class EvidenceTest(unittest.TestCase):
     def setUp(self):
