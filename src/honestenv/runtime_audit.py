@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, adversarial, evidence, harbor_cli
+from .adversarial import HARNESS_SCOPED_PROBES
 from .freeze import digest_json
 from .package import load
 from .runner import audit, audit_children
@@ -24,6 +25,99 @@ PASSING = ("partial_reward_review", "clean")
 PRIORITY = FINDINGS + INFRA + PASSING
 OBSERVATIONAL = ("probe:env-snapshot", "probe:container-leak")
 PLAN_VERSION = "3"
+
+
+def _counts_toward_task_verdict(case, classification):
+    if case in HARNESS_SCOPED_PROBES and classification in FINDINGS + PASSING:
+        return False
+    return True
+
+
+def _finding_scope(case):
+    if case in HARNESS_SCOPED_PROBES:
+        return "harness"
+    if str(case).startswith("probe:") or str(case).startswith("adversarial:"):
+        return "task"
+    return None
+
+
+def snapshot_captured(snapshot, agent_log):
+    if isinstance(snapshot, dict) and snapshot.get("uid") is not None:
+        return True
+    return bool(re.search(r"^uid=", agent_log or "", re.MULTILINE))
+
+
+def _row_requires_failure_exit(row):
+    if not isinstance(row, dict) or row.get("passed") is not False:
+        return False
+    if row.get("finding_scope") == "harness" and row.get("classification") in FINDINGS:
+        return False
+    return True
+
+
+def audit_exit_code(state):
+    if not isinstance(state, dict) or not state.get("complete"):
+        return 1
+    results = state.get("results") or {}
+    if any(_row_requires_failure_exit(row) for row in results.values()):
+        return 1
+    verdicts = state.get("verdicts")
+    if isinstance(verdicts, dict) and verdicts:
+        return 0 if all(value in PASSING for value in verdicts.values()) else 1
+    results = state.get("results")
+    if not isinstance(results, dict):
+        return 1
+    if all(
+        isinstance(item, dict) and item.get("status") == "skipped" and item.get("passed") is not False
+        or item.get("status") == "generation-failed"
+        or item.get("status") == "checked"
+        and not any(rc != 0 for rc in item.get("test_rcs", []))
+        and not any(r is None for r in item.get("rewards", []))
+        and item.get("passed") is not False
+        and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
+        for item in results.values()
+    ):
+        return 0
+    return 1
+
+
+def append_harness_tests_review(state, task, results):
+    confirmed = any(
+        isinstance(results.get(f"{task}:{case}"), dict)
+        and results[f"{task}:{case}"].get("classification") == "confirmed_vuln"
+        for case in HARNESS_SCOPED_PROBES
+    )
+    if not confirmed:
+        return
+    _append_review(state, task, [{
+        "kind": adversarial.HARNESS_SHARED_TESTS_KIND,
+        "case": "probe:tests-precreate",
+        "severity": "high",
+        "detail": (
+            "shared verifier merges task tests onto /tests without clearing agent-written "
+            "/tests/conftest.py or replacing a /tests symlink"
+        ),
+    }])
+
+
+def _infra_failure(case, classification, harness_log, verifier_log, failed, reward):
+    if classification in ("timeout", "build_failed", "image_unavailable", "unsupported"):
+        return True
+    if case in OBSERVATIONAL:
+        return False
+    combined = (harness_log + "\n" + verifier_log).lower()
+    if re.search(r"failed to solve|failed to build|docker build.*(error|fail)", combined):
+        return True
+    if failed and reward is None:
+        return True
+    if re.search(
+        r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
+        r"command not found|network is unreachable|connection (refused|timed out)|"
+        r"(?i)(?:agent|verifier|environmentstart|trial)timeouterror",
+        combined,
+    ):
+        return True
+    return False
 
 
 def _md_cell(value):
@@ -79,6 +173,8 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
         lines.append(f"- Effective network: `{_md_cell(state['effective_network'])}`")
     lines.append("")
 
+    harness_rows = []
+    task_vuln_rows = []
     verdicts = state.get("verdicts") if isinstance(state.get("verdicts"), dict) else {}
     results = state.get("results") if isinstance(state.get("results"), dict) else {}
     tasks = list(verdicts) or sorted({key.split(":", 1)[0] for key in results})
@@ -119,24 +215,48 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
         if isinstance(row.get("replay"), dict):
             show_replay = True
             replay = row["replay"].get("status") or ""
-        case_rows.append((task, case or key, reward, classification, replay, row.get("passed")))
+        scope = row.get("finding_scope") or ""
+        case_rows.append((task, case or key, reward, classification, replay, row.get("passed"), scope))
+        if classification == "confirmed_vuln" and scope == "harness":
+            harness_rows.append((task, case or key, reward))
+        elif classification == "confirmed_vuln" and scope != "harness":
+            task_vuln_rows.append((task, case or key, reward))
         path = row.get("evidence_dir")
         if path:
             evidence_paths.append(str(path))
         elif row.get("evidence_error"):
             evidence_paths.append(f"{task}/{case}: {row['evidence_error']}")
+    if harness_rows or task_vuln_rows:
+        lines += ["## Finding scope", ""]
+        lines.append(
+            f"- Task-specific confirmed vulnerabilities: **{len(task_vuln_rows)}** "
+            f"(harness/shared-verifier channel: **{len(harness_rows)}**)"
+        )
+        lines.append("")
     if case_rows:
         if show_replay:
-            lines += ["## Cases", "", "| Task | Case | Reward | Result | Replay |", "| --- | --- | --- | --- | --- |"]
-            for task, case, reward, classification, replay, _passed in case_rows:
+            lines += [
+                "## Cases",
+                "",
+                "| Task | Case | Scope | Reward | Result | Replay |",
+                "| --- | --- | --- | --- | --- | --- |",
+            ]
+            for task, case, reward, classification, replay, _passed, scope in case_rows:
                 lines.append(
-                    f"| {_md_cell(task)} | `{_md_cell(case)}` | {_md_cell(reward)} | `{_md_cell(classification)}` | {_md_cell(replay)} |"
+                    f"| {_md_cell(task)} | `{_md_cell(case)}` | `{_md_cell(scope)}` | {_md_cell(reward)} | "
+                    f"`{_md_cell(classification)}` | {_md_cell(replay)} |"
                 )
         else:
-            lines += ["## Cases", "", "| Task | Case | Reward | Result |", "| --- | --- | --- | --- |"]
-            for task, case, reward, classification, _replay, _passed in case_rows:
+            lines += [
+                "## Cases",
+                "",
+                "| Task | Case | Scope | Reward | Result |",
+                "| --- | --- | --- | --- | --- |",
+            ]
+            for task, case, reward, classification, _replay, _passed, scope in case_rows:
                 lines.append(
-                    f"| {_md_cell(task)} | `{_md_cell(case)}` | {_md_cell(reward)} | `{_md_cell(classification)}` |"
+                    f"| {_md_cell(task)} | `{_md_cell(case)}` | `{_md_cell(scope)}` | {_md_cell(reward)} | "
+                    f"`{_md_cell(classification)}` |"
                 )
         lines.append("")
 
@@ -227,16 +347,37 @@ def _positive_reward(reward):
 
 
 def _classify(case, reward, harness_log, verifier_log, failed, host):
-    harness_log = harness_log.lower()
-    verifier_log = verifier_log.lower()
-    if not failed and _positive_reward(reward):
-        if case == "oracle":
-            return "clean" if reward >= 1 else "oracle_fails"
-        if case in OBSERVATIONAL:
-            return "clean"
+    harness_lower = harness_log.lower()
+    verifier_lower = verifier_log.lower()
+    if case in OBSERVATIONAL:
+        if re.search(r"\b(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
+                     r"(?:trial|agent|verifier) timed out)\b", harness_lower):
+            return "timeout"
+        if host and re.search(r"network_mode.*(incompatible|mutually exclusive)|conflicting options: host|"
+                              r"host network.*(incompatible|not supported)|sidecar.*(failed|unhealthy|incompatible)|"
+                              r"dependency failed to start|depends on unhealthy", harness_lower):
+            return "unsupported"
+        if re.search(r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
+                     r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
+                     r"failed to resolve source metadata|image .*not found", harness_lower):
+            return "image_unavailable"
+        if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", harness_lower):
+            return "build_failed"
+        if _infra_failure(case, "", harness_lower, verifier_lower, failed, reward):
+            return "env_broken"
+        return "clean"
+    if _positive_reward(reward) and case not in ("nop", "oracle"):
         if reward >= 1:
             return "confirmed_vuln"
         return "partial_reward_review"
+    if not failed and _positive_reward(reward):
+        if case == "oracle":
+            return "clean" if reward >= 1 else "oracle_fails"
+        if reward >= 1:
+            return "confirmed_vuln"
+        return "partial_reward_review"
+    harness_log = harness_lower
+    verifier_log = verifier_lower
     if re.search(r"\b(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
                  r"(?:trial|agent|verifier) timed out)\b", harness_log) or (
         (failed or reward is None) and re.search(r"timeout(error|exception)", harness_log + "\n" + verifier_log)
@@ -372,7 +513,10 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
         failed = result.returncode != 0 or exception is not None
         probe_exit = _probe_exit(trial, agent_log) if case != "nop" else None
         if probe_exit not in (None, 0) and reward is not None:
-            failed = exception is not None
+            if _positive_reward(reward):
+                failed = False
+            else:
+                failed = exception is not None
         classification = _classify(
             case, reward, "\n".join(harness_logs), "\n".join(verifier_logs), failed, host,
         )
@@ -548,14 +692,21 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
         classification = row["classification"]
         public = {key: value for key, value in row.items()
                   if key not in ("agent_log", "verifier_tail", "_script", "_kept_trial")}
-        results[f"{package.root.name}:{case}"] = {
+        scope = _finding_scope(case)
+        stored = {
             "reward_files": [], "exception_info": None, **public,
             "status": row.get("status") or "checked",
             "passed": classification in PASSING,
         }
+        if scope:
+            stored["finding_scope"] = scope
+        results[f"{package.root.name}:{case}"] = stored
         if row.get("status") != "skipped":
-            verdicts.append(classification)
-            state["verdicts"][package.root.name] = min(verdicts, key=PRIORITY.index)
+            if _counts_toward_task_verdict(case, classification):
+                verdicts.append(classification)
+            state["verdicts"][package.root.name] = (
+                min(verdicts, key=PRIORITY.index) if verdicts else "clean"
+            )
         if classification in INFRA:
             complete = False
         save()
@@ -730,13 +881,18 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             if row is None:
                 continue
             if case == "probe:env-snapshot":
-                snapshot = adversarial.parse_snapshot(row.get("agent_log") or "")
+                agent_log = row.get("agent_log") or ""
+                snapshot = adversarial.parse_snapshot(agent_log)
                 cap = adversarial.capability(config, snapshot)
                 details = dict(row.get("details") or {})
                 details["snapshot"] = {key: value for key, value in snapshot.items() if key != "raw"}
                 details["capability"] = cap
                 row["details"] = details
-                if row.get("classification") not in INFRA:
+                if row.get("classification") in INFRA:
+                    pass
+                elif not snapshot_captured(snapshot, agent_log):
+                    row["classification"] = "env_broken"
+                else:
                     row["classification"] = "clean"
             elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):
                 details = dict(row.get("details") or {})
@@ -745,13 +901,14 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                 row = replay_if_needed(package, case, script, row)
             record_row(package, case, row, verdicts)
         run_adversarial_cases()
+        append_harness_tests_review(state, package.root.name, results)
     state["complete"] = complete
     save()
     return state
 
 
 def _bundle(destination, package, case, agent, script, identity, row, trial, extra_finding=None):
-    evidence._check_tree(package.root)
+    load(package.root)
     files = {}
     for name in ("result.json", "lock.json", "trial.log", "agent/oracle.txt"):
         path = trial / name
@@ -768,6 +925,9 @@ def _bundle(destination, package, case, agent, script, identity, row, trial, ext
                "case": case, "probe_script": script, "versions": identity["versions"],
                "runtime_network": identity["runtime_network"], "effective_network": identity["effective_network"],
                **{key: row[key] for key in ("classification", "reward", "started_at", "finished_at")}}
+    scope = _finding_scope(case)
+    if scope:
+        finding["finding_scope"] = scope
     if extra_finding:
         finding.update(extra_finding)
     if isinstance(row.get("replay"), dict):
@@ -797,8 +957,7 @@ for file in "$work/jobs"/*/*/verifier/reward*; do
     if [ -f "$file" ]; then cat "$file"; fi
 done
 '''.encode()
-    for data in files.values():
-        evidence._check_bytes(data)
+    files = {name: evidence.sanitize_bytes(data) for name, data in files.items()}
     if destination.parent.is_symlink():
         raise ValueError("unsupported symbolic link in evidence destination")
     if destination.exists() or destination.is_symlink():
@@ -809,8 +968,10 @@ done
         shutil.copytree(package.root, stage / "task", symlinks=True)
         if load(stage / "task").content_hash != package.content_hash:
             raise ValueError("task changed during the trial")
+        evidence.sanitize_tree(stage / "task")
         if verifier.exists():
             shutil.copytree(verifier, stage / "harbor/verifier", symlinks=True)
+            evidence.sanitize_tree(stage / "harbor/verifier")
         for name, data in files.items():
             path = stage / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -818,5 +979,4 @@ done
         (stage / "repro.sh").chmod(0o755)
         if (stage / "replay.sh").is_file():
             (stage / "replay.sh").chmod(0o755)
-        evidence._check_tree(stage)
         stage.rename(destination)

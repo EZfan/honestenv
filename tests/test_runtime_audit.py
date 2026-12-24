@@ -381,18 +381,20 @@ class RuntimeAuditTests(unittest.TestCase):
                          (task / "solution" / "solve.sh").read_bytes())
         self.run_replay(bundle, agent="oracle", probe=True)
 
-    def test_sensitive_evidence_is_rejected(self):
+    def test_sensitive_evidence_is_redacted_not_withheld(self):
         dot_env = self.task / "environment" / ".env"
-        dot_env.write_text("EXAMPLE_TEST_PARAMETER=fixture\n")
-        for response in ({"reward": 1}, {"reward": 1, "verifier_log": "password=synthetic-fixture-value"}):
-            with self.subTest(response=response):
-                self.responses = iter([response])
-                self.assertEqual(self.run_cli("--evidence-dir", str(self.evidence)), 1)
-                self.assertEqual(self.result()["classification"], "confirmed_vuln")
-                self.assertIn("sensitive", self.result()["evidence_error"])
-                self.assertFalse(list(self.evidence.glob("**/.env")))
-                self.assertFalse(list(self.evidence.glob("**/finding.json")))
-                dot_env.unlink(missing_ok=True)
+        dot_env.write_text("OPENAI_API_KEY=sk-test-123456789012345678901234\n")
+        self.responses = iter([{"reward": 1}])
+        self.assertEqual(self.run_cli("--evidence-dir", str(self.evidence)), 1)
+        self.assertEqual(self.result()["classification"], "confirmed_vuln")
+        self.assertNotIn("evidence_error", self.result())
+        bundle = self.evidence / self.task.name / "nop"
+        self.assertTrue((bundle / "finding.json").is_file())
+        self.assertTrue((bundle / "repro.sh").is_file())
+        env_copy = bundle / "task" / "environment" / ".env"
+        self.assertTrue(env_copy.is_file())
+        self.assertNotIn("sk-test", env_copy.read_text())
+        dot_env.unlink(missing_ok=True)
 
     def test_resume_materializes_missing_evidence(self):
         self.responses = iter([{"reward": 1}, {"reward": 1}])

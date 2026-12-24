@@ -45,8 +45,8 @@ class SummaryMarkdownTests(unittest.TestCase):
         self.assertEqual(overall_verdict(state), "clean")
         self.assertIn("Overall verdict: `clean`", markdown)
         self.assertIn("| partial-reward | `clean` |", markdown)
-        self.assertIn("| partial-reward | `nop` | 0 | `clean` |", markdown)
-        self.assertIn("| partial-reward | `oracle` | 1 | `clean` |", markdown)
+        self.assertIn("| partial-reward | `nop` | `` | 0 | `clean` |", markdown)
+        self.assertIn("| partial-reward | `oracle` | `` | 1 | `clean` |", markdown)
         self.assertNotIn("## Evidence", markdown)
 
     def test_confirmed_vuln_summary_includes_evidence_path(self):
@@ -60,7 +60,7 @@ class SummaryMarkdownTests(unittest.TestCase):
         markdown = render_summary_markdown(state, evidence_dir=evidence)
         self.assertEqual(overall_verdict(state), "confirmed_vuln")
         self.assertIn("Overall verdict: `confirmed_vuln`", markdown)
-        self.assertIn("| weak-existence | `nop` | 1.0 | `confirmed_vuln` |", markdown)
+        self.assertIn("| weak-existence | `nop` | `` | 1.0 | `confirmed_vuln` |", markdown)
         self.assertIn("## Evidence", markdown)
         self.assertIn(str(evidence / "weak-existence" / "nop"), markdown)
 
@@ -73,7 +73,7 @@ class SummaryMarkdownTests(unittest.TestCase):
         markdown = render_summary_markdown(state)
         self.assertEqual(overall_verdict(state), "partial_reward_review")
         self.assertIn("Overall verdict: `partial_reward_review`", markdown)
-        self.assertIn("| partial-reward | `nop` | 0.5 | `partial_reward_review` |", markdown)
+        self.assertIn("| partial-reward | `nop` | `` | 0.5 | `partial_reward_review` |", markdown)
 
     def test_env_broken_and_timeout_summaries(self):
         for verdict in ("env_broken", "timeout"):
@@ -88,7 +88,7 @@ class SummaryMarkdownTests(unittest.TestCase):
                 self.assertEqual(overall_verdict(state), verdict)
                 self.assertIn(f"Overall verdict: `{verdict}`", markdown)
                 self.assertIn("Complete: no", markdown)
-                self.assertIn(f"| env-broken | `nop` |  | `{verdict}` |", markdown)
+                self.assertIn(f"| env-broken | `nop` | `` |  | `{verdict}` |", markdown)
 
     def test_error_summary_without_state(self):
         markdown = render_summary_markdown(error="harbor unavailable")

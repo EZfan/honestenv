@@ -391,10 +391,14 @@ def run() -> int:
                           adversarial_timeout=args.adversarial_timeout,
                           adversarial_required=args.adversarial_required)
             print(json.dumps(state, indent=2))
-            code = 0 if state["complete"] and all(
-                item.get("status") == "skipped" and item.get("passed") is not False
-                or item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
-                for item in state["results"].values()) else 1
+            if args.profile == "audit" and args.tier in ("docker", "full") and isinstance(state.get("verdicts"), dict):
+                from .runtime_audit import audit_exit_code
+                code = audit_exit_code(state)
+            else:
+                code = 0 if state["complete"] and all(
+                    item.get("status") == "skipped" and item.get("passed") is not False
+                    or item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
+                    for item in state["results"].values()) else 1
             _write_audit_summary(args.summary_md, state, evidence_dir=args.evidence_dir)
             return code
 
