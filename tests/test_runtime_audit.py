@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from honestenv import cli
+from honestenv.runner import audit_static_gate_count
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "runtime_audit"
@@ -32,6 +33,7 @@ class RuntimeAuditTests(unittest.TestCase):
         self.unavailable = None
         self.bridge_works = True
         self.responses = iter(())
+        self._last_harbor_response = {}
 
     def run_with_timeout(self, argv, timeout, process_slot=None, grace=5.0, cwd=None):
         try:
@@ -81,7 +83,11 @@ class RuntimeAuditTests(unittest.TestCase):
                 "overlay": overlay,
                 "timeout": options.get("timeout"),
             })
-            response = next(self.responses, {})
+            try:
+                response = next(self.responses)
+                self._last_harbor_response = response
+            except StopIteration:
+                response = {}
             if response.get("timeout"):
                 raise subprocess.TimeoutExpired(argv, options.get("timeout"))
             verifier = trial / "verifier"
@@ -212,7 +218,8 @@ class RuntimeAuditTests(unittest.TestCase):
         )
         for expected, response in cases:
             with self.subTest(expected=expected, response=response):
-                self.responses = iter([response])
+                mocked = [response, response] if response.get("reward") is None else [response]
+                self.responses = iter(mocked)
                 self.assertEqual(self.run_cli("--runtime-network", "host"), 1)
                 self.assertEqual(self.result()["classification"], expected)
                 self.assertIsNot(self.result()["passed"], True)
@@ -433,11 +440,13 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertEqual(self.result()["classification"], "clean")
 
     def test_directory_resume_retries_only_unfinished_cases(self):
-        self.responses = iter([{"reward": None}])
+        self.responses = iter([{"reward": None}, {"reward": None}])
         self.assertEqual(self.run_cli(task=self.dataset), 1)
         first = self.read_state()
         self.assertFalse(first["complete"])
         self.trials.clear()
+        self.responses = iter([{}])
+        self._last_harbor_response = {}
         self.assertEqual(self.run_cli("--resume", task=self.dataset), 0)
         second = self.read_state()
         self.assertTrue(second["complete"])
@@ -447,6 +456,24 @@ class RuntimeAuditTests(unittest.TestCase):
         (self.dataset / "env-broken" / "instruction.md").write_text("Different instructions\n")
         self.assertEqual(self.run_cli("--resume", task=self.dataset), 2)
 
+    def test_full_tier_static_audit_uses_gate_count_budget(self):
+        captured = []
+
+        def capture_audit(_task_dir, _path, **kwargs):
+            captured.append(kwargs.get("max_cases"))
+            package = self.task.name
+            return {
+                "complete": True,
+                "results": {f"{package}:reward-contract": {"status": "checked", "passed": True}},
+                "identity": {"check_profile": "audit"},
+                "cache_key": "static-key",
+            }
+
+        self.responses = iter([{"reward": 0.0}])
+        with patch("honestenv.runtime_audit.audit", side_effect=capture_audit):
+            self.assertEqual(self.run_cli("--tier", "full"), 0)
+        self.assertEqual(captured, [audit_static_gate_count()])
+
     def test_full_tier_runs_static_checks_and_test_paths(self):
         task = self.dataset / "weak-existence"
         with (task / "tests" / "test.sh").open("a") as verifier:
@@ -454,7 +481,7 @@ class RuntimeAuditTests(unittest.TestCase):
         (task / "environment" / "reference.txt").write_text("fixture input\n")
         self.assertEqual(self.run_cli("--tier", "full", task=task), 0)
         results = self.read_state()["results"]
-        for case in ("schema", "lint", "baseline", "probe:test-paths"):
+        for case in ("schema", "lint", "baseline", "reward-contract", "probe:test-paths"):
             self.assertIn(f"{task.name}:{case}", results)
         self.assertTrue(any(argv[:2] == ["harbor", "lint"] for argv in self.commands))
         test_path_trials = [trial for trial in self.trials if "/workspace/report.txt" in trial["solve"]]

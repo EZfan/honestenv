@@ -88,9 +88,14 @@ class PluginTests(unittest.TestCase):
 
     def test_static_name_collision(self):
         report = GateReport('test', True, 'ok')
-        with patch.multiple('honestenv.runner', check_schema=lambda *a, **k: report,
-                            check_lint=lambda *a, **k: report, check_baseline=lambda *a, **k: report):
-            keys = [f'{self.task.resolve()}:static:{name}' for name in ('schema', 'lint', 'baseline')]
+        with patch.multiple(
+            'honestenv.runner',
+            check_schema=lambda *a, **k: report,
+            check_lint=lambda *a, **k: report,
+            check_baseline=lambda *a, **k: report,
+            check_reward_contract=lambda *a, **k: report,
+        ):
+            keys = [f'{self.task.resolve()}:static:{name}' for name in ('schema', 'lint', 'baseline', 'reward-contract')]
             old = self.audit(tier='full')['results']
             spec = 'example_audit_plugin:static_collision'
             result = self.audit(spec, tier='full')

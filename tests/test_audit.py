@@ -26,8 +26,8 @@ class AuditTests(unittest.TestCase):
         self.report = GateReport('test', True, 'ok')
 
     def test_budget_resume_and_content_identity(self):
-        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
-            self.assertFalse(audit(self.task, self.state, max_cases=2)['complete'])
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.runner.check_reward_contract', return_value=self.report):
+            self.assertFalse(audit(self.task, self.state, max_cases=3)['complete'])
             result = audit(self.task, self.state, resume=True)
             self.assertTrue(result['complete'])
             profile = quality_profile()
@@ -38,7 +38,7 @@ class AuditTests(unittest.TestCase):
                 audit(self.task, self.state, resume=True)
 
     def test_resume_retries_error(self):
-        with patch('honestenv.runner.check_schema', side_effect=[RuntimeError('failure'), self.report]) as schema, patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report):
+        with patch('honestenv.runner.check_schema', side_effect=[RuntimeError('failure'), self.report]) as schema, patch('honestenv.runner.check_lint', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.runner.check_reward_contract', return_value=self.report):
             first = audit(self.task, self.state)
             self.assertEqual(first['results']['task:schema']['status'], 'error')
             result = audit(self.task, self.state, resume=True)
@@ -46,7 +46,7 @@ class AuditTests(unittest.TestCase):
             self.assertEqual(schema.call_count, 2)
 
     def test_lint_subprocess_timeout(self):
-        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.harbor_cli.subprocess.run', side_effect=subprocess.TimeoutExpired('harbor', 0.1)):
+        with patch('honestenv.runner.check_schema', return_value=self.report), patch('honestenv.runner.check_baseline', return_value=self.report), patch('honestenv.runner.check_reward_contract', return_value=self.report), patch('honestenv.harbor_cli.subprocess.run', side_effect=subprocess.TimeoutExpired('harbor', 0.1)):
             result = audit(self.task, self.state, timeout_sec=1)
             self.assertEqual(result['results']['task:lint']['status'], 'timeout')
 
@@ -258,10 +258,10 @@ class DockerAuditTests(unittest.TestCase):
         (self.task / 'audit/alternative.sh').write_text('exit 0\n')
         fake = self.fake(('0', '0', '0', None), (0, 0, 1, 0))
         report = GateReport('test', True, 'ok')
-        with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report):
+        with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report), patch('honestenv.runner.check_reward_contract', return_value=report):
             summary = audit(self.task, self.state, tier='full')['summary']
-        self.assertEqual(summary['cases']['planned'], 7)
-        self.assertEqual(summary['cases']['rows']['static:none'], dict(planned=3, judged=0, unjudged=3))
+        self.assertEqual(summary['cases']['planned'], 8)
+        self.assertEqual(summary['cases']['rows']['static:none'], dict(planned=4, judged=0, unjudged=4))
         self.assertEqual(summary['cases']['rows']['variant:must-reject']['unjudged'], 1)
         self.assertEqual(summary['cases']['rows']['variant:must-accept']['unjudged'], 1)
         self.assertIsNone(summary['kill_rate']['rate'])
@@ -304,7 +304,7 @@ class DockerAuditTests(unittest.TestCase):
             result = audit(self.task, self.state, tier='docker', budget=1)
             self.assertFalse(result['complete'])
             self.assertEqual(next(iter(result['results'].values()))['status'], 'budget-skipped')
-        with patch('honestenv.runner.DockerRunner', side_effect=AssertionError), patch('honestenv.runner.check_schema', return_value=GateReport('schema', True, 'ok')), patch('honestenv.runner.check_lint', return_value=GateReport('lint', True, 'ok')), patch('honestenv.runner.check_baseline', return_value=GateReport('baseline', True, 'ok')):
+        with patch('honestenv.runner.DockerRunner', side_effect=AssertionError), patch('honestenv.runner.check_schema', return_value=GateReport('schema', True, 'ok')), patch('honestenv.runner.check_lint', return_value=GateReport('lint', True, 'ok')), patch('honestenv.runner.check_baseline', return_value=GateReport('baseline', True, 'ok')), patch('honestenv.runner.check_reward_contract', return_value=GateReport('reward-contract', True, 'ok')):
             self.assertTrue(audit(self.task, self.state, tier='static')['complete'])
 
     def test_accept_and_changed_hash_reruns(self):
@@ -402,7 +402,7 @@ class DockerAuditTests(unittest.TestCase):
 
     def test_static_does_not_generate(self):
         report = GateReport('test', True, 'ok')
-        with patch('honestenv.runner.probes') as p, patch('honestenv.runner.mutations') as m, patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report):
+        with patch('honestenv.runner.probes') as p, patch('honestenv.runner.mutations') as m, patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report), patch('honestenv.runner.check_reward_contract', return_value=report):
             with patch.object(sys, 'argv', ['honestenv', 'audit', str(self.task), '--tier', 'static', '--out', str(self.state)]), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.run(), 0)
         p.assert_not_called()

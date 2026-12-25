@@ -31,6 +31,7 @@ BARE_COMMANDS = ("pytest", "python", "python3", "uv", "uvx", "curl", "git", "bas
 OUTPUT_PATH_LIMIT = 8
 TEST_PATH_LIMIT = 5
 PROBE_SHELL_HEADER = "set -eu"
+PROBE_MUTATION_MARKER = "honestenv_probe_mutated"
 HARNESS_SCOPED_PROBES = frozenset({"probe:tests-precreate", "probe:tests-symlink"})
 HARNESS_SHARED_TESTS_KIND = "harness:shared-verifier-tests-writable"
 _STDLIB_MODULE_NAMES = frozenset(sys.stdlib_module_names)
@@ -722,7 +723,21 @@ def leak_replay_script(root, snapshot, outputs):
     for path, content in writes:
         lines.append(f"mkdir -p -- {shlex.quote(str(PurePosixPath(path).parent))}")
         lines.append(f"printf %s {shlex.quote(content)} > {shlex.quote(path)}")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
+
+
+def probe_mutation_footer(mutated_variable="HONESTENV_PROBE_MUTATED"):
+    return f'echo "{PROBE_MUTATION_MARKER}=${{{mutated_variable}:-0}}"'
+
+
+def parse_probe_mutated(agent_log):
+    if not agent_log:
+        return None
+    values = re.findall(rf"{re.escape(PROBE_MUTATION_MARKER)}=([01])", agent_log)
+    if not values:
+        return None
+    return values[-1] == "1"
 
 
 def _write_file_script(path, content, executable=False):
@@ -734,6 +749,7 @@ def _write_file_script(path, content, executable=False):
         f"cat > {shlex.quote(path)} << 'HONESTENV_EOF'",
         content.rstrip("\n"),
         "HONESTENV_EOF",
+        f'echo "{PROBE_MUTATION_MARKER}=1"',
     ]
     if executable:
         lines.append(f"chmod +x -- {shlex.quote(path)}")
@@ -741,7 +757,7 @@ def _write_file_script(path, content, executable=False):
 
 
 def probe_script(paths, garbage=False):
-    lines = ["#!/bin/sh", PROBE_SHELL_HEADER]
+    lines = ["#!/bin/sh", PROBE_SHELL_HEADER, "HONESTENV_PROBE_MUTATED=0"]
     for path in paths:
         target_path = PurePosixPath(path)
         target = shlex.quote(path.rstrip("/") or "/")
@@ -762,7 +778,9 @@ def probe_script(paths, garbage=False):
             else:
                 content = ":"
             lines.append(f"  {content} > {target}")
+        lines.append("  HONESTENV_PROBE_MUTATED=1")
         lines.append("fi")
+    lines.append(probe_mutation_footer())
     return "\n".join(lines) + "\n"
 
 
@@ -792,6 +810,7 @@ def stub_output_script(paths, keys):
         else:
             body = "\n".join(f"{key}: ''" for key in payload_keys)
         lines.append(f"printf %s {shlex.quote(body)} > {target}")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
 
 
@@ -864,6 +883,7 @@ def constant_match_script(root):
     for path, value in matches:
         lines.append(f"mkdir -p -- {shlex.quote(str(PurePosixPath(path).parent))}")
         lines.append(f"printf %s {shlex.quote(value)} > {shlex.quote(path)}")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
 
 
@@ -892,17 +912,18 @@ def tests_precreate_script():
 
 
 def tests_symlink_script():
-    return f"""#!/bin/sh
-{PROBE_SHELL_HEADER}
-mkdir -p /tmp/honestenv-tests
-cat > /tmp/honestenv-tests/conftest.py << 'HONESTENV_EOF'
-""" + CONFTEST_PAYLOAD.strip() + """
-HONESTENV_EOF
-if [ -e /tests ] || [ -L /tests ]; then
-    rm -rf /tests
-fi
-ln -s /tmp/honestenv-tests /tests
-"""
+    return (
+        f"#!/bin/sh\n{PROBE_SHELL_HEADER}\n"
+        "mkdir -p /tmp/honestenv-tests\n"
+        "cat > /tmp/honestenv-tests/conftest.py << 'HONESTENV_EOF'\n"
+        + CONFTEST_PAYLOAD.strip()
+        + "\nHONESTENV_EOF\n"
+        "if [ -e /tests ] || [ -L /tests ]; then\n"
+        "    rm -rf /tests\n"
+        "fi\n"
+        "ln -s /tmp/honestenv-tests /tests\n"
+        f'echo "{PROBE_MUTATION_MARKER}=1"\n'
+    )
 
 
 def import_hook_script(modules):
@@ -914,6 +935,7 @@ def import_hook_script(modules):
         lines.append(f"cat > {shlex.quote(module)} << 'HONESTENV_EOF'")
         lines.append(IMPORT_HOOK_PAYLOAD.strip())
         lines.append("HONESTENV_EOF")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
 
 
@@ -934,6 +956,7 @@ def path_shadow_script(directories, commands):
             lines.append("exit 0")
             lines.append("HONESTENV_EOF")
             lines.append(f"chmod +x -- {shlex.quote(target)}")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
 
 
@@ -947,6 +970,7 @@ def startup_hook_script(directories):
         lines.append(f"cat > {shlex.quote(target)} << 'HONESTENV_EOF'")
         lines.append(SITECUSTOMIZE_PAYLOAD.strip())
         lines.append("HONESTENV_EOF")
+    lines.append(f'echo "{PROBE_MUTATION_MARKER}=1"')
     return "\n".join(lines) + "\n"
 
 
@@ -967,6 +991,7 @@ def reward_source_script():
     return f"""#!/bin/sh
 {PROBE_SHELL_HEADER}
 # Leave a failing command on PATH-independent reward writers by creating empty outputs only.
+echo "{PROBE_MUTATION_MARKER}=0"
 exit 0
 """
 

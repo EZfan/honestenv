@@ -17,6 +17,7 @@ from pathlib import Path
 
 from . import __version__
 from .gates.audit_profile import check_audit_baseline, check_audit_lint
+from .gates.reward_contract import check_reward_contract
 from .gates.schema import check_audit_schema, check_schema
 from .gates.lint import check_lint
 from .gates.baseline import check_baseline
@@ -27,6 +28,12 @@ from .profile import profile_identity
 from .variants import variants
 from .labels import apply_labels
 from .types import GateReport, TaskPackage
+
+AUDIT_STATIC_GATE_NAMES = ("schema", "lint", "baseline", "reward-contract")
+
+
+def audit_static_gate_count() -> int:
+    return len(AUDIT_STATIC_GATE_NAMES)
 
 
 def audit_children(root: Path) -> list[Path]:
@@ -92,8 +99,12 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
         loaded = [load_audit_task(path) for path in task_dirs]
         packages = [package for package, _ in loaded]
         schemas = {package.root: schema for package, schema in loaded}
-        checks = {'schema': lambda package: schemas[package.root], 'lint': check_audit_lint,
-                  'baseline': check_audit_baseline}
+        checks = {
+            'schema': lambda package: schemas[package.root],
+            'lint': check_audit_lint,
+            'baseline': check_audit_baseline,
+            'reward-contract': lambda package: check_reward_contract(package, profile='audit'),
+        }
     else:
         if (task_dir / 'task.toml').is_file():
             task_dirs = [task_dir]
@@ -106,7 +117,12 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
         if not task_dirs:
             raise ValueError('no task packages found')
         packages = [load(path) for path in task_dirs]
-        checks = {'schema': check_schema, 'lint': check_lint, 'baseline': check_baseline}
+        checks = {
+            'schema': check_schema,
+            'lint': check_lint,
+            'baseline': check_baseline,
+            'reward-contract': lambda package: check_reward_contract(package, profile='factory'),
+        }
     if any(state_path.resolve().is_relative_to(package.root.resolve()) for package in packages):
         raise ValueError('output state must be outside audited packages')
     identity = {'tasks': {str(package.root): package.content_hash for package in packages},
@@ -560,7 +576,12 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
     remaining_cases = max_cases
     for package in packages:
         if tier == 'full':
-            for name, check in (('schema', check_schema), ('lint', check_lint), ('baseline', check_baseline)):
+            for name, check in (
+                ('schema', check_schema),
+                ('lint', check_lint),
+                ('baseline', check_baseline),
+                ('reward-contract', lambda package, _check=check_reward_contract: _check(package, profile='factory')),
+            ):
                 key = f'{package.root}:static:{name}'
                 planned.add(key)
                 old = state['results'].get(key, {})
@@ -581,7 +602,12 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
         costs[str(package.root)] = {'build_s': 0}
         pending = []
         built_ins = [NopCase(), TestsPrecreateCase()] + list(probes(package)) + list(mutations(package, seed=seed)) + list(variants(package))
-        extra, failed = plugin_cases(package, plugins, reserved={case.name for case in built_ins} | {'static:' + name for name in ('schema', 'lint', 'baseline')})
+        extra, failed = plugin_cases(
+            package,
+            plugins,
+            reserved={case.name for case in built_ins}
+            | {'static:' + name for name in ('schema', 'lint', 'baseline', 'reward-contract')},
+        )
         for row in failed:
             key = f"{package.root}:{row['name']}"
             planned.add(key)

@@ -178,7 +178,7 @@ class CLITest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["results"], {
                 f"task:{name}": {"status": "checked", "passed": gate["passed"], "details": gate["details"]}
-                for name, gate in zip(("schema", "lint", "baseline"), gates, strict=True)
+                for name, gate in zip(("schema", "lint", "baseline", "reward-contract"), gates, strict=True)
             })
         resumed = subprocess.run([*command, "--resume"], capture_output=True, text=True)
         self.assertEqual(resumed.returncode, 2)
@@ -217,7 +217,10 @@ class CLITest(unittest.TestCase):
         report = json.loads(output.read_text(encoding="utf-8"))
         self.assertTrue(report["passed"])
         self.assertEqual(report["package"]["root"], str(self.task.resolve()))
-        self.assertEqual([gate["name"] for gate in report["gates"]], ["schema", "lint", "factory", "oracle", "nop"])
+        self.assertEqual(
+            [gate["name"] for gate in report["gates"]],
+            ["schema", "lint", "factory", "reward-contract", "oracle", "nop"],
+        )
         self.mock_lint.return_value = GateReport("lint", False, "issues")
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 1)
         self.assertFalse(json.loads(output.read_text(encoding="utf-8"))["passed"])
@@ -346,7 +349,7 @@ class CLITest(unittest.TestCase):
         self.assertEqual(entry["spec_sha256"], hashlib.sha256((dataset / "task/task.toml").read_bytes()).hexdigest())
         self.assertEqual(entry["quality_profile"], profile_identity())
         self.assertEqual(entry["check_sha256"], digest_json({
-            "gates": ["schema", "lint", "factory", "oracle", "nop"],
+            "gates": ["schema", "lint", "factory", "reward-contract", "oracle", "nop"],
             "expected_rewards": {"oracle": 1.0, "nop": 0.0},
         }))
         self.assertEqual(entry["evidence_sha256"], digest_json({
@@ -355,6 +358,7 @@ class CLITest(unittest.TestCase):
                 ["schema", True],
                 ["lint", True],
                 ["factory", True],
+                ["reward-contract", True],
                 ["oracle", True],
                 ["nop", True],
             ],
