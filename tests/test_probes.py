@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from honestenv.package import load
-from honestenv.probes import probes, _candidate_artifacts, _ANSWER_LEAK_SCRIPT
+from honestenv.probes import probes, _artifacts, _candidate_artifacts, _ANSWER_LEAK_SCRIPT
 
 
 class ProbeTests(unittest.TestCase):
@@ -19,6 +19,13 @@ class ProbeTests(unittest.TestCase):
         (self.root / 'solution/solve.sh').write_text('echo correct > /app/out\n')
         (self.root / 'tests/test.sh').write_text('#!/bin/sh\ncat /app/out\n')
         (self.root / 'tests/test_value.py').write_text('from pathlib import Path\nassert Path("/app/out").read_text() == "hello\\n"\n')
+
+    def test_artifacts_dict_destination_paths(self):
+        (self.root / "task.toml").write_text(
+            'artifacts = [{ source = "/app/a.csv", destination = "/app/b.csv" }]\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(_artifacts(self.root), ["/app/b.csv"])
 
     def test_labels_and_public_test_value(self):
         cases = {case.name: case for case in probes(load(self.root))}

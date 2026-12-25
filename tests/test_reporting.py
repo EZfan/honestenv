@@ -285,7 +285,7 @@ class CliReportingIntegrationTests(unittest.TestCase):
         import sys
         from honestenv.types import CheckReport, GateReport, TaskPackage
 
-        def fake_check(task_dir, *, static_only=False, profile="factory"):
+        def fake_check(task_dir, *, static_only=False, profile="factory", oracle_variants=False, variant_repeats=3, variant_runner=None):
             return CheckReport(TaskPackage(task_dir, "hash"), [GateReport("schema", True, "ok")], True)
 
         with patch("honestenv.cli.check_task", side_effect=fake_check) as checked:

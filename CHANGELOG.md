@@ -6,11 +6,19 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add `honestenv stress <task-path>` for deterministic resource-envelope (`1x`, `3x`) and host-pressure concurrency audits with live host/container telemetry sampling, strict OOM attribution (inspect, cgroup `memory.events`, `docker events`), compose leak inventory (containers, networks, volumes), verifier duration from Harbor `started_at`/`finished_at`, and verdicts including `baseline_failed` / `unstable` vs `load_sensitive` (`--dry-run`, `--json-report`, exit codes `0/1/2`).
+- Add `honestenv check --oracle-variants` with `--variant-repeats` for a two-way verifier sensitivity gate (positive harmless perturbations vs negative controls), dict-style `task.toml` artifacts, baseline copies on temp trees, and inconclusive handling when baseline never reaches reward `1.0`; default `check` behavior is unchanged when the flag is omitted.
 - Add `honestenv audit-traces <path>` for zero-LLM, offline deterministic review of Harbor job/trial directories and ATIF trajectories (JSON v1 and `.atif.jsonl`), with `--json`, `--md`, `--sarif`, and `--github-annotations`. Exit codes: `0` (no error-level findings), `1` (error findings), `2` (invalid input).
 - Detect verifier zero-test-collected / early-exit false negatives, infrastructure and reward-contract anomalies, and ATIF empty steps, repeated tool-error loops, and missing workspace actions.
 - Classify confirmed OOM only with `OOMKilled`, `Cannot allocate memory`, or cgroup `oom_kill` evidence; bare exit 137/SIGKILL is reported as `sigkill-or-timeout` (timeout, `pkill -9`, or teardown—not assumed OOM).
 - Fail-closed CI docs-only scope: full git history on checkout and treat failed or empty `git diff` as “not docs-only” so the full test suite always runs when unsure.
 - Add static `verifier-fn` gate (factory errors, audit warnings) for artifact path alignment, verifier early `exit 0` / ignored pytest exit code 5, and offline reproducibility risks in `tests/`.
+
+### Fixed
+
+- Stress: count `lingering_agent_procs` only from running containers after the trial; parse dict `exception_info` exit codes; ignore teardown SIGKILL on baseline passes; terminate blocked `docker events` children in `TrialResourceMonitor.stop()`.
+- Oracle variants: place helper and `sitecustomize` payloads under `solution/` (container-visible), install sitecustomize via `site-packages`, preserve verifier `test.sh` shebang, and add delimiter-whitespace fallback when commas are already spaced.
+- Oracle `always_true_eq_shim`: use `_AlwaysEqual` artifact stubs instead of patching immutable `object.__eq__`, so sitecustomize loads cleanly under `python3 -I`; omit the variant when the task declares no `.py` artifacts.
 
 ## [0.7.0] - 2026-12-25
 
