@@ -405,7 +405,8 @@ _INFRA_VERIFIER_RE = re.compile(
 
 _STRICT_VERIFIER_TOOLING_RE = re.compile(
     r"^(?:[\w./-]*/)?test\.sh: (?:line )?\d+: (?!/(?:app|workspace)/)"
-    r"(?:[\w./-]+: )?(?:not found|no such file or directory|syntax error|permission denied)|"
+    r"(?:[\w./-]+: )?(?:not found|no such file or directory|syntax error|permission denied|command not found)|"
+    r"/tests/test\.sh:.*command not found|"
     r"^(?:[\w./-]+: )?command not found\s*$",
     re.MULTILINE | re.IGNORECASE,
 )
