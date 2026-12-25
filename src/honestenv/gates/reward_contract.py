@@ -9,21 +9,17 @@ from pathlib import Path
 
 from ..types import GateReport, TaskPackage
 
-_REWARD_PATH = re.compile(
-    r"""(?P<path>/[\w./-]*reward(?:\.txt|\.json)?|"""
-    r"""/logs/verifier/reward(?:\.txt|\.json)?|\$\{?\w*reward\w*\}?)""",
-    re.IGNORECASE,
-)
-_JSON_WRITE = re.compile(
-    r"""json\.dump\s*\(\s*\{([^}]*)\}|"""
-    r"""['"]reward['"]\s*:\s*|"""
-    r"""\.write_text\s*\(\s*['\"]?\{[^'\"]*['\"]reward['\"]""",
+_VERIFIER_REWARD_DIR = "/logs/verifier/"
+_SHELL_WRITE = re.compile(
+    r"""(?:^|[|&;]\s*|\s)(?:echo|printf)\s+[^|;&]*>\s*"""
+    r"""(/[\w./-]*reward(?:\.txt|\.json)?)"""
+    r"""|>\s*(/[\w./-]*reward(?:\.txt|\.json)?)""",
     re.IGNORECASE,
 )
 _AGENT_WRITABLE = ("/app/", "/workspace/", "/tmp/")
 
 
-def _declared_reward_path(root: Path) -> str | None:
+def _explicit_reward_path(root: Path) -> str | None:
     try:
         with (root / "task.toml").open("rb") as stream:
             config = tomllib.load(stream)
@@ -36,25 +32,25 @@ def _declared_reward_path(root: Path) -> str | None:
         value = verifier.get(key)
         if isinstance(value, str) and value.strip():
             return value.strip()
-    script = root / "tests" / "test.sh"
-    if script.is_file():
-        match = re.search(r"(/[\w./-]*reward(?:\.txt|\.json)?)", script.read_text(errors="replace"))
-        if match:
-            return match.group(1)
-    return "/logs/verifier/reward.txt"
+    return None
 
 
-def _collect_shell_reward_targets(script: str) -> set[str]:
+def _collect_shell_reward_writes(script: str) -> set[str]:
     targets: set[str] = set()
-    for match in _REWARD_PATH.finditer(script):
-        path = match.group("path")
-        if path.startswith("$"):
+    for line in script.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
             continue
-        targets.add(path)
+        if "reward" not in line.lower():
+            continue
+        for match in _SHELL_WRITE.finditer(line):
+            path = next((group for group in match.groups() if group), None)
+            if path:
+                targets.add(path)
     return targets
 
 
-def _collect_python_reward_info(path: Path) -> tuple[set[str], set[str]]:
+def _collect_python_reward_writes(path: Path) -> tuple[set[str], set[str]]:
     targets: set[str] = set()
     json_keys: set[str] = set()
     try:
@@ -63,37 +59,33 @@ def _collect_python_reward_info(path: Path) -> tuple[set[str], set[str]]:
     except (OSError, UnicodeError, SyntaxError):
         return targets, json_keys
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if "reward" in node.value and node.value.endswith((".txt", ".json")):
-                targets.add(node.value)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if node.func.attr in ("write", "write_text", "open") and node.args:
-                arg0 = node.args[0]
-                if isinstance(arg0, ast.Constant) and isinstance(arg0.value, str):
-                    if "reward" in arg0.value:
-                        targets.add(arg0.value)
-        if isinstance(node, ast.Dict):
-            for key in node.keys:
-                if isinstance(key, ast.Constant) and isinstance(key.value, str):
-                    json_keys.add(key.value)
-    for match in re.finditer(r"""['"](\w+)['"]\s*:\s*""", source):
-        if match.group(1) not in ("reward", "score"):
-            continue
-        json_keys.add(match.group(1))
-    for match in re.finditer(r"""\[\s*['"](\w+)['"]\s*\]""", source):
-        json_keys.add(match.group(1))
+        if isinstance(node, ast.Call):
+            path_arg = None
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("write", "write_text"):
+                if node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    path_arg = node.args[0].value
+            elif isinstance(node.func, ast.Name) and node.func.id == "open" and node.args:
+                if isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+                    path_arg = node.args[0].value
+            if path_arg and "reward" in path_arg and path_arg.endswith((".txt", ".json")):
+                targets.add(path_arg)
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "dump" and node.args:
+                if isinstance(node.args[0], ast.Dict):
+                    for key in node.args[0].keys:
+                        if isinstance(key, ast.Constant) and isinstance(key.value, str):
+                            json_keys.add(key.value)
     return targets, json_keys
 
 
 def analyze_reward_contract(root: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
-    declared = _declared_reward_path(root)
+    declared = _explicit_reward_path(root)
     test_sh = root / "tests" / "test.sh"
     shell_targets: set[str] = set()
     if test_sh.is_file():
         try:
-            shell_targets = _collect_shell_reward_targets(test_sh.read_text(encoding="utf-8"))
+            shell_targets = _collect_shell_reward_writes(test_sh.read_text(encoding="utf-8"))
         except OSError:
             errors.append("reward-contract: cannot read tests/test.sh")
     py_targets: set[str] = set()
@@ -101,67 +93,54 @@ def analyze_reward_contract(root: Path) -> tuple[list[str], list[str]]:
     tests_dir = root / "tests"
     if tests_dir.is_dir():
         for path in sorted(tests_dir.rglob("*.py")):
-            targets, keys = _collect_python_reward_info(path)
+            targets, keys = _collect_python_reward_writes(path)
             py_targets |= targets
             if keys:
                 json_key_sets.append(keys)
-    all_targets = shell_targets | py_targets
-    normalized = {path for path in all_targets if path.endswith((".txt", ".json"))}
-    if declared and normalized:
-        declared_name = Path(declared).name
-        mismatched = [path for path in normalized if Path(path).name != declared_name and path != declared]
-        if mismatched and declared not in normalized:
+    write_targets = {path for path in (shell_targets | py_targets) if path.endswith((".txt", ".json"))}
+    if declared and write_targets and declared not in write_targets:
+        if Path(declared).name != Path(next(iter(write_targets))).name:
             warnings.append(
-                "reward-contract: verifier writes "
-                + ", ".join(sorted(mismatched))
-                + f" but task declares reward path {declared}"
+                f"reward-contract: verifier writes {', '.join(sorted(write_targets))} "
+                f"but task.toml declares reward_path {declared}"
             )
-    distinct_bases = {path.rsplit(".", 1)[0] for path in normalized if "." in path}
-    if len(distinct_bases) > 1:
+    txt_writes = {path for path in write_targets if path.endswith(".txt")}
+    json_writes = {path for path in write_targets if path.endswith(".json")}
+    if len(txt_writes) > 1 or len(json_writes) > 1:
         warnings.append(
-            "reward-contract: verifier writes multiple reward file families: "
-            + ", ".join(sorted(normalized))
+            "reward-contract: verifier writes multiple distinct reward files: "
+            + ", ".join(sorted(write_targets))
         )
-    for path in normalized:
-        if any(path.startswith(prefix) for prefix in _AGENT_WRITABLE):
+    if txt_writes and json_writes:
+        keys_union = set().union(*json_key_sets) if json_key_sets else set()
+        if keys_union and "reward" not in keys_union:
             warnings.append(
-                f"reward-contract: reward path {path} is agent-writable; prefer /logs/verifier/"
+                "reward-contract: mixed reward.txt and reward.json writes without a 'reward' key in reward.json"
             )
     if len(json_key_sets) > 1:
         reference = json_key_sets[0]
         if any(keys != reference for keys in json_key_sets[1:]):
             warnings.append(
-                "reward-contract: inconsistent reward.json key sets across verifier Python files: "
-                + "; ".join(", ".join(sorted(keys)) for keys in json_key_sets)
+                "reward-contract: inconsistent reward.json key sets across verifier Python files"
             )
-    reward_json = [path for path in normalized if path.endswith(".json")]
-    reward_txt = [path for path in normalized if path.endswith(".txt")]
-    if reward_json and reward_txt:
-        keys_flat = set().union(*json_key_sets) if json_key_sets else set()
-        if keys_flat and "reward" not in keys_flat:
+    for path in write_targets:
+        if any(path.startswith(prefix) for prefix in _AGENT_WRITABLE):
             warnings.append(
-                "reward-contract: mixed reward.txt and reward.json writes; reward.json keys lack 'reward'"
+                f"reward-contract: verifier writes reward to agent-writable path {path}; prefer {_VERIFIER_REWARD_DIR}"
             )
-    non_atomic = False
-    if test_sh.is_file():
-        text = test_sh.read_text(errors="replace")
-        if re.search(r">\s*/(?:app|workspace)/[\w./-]*reward", text) and "logs/verifier" not in text:
-            non_atomic = True
-    if non_atomic:
-        warnings.append(
-            "reward-contract: reward may be written under an agent-writable path without using /logs/verifier"
-        )
-    if declared and declared.startswith(tuple(_AGENT_WRITABLE)):
+    if declared and declared.startswith(_AGENT_WRITABLE):
         errors.append(f"reward-contract: declared reward_path {declared} is agent-writable")
     return errors, warnings
 
 
 def check_reward_contract(package: TaskPackage, *, profile: str = "factory") -> GateReport:
     errors, warnings = analyze_reward_contract(package.root)
+    if profile == "audit":
+        demoted = [item for item in errors if "agent-writable" in item]
+        errors = [item for item in errors if item not in demoted]
+        warnings = list(dict.fromkeys(warnings + demoted))
     details = [f"integrity: {item}" for item in dict.fromkeys(errors)]
     details.extend(f"warning: {item}" for item in dict.fromkeys(warnings))
     passed = not errors
-    if profile == "audit" and not errors:
-        passed = True
     message = "; ".join(details) or "Reward contract checks passed"
     return GateReport("reward-contract", passed, message)

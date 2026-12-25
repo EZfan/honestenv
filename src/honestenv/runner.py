@@ -29,6 +29,12 @@ from .variants import variants
 from .labels import apply_labels
 from .types import GateReport, TaskPackage
 
+AUDIT_STATIC_GATE_NAMES = ("schema", "lint", "baseline", "reward-contract")
+
+
+def audit_static_gate_count() -> int:
+    return len(AUDIT_STATIC_GATE_NAMES)
+
 
 def audit_children(root: Path) -> list[Path]:
     if not root.is_dir() or (root / "task.toml").exists():

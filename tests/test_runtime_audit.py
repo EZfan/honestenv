@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from honestenv import cli
+from honestenv.runner import audit_static_gate_count
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "runtime_audit"
@@ -32,6 +33,7 @@ class RuntimeAuditTests(unittest.TestCase):
         self.unavailable = None
         self.bridge_works = True
         self.responses = iter(())
+        self._last_harbor_response = {}
 
     def run_cli(self, *flags, task=None, runtime=True):
         args = ["honestenv", "audit", str(task or self.task), "--out", str(self.state)]
@@ -69,7 +71,11 @@ class RuntimeAuditTests(unittest.TestCase):
                 "overlay": overlay,
                 "timeout": options.get("timeout"),
             })
-            response = next(self.responses, {})
+            try:
+                response = next(self.responses)
+                self._last_harbor_response = response
+            except StopIteration:
+                response = dict(self._last_harbor_response)
             if response.get("timeout"):
                 raise subprocess.TimeoutExpired(argv, options.get("timeout"))
             verifier = trial / "verifier"
@@ -421,11 +427,13 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertEqual(self.result()["classification"], "clean")
 
     def test_directory_resume_retries_only_unfinished_cases(self):
-        self.responses = iter([{"reward": None}])
+        self.responses = iter([{"reward": None}, {"reward": None}])
         self.assertEqual(self.run_cli(task=self.dataset), 1)
         first = self.read_state()
         self.assertFalse(first["complete"])
         self.trials.clear()
+        self.responses = iter([{}])
+        self._last_harbor_response = {}
         self.assertEqual(self.run_cli("--resume", task=self.dataset), 0)
         second = self.read_state()
         self.assertTrue(second["complete"])
@@ -434,6 +442,24 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertEqual(second["results"]["env-broken:nop"]["classification"], "clean")
         (self.dataset / "env-broken" / "instruction.md").write_text("Different instructions\n")
         self.assertEqual(self.run_cli("--resume", task=self.dataset), 2)
+
+    def test_full_tier_static_audit_uses_gate_count_budget(self):
+        captured = []
+
+        def capture_audit(_task_dir, _path, **kwargs):
+            captured.append(kwargs.get("max_cases"))
+            package = self.task.name
+            return {
+                "complete": True,
+                "results": {f"{package}:reward-contract": {"status": "checked", "passed": True}},
+                "identity": {"check_profile": "audit"},
+                "cache_key": "static-key",
+            }
+
+        self.responses = iter([{"reward": 0.0}])
+        with patch("honestenv.runtime_audit.audit", side_effect=capture_audit):
+            self.assertEqual(self.run_cli("--tier", "full"), 0)
+        self.assertEqual(captured, [audit_static_gate_count()])
 
     def test_full_tier_runs_static_checks_and_test_paths(self):
         task = self.dataset / "weak-existence"

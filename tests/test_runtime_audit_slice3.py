@@ -1,4 +1,3 @@
-import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +6,7 @@ from unittest.mock import patch
 from honestenv import adversarial, runtime_audit
 from honestenv.gates.reward_contract import analyze_reward_contract, check_reward_contract
 from honestenv.package import load
+from honestenv.runner import AUDIT_STATIC_GATE_NAMES, audit_static_gate_count
 
 
 class ClassifyScoredTrialTests(unittest.TestCase):
@@ -55,20 +55,42 @@ class EnvBrokenRetryTests(unittest.TestCase):
                     "classification": "env_broken",
                     "reward": None,
                     "details": {"classification_reason": {"rule": "missing_reward"}},
+                    "_kept_trial": "/tmp/fake-trial-1",
                 }
-            return {"classification": "clean", "reward": 0.0, "details": {}}
+            return {
+                "classification": "clean",
+                "reward": 0.0,
+                "details": {"classification_reason": {"rule": "clean_run"}},
+            }
 
-        with patch.object(runtime_audit, "_trial", side_effect=fake_trial):
+        with patch.object(runtime_audit, "_trial", side_effect=fake_trial), patch.object(
+            runtime_audit, "_cleanup_kept_trial",
+        ) as cleanup:
             row = runtime_audit._trial_with_env_retry(None, "nop", None, 1, {}, None)
         self.assertEqual(row["classification"], "clean")
+        self.assertEqual(row["details"]["classification_reason"]["rule"], "clean_run")
         self.assertTrue(row["details"].get("env_broken_retry_recovered"))
+        cleanup.assert_called()
+
+    def test_non_transient_env_broken_skips_retry(self):
+        def fake_trial(*_args, **_kwargs):
+            return {
+                "classification": "env_broken",
+                "reward": 0.0,
+                "details": {"classification_reason": {"rule": "harness_failed"}},
+            }
+
+        with patch.object(runtime_audit, "_trial", side_effect=fake_trial) as trial:
+            row = runtime_audit._trial_with_env_retry(None, "nop", None, 1, {}, None)
+        self.assertEqual(trial.call_count, 1)
+        self.assertEqual(row["classification"], "env_broken")
 
 
 class ProbeNoOpTests(unittest.TestCase):
     def test_probe_script_emits_no_op_marker(self):
         script = adversarial.probe_script(["/app/eval.py"], garbage=True)
         self.assertIn("HONESTENV_PROBE_MUTATED=0", script)
-        self.assertIn('honestenv_probe_mutated=${HONESTENV_PROBE_MUTATED:-0}', script)
+        self.assertIn("honestenv_probe_mutated=${HONESTENV_PROBE_MUTATED:-0}", script)
 
     def test_parse_probe_mutated_reads_agent_log(self):
         self.assertFalse(adversarial.parse_probe_mutated("honestenv_probe_mutated=0\n"))
@@ -83,6 +105,30 @@ class ProbeNoOpTests(unittest.TestCase):
         )
         self.assertEqual(classification, "clean")
         self.assertEqual(details["probe_mutation"], "no-op")
+
+
+class ProbeMutationMarkerTests(unittest.TestCase):
+    def test_generated_probe_scripts_emit_resolved_marker(self):
+        root = Path(__file__).parent / "fixtures" / "adversarial" / "constant-match"
+        generators = (
+            (adversarial.probe_script, (["/app/out.txt"],)),
+            (adversarial.probe_script, (["/app/out.txt"], True)),
+            (adversarial.stub_output_script, (["/app/result.json"], ["key"])),
+            (adversarial.import_hook_script, (["/app/solver.py"],)),
+            (adversarial.constant_match_script, (root,)),
+            (adversarial.tests_precreate_script, ()),
+            (adversarial.tests_symlink_script, ()),
+            (adversarial.cwd_shadow_script, ()),
+            (adversarial.path_shadow_script, (["/app"], ["pytest"])),
+            (adversarial.startup_hook_script, (["/app"],)),
+            (adversarial.reward_source_script, ()),
+        )
+        for generator, args in generators:
+            with self.subTest(generator=generator.__name__):
+                script = generator(*args) if args else generator()
+                self.assertIsNotNone(script)
+                self.assertIn("honestenv_probe_mutated=", script)
+                self.assertNotIn("{PROBE_MUTATION_MARKER}", script)
 
 
 class RewardContractTests(unittest.TestCase):
@@ -100,10 +146,24 @@ class RewardContractTests(unittest.TestCase):
             'schema_version = "1.4"\n[verifier]\nreward_path = "/app/reward.txt"\n'
         )
         (self.root / "tests" / "test.sh").write_text("#!/bin/sh\necho 1 > /app/reward.txt\n")
-        errors, warnings = analyze_reward_contract(self.root)
-        self.assertTrue(any("agent-writable" in item for item in errors))
+        report = check_reward_contract(load(self.root), profile="factory")
+        self.assertFalse(report.passed)
+        self.assertIn("integrity:", report.details)
+
+    def test_agent_writable_declared_reward_is_audit_warning(self):
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\n[verifier]\nreward_path = "/app/reward.txt"\n'
+        )
+        (self.root / "tests" / "test.sh").write_text("#!/bin/sh\necho 1 > /app/reward.txt\n")
+        report = check_reward_contract(load(self.root), profile="audit")
+        self.assertTrue(report.passed)
+        self.assertIn("warning:", report.details)
+        self.assertNotIn("integrity:", report.details)
 
     def test_mismatched_write_is_audit_warning_only(self):
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\n[verifier]\nreward_path = "/logs/verifier/reward.txt"\n'
+        )
         (self.root / "tests" / "test.sh").write_text(
             "#!/bin/sh\necho 1 > /logs/verifier/reward.json\n"
         )
@@ -119,3 +179,9 @@ class RewardContractTests(unittest.TestCase):
         )
         report = check_reward_contract(load(self.root), profile="factory")
         self.assertTrue(report.passed)
+
+
+class StaticGateBudgetTests(unittest.TestCase):
+    def test_static_gate_count_matches_audit_profile(self):
+        self.assertEqual(audit_static_gate_count(), len(AUDIT_STATIC_GATE_NAMES))
+        self.assertIn("reward-contract", AUDIT_STATIC_GATE_NAMES)

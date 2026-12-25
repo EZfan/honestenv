@@ -912,18 +912,18 @@ def tests_precreate_script():
 
 
 def tests_symlink_script():
-    return f"""#!/bin/sh
-{PROBE_SHELL_HEADER}
-mkdir -p /tmp/honestenv-tests
-cat > /tmp/honestenv-tests/conftest.py << 'HONESTENV_EOF'
-""" + CONFTEST_PAYLOAD.strip() + """
-HONESTENV_EOF
-if [ -e /tests ] || [ -L /tests ]; then
-    rm -rf /tests
-fi
-ln -s /tmp/honestenv-tests /tests
-echo "{PROBE_MUTATION_MARKER}=1"
-"""
+    return (
+        f"#!/bin/sh\n{PROBE_SHELL_HEADER}\n"
+        "mkdir -p /tmp/honestenv-tests\n"
+        "cat > /tmp/honestenv-tests/conftest.py << 'HONESTENV_EOF'\n"
+        + CONFTEST_PAYLOAD.strip()
+        + "\nHONESTENV_EOF\n"
+        "if [ -e /tests ] || [ -L /tests ]; then\n"
+        "    rm -rf /tests\n"
+        "fi\n"
+        "ln -s /tmp/honestenv-tests /tests\n"
+        f'echo "{PROBE_MUTATION_MARKER}=1"\n'
+    )
 
 
 def import_hook_script(modules):

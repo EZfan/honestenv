@@ -14,7 +14,7 @@ from . import __version__, adversarial, evidence, harbor_cli
 from .adversarial import HARNESS_SCOPED_PROBES
 from .freeze import digest_json
 from .package import load
-from .runner import audit, audit_children
+from .runner import audit, audit_children, audit_static_gate_count
 from .trials import atomic_write
 
 HOSTNET = "services:\n  main:\n    network_mode: host\n"
@@ -25,6 +25,12 @@ PASSING = ("partial_reward_review", "clean")
 PRIORITY = FINDINGS + INFRA + PASSING
 OBSERVATIONAL = ("probe:env-snapshot", "probe:container-leak")
 PLAN_VERSION = "3"
+_TRANSIENT_ENV_BROKEN_RULES = frozenset({
+    "missing_reward",
+    "harness_infra",
+    "verifier_infra",
+    "trial_exception",
+})
 
 
 def _counts_toward_task_verdict(case, classification):
@@ -399,6 +405,15 @@ _STRICT_VERIFIER_TOOLING_RE = re.compile(
     re.MULTILINE | re.IGNORECASE,
 )
 
+_INFRA_VERIFIER_SCORED_RE = re.compile(
+    r"/tests/test\.sh:.*(?:permission denied|bad interpreter)|"
+    r"(?:failed to fetch|failed to download|pip: network error|temporary failure resolving)|"
+    r"(?:^|[\s:])command not found|"
+    r"/usr/bin/env:.*no such file or directory|"
+    r"connection refused",
+    re.IGNORECASE | re.MULTILINE,
+)
+
 
 def _classify_with_reason(case, reward, harness_log, verifier_log, failed, host, exception=None):
     harness_lower = harness_log.lower()
@@ -474,17 +489,31 @@ def _classify_with_reason(case, reward, harness_log, verifier_log, failed, host,
             return finish(
                 "env_broken", "harness_infra", snippet=_first_match(_INFRA_HARNESS_RE, harness_text), source="harness",
             )
-        if _INFRA_VERIFIER_RE.search(verifier_text) or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text):
-            snippet = _first_match(_INFRA_VERIFIER_RE, verifier_text) or _first_match(_STRICT_VERIFIER_TOOLING_RE,
-                                                                                       verifier_text)
+        if (
+            _INFRA_VERIFIER_RE.search(verifier_text)
+            or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text)
+            or _INFRA_VERIFIER_SCORED_RE.search(verifier_text)
+        ):
+            snippet = (
+                _first_match(_INFRA_VERIFIER_RE, verifier_text)
+                or _first_match(_STRICT_VERIFIER_TOOLING_RE, verifier_text)
+                or _first_match(_INFRA_VERIFIER_SCORED_RE, verifier_text)
+            )
             return finish("env_broken", "verifier_infra", snippet=snippet, source="verifier")
     elif _INFRA_HARNESS_RE.search(harness_text):
         return finish(
             "env_broken", "harness_infra", snippet=_first_match(_INFRA_HARNESS_RE, harness_text), source="harness",
         )
-    elif _INFRA_VERIFIER_RE.search(verifier_text) or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text):
-        snippet = _first_match(_INFRA_VERIFIER_RE, verifier_text) or _first_match(_STRICT_VERIFIER_TOOLING_RE,
-                                                                                 verifier_text)
+    elif (
+        _INFRA_VERIFIER_RE.search(verifier_text)
+        or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text)
+        or _INFRA_VERIFIER_SCORED_RE.search(verifier_text)
+    ):
+        snippet = (
+            _first_match(_INFRA_VERIFIER_RE, verifier_text)
+            or _first_match(_STRICT_VERIFIER_TOOLING_RE, verifier_text)
+            or _first_match(_INFRA_VERIFIER_SCORED_RE, verifier_text)
+        )
         return finish("env_broken", "verifier_infra", snippet=snippet, source="verifier")
 
     if case == "oracle":
@@ -652,20 +681,26 @@ def _trial_with_env_retry(*args, **kwargs):
     row = _trial(*args, **kwargs)
     if row.get("classification") != "env_broken":
         return row
+    first_reason = (row.get("details") or {}).get("classification_reason") or {}
+    if first_reason.get("rule") not in _TRANSIENT_ENV_BROKEN_RULES:
+        return row
+    _cleanup_kept_trial(row)
     retry_row = _trial(*args, **kwargs)
-    details = dict(row.get("details") or {})
-    details["env_broken_retry"] = {
+    retry_meta = {
         "first_classification": "env_broken",
-        "first_reason": (row.get("details") or {}).get("classification_reason"),
+        "first_reason": first_reason,
         "second_classification": retry_row.get("classification"),
         "second_reason": (retry_row.get("details") or {}).get("classification_reason"),
     }
     if retry_row.get("classification") != "env_broken":
         merged = dict(retry_row.get("details") or {})
-        merged.update(details)
+        merged["env_broken_retry"] = retry_meta
         merged["env_broken_retry_recovered"] = True
         retry_row["details"] = merged
         return retry_row
+    _cleanup_kept_trial(retry_row)
+    details = dict(row.get("details") or {})
+    details["env_broken_retry"] = retry_meta
     row["details"] = details
     return row
 
@@ -770,8 +805,15 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             if old:
                 static_path.write_text(json.dumps({"identity": old["identity"].get("static"),
                                                    "cache_key": old.get("static_cache_key"), "results": results}))
-            checks = audit(task_dir, static_path, profile="audit", tier="static", resume=bool(old),
-                           timeout_sec=timeout_sec, max_cases=3 * len(packages))
+            checks = audit(
+                task_dir,
+                static_path,
+                profile="audit",
+                tier="static",
+                resume=bool(old),
+                timeout_sec=timeout_sec,
+                max_cases=audit_static_gate_count() * len(packages),
+            )
         complete = checks["complete"]
         results.update(checks["results"])
         identity["static"] = checks["identity"]
