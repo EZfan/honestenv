@@ -579,7 +579,8 @@ def _rewards_match(first, second):
 def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases, budget, runtime_network,
                   no_oracle, evidence_dir, adversarial_mode_flag="off", adversarial_llm_mode="black-box",
                   adversarial_model=None, adversarial_base_url=None, adversarial_api_key_env=None,
-                  adversarial_max_steps=6, adversarial_timeout=1800, adversarial_required=False):
+                  adversarial_max_steps=6, adversarial_timeout=1800, adversarial_required=False,
+                  only_task_names=None):
     if not math.isfinite(timeout_sec) or timeout_sec <= 0 or max_cases < 0 or budget < 0 or math.isnan(budget):
         raise ValueError("invalid audit budget or timeout")
     if adversarial_mode_flag not in ("off", "deterministic", "llm"):
@@ -589,7 +590,12 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     if adversarial_max_steps < 1 or not math.isfinite(adversarial_timeout) or adversarial_timeout <= 0:
         raise ValueError("invalid adversarial step or timeout budget")
     deadline = time.monotonic() + budget
-    packages = [load(path) for path in audit_children(task_dir) or [task_dir]]
+    task_dirs = audit_children(task_dir) or [task_dir]
+    if only_task_names is not None:
+        task_dirs = [path for path in task_dirs if path.name in only_task_names]
+    if not task_dirs:
+        raise ValueError("no task packages found")
+    packages = [load(path) for path in task_dirs]
     outputs = [state_path]
     if evidence_dir:
         outputs.append(evidence_dir)
