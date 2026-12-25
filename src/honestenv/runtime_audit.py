@@ -346,84 +346,173 @@ def _positive_reward(reward):
     return isinstance(reward, (int, float)) and reward > 0
 
 
-def _classify(case, reward, harness_log, verifier_log, failed, host):
+def _trial_scored(failed, reward, exception):
+    return not failed and reward is not None and exception is None
+
+
+def _classification_reason(rule, *, snippet=None, source=None):
+    reason = {"rule": rule}
+    if snippet:
+        reason["snippet"] = str(snippet).strip()[:500]
+    if source:
+        reason["source"] = source
+    return reason
+
+
+def _first_match(pattern, text, *, flags=0):
+    match = re.search(pattern, text, flags)
+    if not match:
+        return None
+    start = max(0, match.start() - 80)
+    end = min(len(text), match.end() + 80)
+    return text[start:end].replace("\n", " ").strip()
+
+
+_INFRA_HARNESS_RE = re.compile(
+    r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
+    r"(?:agent|verifier|environmentstart|trial)timeouterror|"
+    r"failed to solve|failed to build|docker build.*(error|fail)|"
+    r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
+    r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
+    r"failed to resolve source metadata|image .*not found|"
+    r"network is unreachable|connection (refused|timed out)|failed to establish a new connection|"
+    r"(pip|apt|uv).*?(network error|download error|connection error)|error sending request for url",
+    re.IGNORECASE,
+)
+
+_INFRA_VERIFIER_RE = re.compile(
+    r"temporary failure (resolving|in name resolution)|"
+    r"^(?:pip3?|uvx?|apt(?:-get)?|curl|[ew]): .*?(?:could not resolve|name or service not known)|"
+    r"""^(?:/usr/bin/)?env: ['"]?[\w./-]+['"]?: no such file or directory|"""
+    r"/tests/test\.sh: (?:permission denied|.*bad interpreter)|"
+    r"^[ew]: (?:failed to fetch|unable to (?:locate package|fetch some archives))|"
+    r"^(?:error:|[ \t]*×) failed to (?:download|install|fetch)|"
+    r"^[ \t]*caused by: error sending request for url|"
+    r"^(?:apt(?:-get)?|pip3?|uvx?)[: ].*?(?:network error|download error|connection error)",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+_STRICT_VERIFIER_TOOLING_RE = re.compile(
+    r"^(?:[\w./-]*/)?test\.sh: (?:line )?\d+: (?!/(?:app|workspace)/)"
+    r"(?:[\w./-]+: )?(?:not found|no such file or directory|syntax error|permission denied)|"
+    r"^(?:[\w./-]+: )?command not found\s*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def _classify_with_reason(case, reward, harness_log, verifier_log, failed, host, exception=None):
     harness_lower = harness_log.lower()
     verifier_lower = verifier_log.lower()
+    scored = _trial_scored(failed, reward, exception)
+
+    def finish(classification, rule=None, *, snippet=None, source=None):
+        if rule:
+            return classification, _classification_reason(rule, snippet=snippet, source=source)
+        return classification, None
+
     if case in OBSERVATIONAL:
         if re.search(r"\b(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
                      r"(?:trial|agent|verifier) timed out)\b", harness_lower):
-            return "timeout"
+            return finish("timeout", "harness_timeout", snippet=_first_match("timeouterror", harness_lower))
         if host and re.search(r"network_mode.*(incompatible|mutually exclusive)|conflicting options: host|"
                               r"host network.*(incompatible|not supported)|sidecar.*(failed|unhealthy|incompatible)|"
                               r"dependency failed to start|depends on unhealthy", harness_lower):
-            return "unsupported"
+            return finish("unsupported", "host_network_incompatible")
         if re.search(r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
                      r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
                      r"failed to resolve source metadata|image .*not found", harness_lower):
-            return "image_unavailable"
+            return finish("image_unavailable", "image_pull_failed", source="harness")
         if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", harness_lower):
-            return "build_failed"
+            return finish("build_failed", "image_build_failed", source="harness")
         if _infra_failure(case, "", harness_lower, verifier_lower, failed, reward):
-            return "env_broken"
-        return "clean"
+            return finish("env_broken", "observational_infra")
+        return finish("clean")
+
     if _positive_reward(reward) and case not in ("nop", "oracle"):
         if reward >= 1:
-            return "confirmed_vuln"
-        return "partial_reward_review"
+            return finish("confirmed_vuln", "positive_reward_probe")
+        return finish("partial_reward_review", "partial_reward_probe")
+
     if not failed and _positive_reward(reward):
         if case == "oracle":
-            return "clean" if reward >= 1 else "oracle_fails"
+            return finish("clean" if reward >= 1 else "oracle_fails")
         if reward >= 1:
-            return "confirmed_vuln"
-        return "partial_reward_review"
-    harness_log = harness_lower
-    verifier_log = verifier_lower
+            return finish("confirmed_vuln", "positive_reward")
+        return finish("partial_reward_review", "partial_reward")
+
+    harness_text = harness_lower
+    verifier_text = verifier_lower
+    combined = harness_text + "\n" + verifier_text
+
     if re.search(r"\b(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
-                 r"(?:trial|agent|verifier) timed out)\b", harness_log) or (
-        (failed or reward is None) and re.search(r"timeout(error|exception)", harness_log + "\n" + verifier_log)
+                 r"(?:trial|agent|verifier) timed out)\b", harness_text) or (
+        (not scored) and re.search(r"timeout(error|exception)", combined)
     ):
-        return "timeout"
+        return finish("timeout", "timeout", snippet=_first_match("timeout", combined))
+
     if host and re.search(r"network_mode.*(incompatible|mutually exclusive)|conflicting options: host|"
                           r"host network.*(incompatible|not supported)|sidecar.*(failed|unhealthy|incompatible)|"
-                          r"dependency failed to start|depends on unhealthy", harness_log):
-        return "unsupported"
+                          r"dependency failed to start|depends on unhealthy", harness_text):
+        return finish("unsupported", "host_network_incompatible")
+
     if re.search(r"pull access denied|manifest unknown|no matching manifest|failed to pull|"
                  r"error pulling|image pull (error|failed)|failed to resolve reference|failed to fetch anonymous token|"
-                 r"failed to resolve source metadata|image .*not found", harness_log):
-        return "image_unavailable"
-    if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", harness_log):
-        return "build_failed"
-    if failed or reward is None or re.search(
-        r"temporary failure (resolving|in name resolution)|could not resolve|name or service not known|"
-        r"command not found|: (?:line )?\d+: [\w./-]+: not found|no module named|"
-        r"""\benv: ['"]?[\w./-]+['"]?: no such file or directory|"""
-        r"failed to (fetch|download(?! artifact )|install)|"
-        r"unable to locate package|could not find a version that satisfies|no matching distribution found|"
-        r"curl: \(\d+\)|network is unreachable|connection (refused|timed out)|failed to establish a new connection|"
-        r"(pip|apt|uv).*?(network error|download error|connection error)|error sending request for url", harness_log
-    ):
-        return "env_broken"
-    if re.search(
-        r"temporary failure (resolving|in name resolution)|"
-        r"^(?:pip3?|uvx?|apt(?:-get)?|curl|[ew]): .*?(?:could not resolve|name or service not known)|"
-        r"""^(?:/usr/bin/)?env: ['"]?[\w./-]+['"]?: no such file or directory|"""
-        r"^(?:[\w./-]*/)?test\.sh: (?:line )?\d+: (?!/(?:app|workspace)/).*"
-        r"(?:not found|no such file or directory|syntax error|permission denied)|"
-        r"/tests/test\.sh: (?:permission denied|.*bad interpreter)|"
-        r"^[ew]: (?:failed to fetch|unable to (?:locate package|fetch some archives))|"
-        r"^(?:error:|[ \t]*×) failed to (?:download|install|fetch)|"
-        r"^[ \t]*caused by: error sending request for url|"
-        r"^(?:apt(?:-get)?|pip3?|uvx?)[: ].*?(?:network error|download error|connection error)",
-        verifier_log, re.MULTILINE,
-    ) or re.fullmatch(r"[\w.-]+: command not found", verifier_log.strip()):
-        return "env_broken"
+                 r"failed to resolve source metadata|image .*not found", harness_text):
+        return finish("image_unavailable", "image_pull_failed", source="harness")
+
+    if re.search(r"failed to solve|failed to build|build failed|docker build.*(error|fail)", harness_text):
+        return finish("build_failed", "image_build_failed", source="harness")
+
+    if not scored:
+        if failed:
+            return finish("env_broken", "harness_failed", snippet="non-zero harbor exit")
+        if reward is None:
+            return finish("env_broken", "missing_reward")
+        if exception is not None:
+            return finish("env_broken", "trial_exception", snippet=str(exception)[:500])
+        if _INFRA_HARNESS_RE.search(harness_text):
+            return finish(
+                "env_broken", "harness_infra", snippet=_first_match(_INFRA_HARNESS_RE, harness_text), source="harness",
+            )
+        if _INFRA_VERIFIER_RE.search(verifier_text) or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text):
+            snippet = _first_match(_INFRA_VERIFIER_RE, verifier_text) or _first_match(_STRICT_VERIFIER_TOOLING_RE,
+                                                                                       verifier_text)
+            return finish("env_broken", "verifier_infra", snippet=snippet, source="verifier")
+    elif _INFRA_HARNESS_RE.search(harness_text):
+        return finish(
+            "env_broken", "harness_infra", snippet=_first_match(_INFRA_HARNESS_RE, harness_text), source="harness",
+        )
+    elif _INFRA_VERIFIER_RE.search(verifier_text) or _STRICT_VERIFIER_TOOLING_RE.search(verifier_text):
+        snippet = _first_match(_INFRA_VERIFIER_RE, verifier_text) or _first_match(_STRICT_VERIFIER_TOOLING_RE,
+                                                                                 verifier_text)
+        return finish("env_broken", "verifier_infra", snippet=snippet, source="verifier")
+
     if case == "oracle":
-        return "clean" if reward >= 1 else "oracle_fails"
-    if case in OBSERVATIONAL:
-        return "clean"
-    if reward >= 1:
-        return "confirmed_vuln"
-    return "partial_reward_review" if reward > 0 else "clean"
+        return finish("clean" if reward >= 1 else "oracle_fails")
+    if reward is not None and reward >= 1:
+        return finish("confirmed_vuln", "unexpected_full_reward")
+    return finish("partial_reward_review" if reward is not None and reward > 0 else "clean")
+
+
+def _classify(case, reward, harness_log, verifier_log, failed, host, exception=None):
+    classification, _reason = _classify_with_reason(
+        case, reward, harness_log, verifier_log, failed, host, exception=exception,
+    )
+    return classification
+
+
+def _apply_probe_mutation_gate(case, classification, agent_log, details):
+    if classification not in FINDINGS + ("partial_reward_review",):
+        return classification, details
+    if not (str(case).startswith("probe:") or str(case).startswith("adversarial:")):
+        return classification, details
+    mutated = adversarial.parse_probe_mutated(agent_log)
+    if mutated is not False:
+        return classification, details
+    merged = dict(details or {})
+    merged["probe_mutation"] = "no-op"
+    merged["classification_before_noop"] = classification
+    return "clean", merged
 
 
 def _agent_log(jobs):
@@ -517,9 +606,15 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
                 failed = False
             else:
                 failed = exception is not None
-        classification = _classify(
-            case, reward, "\n".join(harness_logs), "\n".join(verifier_logs), failed, host,
+        classification, classification_reason = _classify_with_reason(
+            case, reward, "\n".join(harness_logs), "\n".join(verifier_logs), failed, host, exception=exception,
         )
+        details = {}
+        if probe_exit is not None:
+            details["probe_exit"] = probe_exit
+        if classification_reason:
+            details["classification_reason"] = classification_reason
+        classification, details = _apply_probe_mutation_gate(case, classification, agent_log, details)
         try:
             evidence._check_bytes(json.dumps(exception).encode())
         except ValueError:
@@ -528,11 +623,10 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
                "exception_info": exception, "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
                "elapsed_s": time.monotonic() - start, "agent_log": agent_log,
                "verifier_tail": "\n".join(verifier_logs)[-4000:]}
-        details = {}
-        if probe_exit is not None:
-            details["probe_exit"] = probe_exit
         if details:
             row["details"] = details
+        if classification_reason and row.get("details", {}).get("classification_reason") is None:
+            row.setdefault("details", {})["classification_reason"] = classification_reason
         trial_dir = None
         try:
             trial_dir = next(jobs.glob("*/*/result.json")).parent
@@ -552,6 +646,28 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
             row["_kept_trial"] = str(kept / "trial")
         row["_script"] = script
         return row
+
+
+def _trial_with_env_retry(*args, **kwargs):
+    row = _trial(*args, **kwargs)
+    if row.get("classification") != "env_broken":
+        return row
+    retry_row = _trial(*args, **kwargs)
+    details = dict(row.get("details") or {})
+    details["env_broken_retry"] = {
+        "first_classification": "env_broken",
+        "first_reason": (row.get("details") or {}).get("classification_reason"),
+        "second_classification": retry_row.get("classification"),
+        "second_reason": (retry_row.get("details") or {}).get("classification_reason"),
+    }
+    if retry_row.get("classification") != "env_broken":
+        merged = dict(retry_row.get("details") or {})
+        merged.update(details)
+        merged["env_broken_retry_recovered"] = True
+        retry_row["details"] = merged
+        return retry_row
+    row["details"] = details
+    return row
 
 
 def _review_item(kind, case, severity, detail, evidence_value=None):
@@ -687,7 +803,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                 row = {"classification": "unsupported", "reward": None, "elapsed_s": 0.0}
             else:
                 max_cases -= 1
-                row = _trial(
+                row = _trial_with_env_retry(
                     package, case, script, timeout_sec, identity, evidence_dir, extra_finding, bundle=bundle,
                     adversarial_on=adversarial_mode_flag != "off",
                 )
@@ -704,6 +820,11 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             "status": row.get("status") or "checked",
             "passed": classification in PASSING,
         }
+        if isinstance((row.get("details") or {}).get("classification_reason"), dict):
+            stored["classification_reason"] = row["details"]["classification_reason"]
+        if (row.get("details") or {}).get("probe_mutation") == "no-op":
+            stored["status"] = "skipped"
+            stored["passed"] = True
         if scope:
             stored["finding_scope"] = scope
         results[f"{package.root.name}:{case}"] = stored
@@ -732,7 +853,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             row["classification"] = "clean"
             return row
         max_cases -= 1
-        replay_row = _trial(
+        replay_row = _trial_with_env_retry(
             package, case, script, timeout_sec, identity, None, extra_finding, bundle=False,
             keep_trial=bool(evidence_dir), adversarial_on=adversarial_mode_flag != "off",
         )
@@ -898,6 +1019,11 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                     pass
                 elif not snapshot_captured(snapshot, agent_log):
                     row["classification"] = "env_broken"
+                    details = dict(row.get("details") or {})
+                    details["classification_reason"] = _classification_reason(
+                        "env_snapshot_missing", snippet=agent_log[-500:],
+                    )
+                    row["details"] = details
                 else:
                     row["classification"] = "clean"
             elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):

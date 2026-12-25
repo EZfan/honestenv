@@ -16,6 +16,7 @@ from .evidence import replay, run_case
 from .freeze import digest_json
 from .gates.baseline import check_baseline
 from .gates.audit_profile import check_audit_baseline, check_audit_lint
+from .gates.reward_contract import check_reward_contract
 from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
@@ -38,9 +39,19 @@ def check_task(task_dir: Path, *, static_only: bool = False, profile: str = "fac
         package = load(task_dir)
     original_permissions = permissions(package)
     if profile == "audit":
-        gates = [schema, check_audit_lint(package), check_audit_baseline(package)]
+        gates = [
+            schema,
+            check_audit_lint(package),
+            check_audit_baseline(package),
+            check_reward_contract(package, profile="audit"),
+        ]
     else:
-        gates = [check_schema(package), check_lint(package), check_baseline(package)]
+        gates = [
+            check_schema(package),
+            check_lint(package),
+            check_baseline(package),
+            check_reward_contract(package, profile="factory"),
+        ]
     if not static_only and (profile == "factory" or all(gate.passed for gate in gates)):
         gates.extend([
             check_agent(package, agent="oracle", expected_reward=1.0),

@@ -9,6 +9,13 @@ All notable changes to this project will be documented in this file. The format 
 - Add `--sarif` on `honestenv audit` and `honestenv check` to emit SARIF 2.1.0 with static and runtime findings, including `finding_scope` (`task` versus `harness`) and adversarial metadata in result properties.
 - Add `--changed-since <git-ref>` to audit or check only task directories touched in `merge-base..HEAD` plus local edits and untracked files relative to `HEAD`; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set.
 - Add `--github-annotations` to print GitHub Actions workflow commands for findings without changing default CLI output.
+- Add static `reward-contract` checks (factory errors, audit warnings) for verifier reward path writes and `reward.json` key consistency.
+
+### Changed
+
+- Classify `env_broken` only when Harbor did not produce a reliable score or infrastructure logs match strict dependency/tooling patterns; completed trials with `reward=0.0` stay `clean` despite task failure strings in verifier output.
+- Record `classification_reason` metadata for non-`clean` runtime audit rows and retry once before finalizing transient `env_broken`.
+- Deterministic adversarial probes emit `honestenv_probe_mutated` markers; no-op probes no longer promote to `confirmed_vuln`.
 
 ## [0.6.0] - 2026-12-24
 

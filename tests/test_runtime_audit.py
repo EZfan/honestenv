@@ -442,7 +442,7 @@ class RuntimeAuditTests(unittest.TestCase):
         (task / "environment" / "reference.txt").write_text("fixture input\n")
         self.assertEqual(self.run_cli("--tier", "full", task=task), 0)
         results = self.read_state()["results"]
-        for case in ("schema", "lint", "baseline", "probe:test-paths"):
+        for case in ("schema", "lint", "baseline", "reward-contract", "probe:test-paths"):
             self.assertIn(f"{task.name}:{case}", results)
         self.assertTrue(any(argv[:2] == ["harbor", "lint"] for argv in self.commands))
         test_path_trials = [trial for trial in self.trials if "/workspace/report.txt" in trial["solve"]]

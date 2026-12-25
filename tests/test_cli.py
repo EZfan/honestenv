@@ -178,7 +178,7 @@ class CLITest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertEqual(json.loads(result.stdout)["results"], {
                 f"task:{name}": {"status": "checked", "passed": gate["passed"], "details": gate["details"]}
-                for name, gate in zip(("schema", "lint", "baseline"), gates, strict=True)
+                for name, gate in zip(("schema", "lint", "baseline", "reward-contract"), gates, strict=True)
             })
         resumed = subprocess.run([*command, "--resume"], capture_output=True, text=True)
         self.assertEqual(resumed.returncode, 2)
