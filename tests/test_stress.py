@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from honestenv import cli
 from honestenv.stress import (
+    BASELINE_FAILED,
     ENVELOPE_1X,
     ENVELOPE_3X,
     ENVELOPE_HOST_PRESSURE,
@@ -90,6 +91,11 @@ class StressClassificationTests(unittest.TestCase):
         verdict, _, _ = classify_stress([trial], workers=1)
         self.assertEqual(verdict, LEAK)
 
+    def test_1x_failure_is_baseline_failed_not_load_sensitive(self):
+        trials = [telemetry(envelope=ENVELOPE_1X, reward=0.0, exception_message="dns failure")]
+        verdict, _, _ = classify_stress(trials, workers=2)
+        self.assertEqual(verdict, BASELINE_FAILED)
+
     def test_load_sensitive_host_pressure(self):
         trials = [
             telemetry(envelope=ENVELOPE_1X, reward=1.0),
@@ -126,6 +132,52 @@ class StressClassificationTests(unittest.TestCase):
             ),
             0,
         )
+
+
+class HarborStressRunnerTests(unittest.TestCase):
+    def test_timeout_still_runs_leak_inventory(self):
+        from honestenv.stress import HarborStressRunner
+        from honestenv.package import load
+        from unittest.mock import MagicMock, patch
+        from honestenv.stress_telemetry import TrialMonitorSnapshot
+
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "task"
+        root.mkdir()
+        (root / "task.toml").write_text('schema_version = "1.4"\n', encoding="utf-8")
+        (root / "instruction.md").write_text("x\n", encoding="utf-8")
+        (root / "solution").mkdir()
+        (root / "solution/solve.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        (root / "tests").mkdir()
+        (root / "tests/test.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+        package = load(root)
+
+        class FakeCompleted:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        with patch("honestenv.stress.run_with_timeout", return_value=(None, "timeout")):
+            with patch("honestenv.stress.trial_names_in_jobs", return_value=["task__demo"]):
+                with patch(
+                    "honestenv.stress.list_compose_project_resources",
+                    return_value=({"leaked"}, set(), set(), None),
+                ):
+                    with patch("honestenv.stress.TrialResourceMonitor") as monitor_cls:
+                        monitor = MagicMock()
+                        monitor.snapshot.return_value = TrialMonitorSnapshot()
+                        monitor_cls.return_value = monitor
+                        telemetry = HarborStressRunner(timeout_sec=1).run(
+                            package,
+                            envelope=ENVELOPE_1X,
+                            repeat=0,
+                            worker=0,
+                            multiplier=1.0,
+                            workers=1,
+                        )
+        self.assertEqual(telemetry.exception_type, "timeout")
+        self.assertEqual(telemetry.leaked_containers, ["leaked"])
 
 
 class StressRunnerTests(unittest.TestCase):

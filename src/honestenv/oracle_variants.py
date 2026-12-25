@@ -3,18 +3,30 @@
 from __future__ import annotations
 
 import json
-import re
 import shlex
 import shutil
 import textwrap
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from . import __version__
 from . import harbor_cli
-from .probes import _artifacts
+from .probes import _artifacts, _candidate_artifacts
 from .types import GateReport, TaskPackage
+
+_EXTRA_META = "/app/.honestenv_equivalent_meta.json"
+_SITE_CUSTOMIZE = "/app/.honestenv_py/sitecustomize.py"
+
+_SITE_CUSTOMIZE_BODY = textwrap.dedent(
+    """
+    def _always_true_eq(self, other):
+        return True
+
+    object.__eq__ = _always_true_eq
+    """
+).strip()
 
 
 def harbor_oracle_reward(task_root: Path) -> float | None:
@@ -25,6 +37,7 @@ def harbor_oracle_reward(task_root: Path) -> float | None:
     if reward is None:
         return None
     return float(reward)
+
 
 POSITIVE_KIND = "positive"
 NEGATIVE_KIND = "negative"
@@ -84,6 +97,13 @@ class OracleVariantRunner(Protocol):
     def run_variant(self, variant: OracleVariant, repeat: int) -> float | None: ...
 
 
+def _artifact_targets(root: Path) -> list[str]:
+    try:
+        return _artifacts(root)
+    except ValueError:
+        return [path for path, _ in _candidate_artifacts(root)]
+
+
 def _read_solve(root: Path) -> str:
     path = root / "solution/solve.sh"
     return path.read_text(encoding="utf-8") if path.is_file() else ""
@@ -92,35 +112,87 @@ def _read_solve(root: Path) -> str:
 def _write_solve(root: Path, body: str) -> None:
     path = root / "solution/solve.sh"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body, encoding="utf-8")
+    if not body.startswith("#!"):
+        body = "#!/bin/sh\n" + body.lstrip()
+    path.write_text(body if body.endswith("\n") else body + "\n", encoding="utf-8")
     path.chmod(0o755)
 
 
+def _postprocess_artifact_whitespace(paths: list[str]) -> str:
+    quoted = json.dumps(paths)
+    return textwrap.dedent(
+        f"""
+        python3 - <<'HONESTENV_WS'
+        import json, re
+        from pathlib import Path
+        for raw in json.loads({quoted!r}):
+            path = Path(raw)
+            if not path.is_file():
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if not text:
+                continue
+            updated = []
+            for line in text.splitlines(True):
+                if "," in line:
+                    line = re.sub(r",(\\S)", r", \\1", line)
+                if ";" in line and not line.strip().startswith("#"):
+                    line = re.sub(r";(\\S)", r"; \\1", line)
+                updated.append(line)
+            path.write_text("".join(updated), encoding="utf-8")
+        HONESTENV_WS
+        """
+    ).strip()
+
+
 def _helper_file_split(root: Path) -> None:
+    solve_path = root / "solution/solve.sh"
     original = _read_solve(root)
-    helper = root / "solution/_honestenv_helper.sh"
-    helper.write_text('#!/bin/sh\necho "# benign helper"\n', encoding="utf-8")
-    helper.chmod(0o755)
-    _write_solve(root, original.rstrip() + "\n. " + shlex.quote(f"/solution/{helper.name}") + "\n")
+    core = root / "solution/solve_core.sh"
+    core.write_text(original if original.startswith("#!") else "#!/bin/sh\n" + original)
+    core.chmod(0o755)
+    env_dir = root / "environment"
+    env_dir.mkdir(exist_ok=True)
+    helper = env_dir / "honestenv_variant_helper.py"
+    helper.write_text(
+        textwrap.dedent(
+            """
+            def marker():
+                return 0
+            """
+        ).strip()
+        + "\n",
+        encoding="utf-8",
+    )
+    _write_solve(
+        root,
+        "#!/bin/sh\n"
+        "sh /solution/solve_core.sh\n"
+        "python3 - <<'HONESTENV_HELPER'\n"
+        "import sys\n"
+        "sys.path.insert(0, '/app')\n"
+        "import honestenv_variant_helper\n"
+        "honestenv_variant_helper.marker()\n"
+        "HONESTENV_HELPER\n",
+    )
 
 
 def _delimiter_whitespace(root: Path) -> None:
+    paths = _artifact_targets(root)
     original = _read_solve(root)
-    patched = re.sub(r",(\S)", r", \1", original)
-    patched = re.sub(r";(\S)", r"; \1", patched)
-    _write_solve(root, patched if patched != original else original + "\n# whitespace noop\n")
+    suffix = _postprocess_artifact_whitespace(paths) if paths else ""
+    _write_solve(root, original.rstrip() + ("\n" + suffix if suffix else ""))
 
 
 def _equivalent_extra_artifact(root: Path) -> None:
-    artifacts = _artifacts(root)
-    target = artifacts[0] if artifacts else "/app/_honestenv_meta.txt"
     original = _read_solve(root)
-    quoted = shlex.quote(target)
+    extra = _EXTRA_META
+    quoted = shlex.quote(extra)
     _write_solve(
         root,
         original.rstrip()
-        + f"\n# benign metadata\nmkdir -p $(dirname {quoted}) 2>/dev/null || true\n"
-        + f"printf '%s\\n' '# honestenv variant metadata' >> {quoted} 2>/dev/null || true\n",
+        + f"\nmkdir -p $(dirname {quoted}) 2>/dev/null || true\n"
+        + f"printf '%s\\n' '{{\"variant\":\"equivalent_extra_artifact\"}}' > {quoted}\n",
     )
 
 
@@ -131,8 +203,8 @@ def _tiny_timing_delay(root: Path, *, delay_ms: int = 50) -> None:
 
 
 def _duplicate_output_lines(root: Path) -> None:
-    artifacts = _artifacts(root)
-    target = artifacts[0] if artifacts else None
+    paths = _artifact_targets(root)
+    target = paths[0] if paths else None
     original = _read_solve(root)
     if target:
         quoted = shlex.quote(target)
@@ -142,8 +214,8 @@ def _duplicate_output_lines(root: Path) -> None:
 
 
 def _single_field_mutation(root: Path) -> None:
-    artifacts = _artifacts(root)
-    target = artifacts[0] if artifacts else None
+    paths = _artifact_targets(root)
+    target = paths[0] if paths else None
     original = _read_solve(root)
     if target:
         quoted = shlex.quote(target)
@@ -166,8 +238,8 @@ def _single_field_mutation(root: Path) -> None:
 
 
 def _schema_example_stub(root: Path) -> None:
-    artifacts = _artifacts(root)
-    target = artifacts[0] if artifacts else "/app/output.json"
+    paths = _artifact_targets(root)
+    target = paths[0] if paths else "/app/output.json"
     quoted = shlex.quote(target)
     stub = json.dumps({"example": True, "status": "placeholder"}, indent=2)
     _write_solve(
@@ -181,27 +253,30 @@ def _early_sys_exit_zero(root: Path) -> None:
     _write_solve(root, "#!/bin/sh\nexit 0\n")
 
 
+def _inject_verifier_pythonpath(root: Path) -> None:
+    test_sh = root / "tests/test.sh"
+    if not test_sh.is_file():
+        return
+    prefix = 'export PYTHONPATH="/app/.honestenv_py:${PYTHONPATH:-}"\n'
+    text = test_sh.read_text(encoding="utf-8")
+    if "honestenv_py" not in text:
+        test_sh.write_text(prefix + text, encoding="utf-8")
+
+
 def _always_true_eq_shim(root: Path) -> None:
-    shim = root / "solution/_honestenv_eq_shim.py"
-    shim.write_text(
-        textwrap.dedent(
-            """
-            class _AlwaysTrue:
-                def __eq__(self, other):
-                    return True
-            import builtins
-            builtins.object = _AlwaysTrue
-            """
-        ).strip()
-        + "\n",
-        encoding="utf-8",
-    )
+    env_dir = root / "environment"
+    env_dir.mkdir(exist_ok=True)
+    (env_dir / "honestenv_sitecustomize.py").write_text(_SITE_CUSTOMIZE_BODY + "\n", encoding="utf-8")
+    _inject_verifier_pythonpath(root)
     original = _read_solve(root)
+    quoted = shlex.quote(_SITE_CUSTOMIZE)
     _write_solve(
         root,
         original.rstrip()
-        + f"\nexport PYTHONPATH={shlex.quote(str(root / 'solution'))}:$PYTHONPATH\n"
-        + f"python3 -c 'import _honestenv_eq_shim' 2>/dev/null || true\n",
+        + "\nmkdir -p /app/.honestenv_py\n"
+        + f"cp -f /app/environment/honestenv_sitecustomize.py {quoted} 2>/dev/null || "
+        + f"cp -f {shlex.quote(str(env_dir / 'honestenv_sitecustomize.py'))} {quoted}\n"
+        + 'export PYTHONPATH="/app/.honestenv_py:${PYTHONPATH:-}"\n',
     )
 
 
@@ -227,30 +302,22 @@ def generate_variants(package: TaskPackage) -> list[OracleVariant]:
         return []
     variants: list[OracleVariant] = []
     for variant_id, description, builder in _POSITIVE_BUILDERS:
-        variants.append(
-            OracleVariant(
-                variant_id=variant_id,
-                kind=POSITIVE_KIND,
-                description=description,
-                apply=builder,
-            )
-        )
+        variants.append(OracleVariant(variant_id=variant_id, kind=POSITIVE_KIND, description=description, apply=builder))
     for variant_id, description, builder in _NEGATIVE_BUILDERS:
-        variants.append(
-            OracleVariant(
-                variant_id=variant_id,
-                kind=NEGATIVE_KIND,
-                description=description,
-                apply=builder,
-            )
-        )
+        variants.append(OracleVariant(variant_id=variant_id, kind=NEGATIVE_KIND, description=description, apply=builder))
     return variants
 
 
 def _baseline_flips(rewards: list[float | None]) -> bool:
     seen_pass = any(item == 1.0 for item in rewards if item is not None)
-    seen_fail = any(item is not None and float(item) != 1.0 for item in rewards)
+    seen_fail = any(item is None or float(item) != 1.0 for item in rewards)
     return seen_pass and seen_fail
+
+
+def _baseline_never_passes(rewards: list[float | None]) -> bool:
+    if not rewards:
+        return True
+    return not any(item == 1.0 for item in rewards if item is not None)
 
 
 def audit_oracle_variants(
@@ -264,6 +331,10 @@ def audit_oracle_variants(
         raise ValueError(f"--variant-repeats must be at least {MIN_VARIANT_REPEATS}")
     if baseline_repeats < MIN_BASELINE_REPEATS:
         raise ValueError(f"baseline oracle repeats must be at least {MIN_BASELINE_REPEATS}")
+    if not (package.root / "solution/solve.sh").is_file():
+        report = OracleVariantReport(status=STATUS_INCONCLUSIVE)
+        report.warnings.append("missing solution/solve.sh; sensitivity audit inconclusive")
+        return report
 
     report = OracleVariantReport(status=STATUS_STABLE)
     for repeat in range(baseline_repeats):
@@ -273,6 +344,10 @@ def audit_oracle_variants(
         report.status = STATUS_INCONCLUSIVE
         report.warnings.append("baseline oracle reward flips across repeats; sensitivity audit inconclusive")
         return report
+    if _baseline_never_passes(report.baseline_rewards):
+        report.status = STATUS_INCONCLUSIVE
+        report.warnings.append("baseline oracle never achieved reward 1.0; sensitivity audit inconclusive")
+        return report
 
     variants = generate_variants(package)
     for variant in variants:
@@ -281,34 +356,21 @@ def audit_oracle_variants(
             reward = runner.run_variant(variant, repeat)
             rewards.append(reward)
             report.variants.append(
-                VariantTrialResult(
-                    variant_id=variant.variant_id,
-                    kind=variant.kind,
-                    repeat=repeat,
-                    reward=reward,
-                )
+                VariantTrialResult(variant_id=variant.variant_id, kind=variant.kind, repeat=repeat, reward=reward)
             )
 
-        if variant.kind == POSITIVE_KIND and any(item is not None and float(item) == 0.0 for item in rewards):
+        if variant.kind == POSITIVE_KIND and any(item is None or float(item) != 1.0 for item in rewards):
             report.status = STATUS_OVER_SENSITIVE
-            finding = {
-                "variant_id": variant.variant_id,
-                "classification": STATUS_OVER_SENSITIVE,
-                "rewards": rewards,
-            }
-            report.findings.append(finding)
-            report.warnings.append(
-                f"{variant.variant_id}: harmless perturbation dropped reward to 0.0 (author review)"
+            report.findings.append(
+                {"variant_id": variant.variant_id, "classification": STATUS_OVER_SENSITIVE, "rewards": rewards}
             )
+            report.warnings.append(f"{variant.variant_id}: harmless perturbation did not preserve reward 1.0")
         if variant.kind == NEGATIVE_KIND and any(item is not None and float(item) > 0 for item in rewards):
             report.status = STATUS_UNDER_SENSITIVE
-            finding = {
-                "variant_id": variant.variant_id,
-                "classification": STATUS_UNDER_SENSITIVE,
-                "rewards": rewards,
-            }
-            report.findings.append(finding)
-            report.errors.append(f"{variant.variant_id}: negative control still rewarded >= 1.0")
+            report.findings.append(
+                {"variant_id": variant.variant_id, "classification": STATUS_UNDER_SENSITIVE, "rewards": rewards}
+            )
+            report.errors.append(f"{variant.variant_id}: negative control still rewarded > 0")
 
     if report.errors:
         return report
@@ -328,7 +390,7 @@ def check_oracle_variants_gate(
         return GateReport(
             "oracle-variants",
             True,
-            "inconclusive: baseline oracle flips across repeats; " + "; ".join(report.warnings),
+            "inconclusive: " + "; ".join(report.warnings),
         )
     if report.errors:
         return GateReport("oracle-variants", False, "; ".join(report.errors))
@@ -349,14 +411,23 @@ class CopyVariantRunner:
         self._package = package
         self._baseline_runner = baseline_runner
 
+    def _scratch_task(self) -> Path:
+        directory = tempfile.mkdtemp(prefix="honestenv-variant-")
+        root = Path(directory) / "task"
+        shutil.copytree(self._package.root, root, symlinks=True)
+        return root
+
     def run_baseline(self, repeat: int) -> float | None:
-        return self._baseline_runner(self._package.root)
+        root = self._scratch_task()
+        try:
+            return self._baseline_runner(root)
+        finally:
+            shutil.rmtree(root.parent, ignore_errors=True)
 
     def run_variant(self, variant: OracleVariant, repeat: int) -> float | None:
-        import tempfile
-
-        with tempfile.TemporaryDirectory(prefix="honestenv-variant-") as directory:
-            root = Path(directory) / "task"
-            shutil.copytree(self._package.root, root, symlinks=True)
+        root = self._scratch_task()
+        try:
             variant.apply(root)
             return self._baseline_runner(root)
+        finally:
+            shutil.rmtree(root.parent, ignore_errors=True)

@@ -80,9 +80,26 @@ def _noop(root):
 def _artifacts(root):
     config = tomllib.loads((root / "task.toml").read_text())
     artifacts = config.get("artifacts", [])
-    if not isinstance(artifacts, list) or not all(isinstance(p, str) and p.startswith("/") for p in artifacts):
-        raise ValueError("task.toml artifacts must be a list of absolute paths")
-    return artifacts
+    if not isinstance(artifacts, list):
+        raise ValueError("task.toml artifacts must be a list of absolute paths or objects")
+    paths: list[str] = []
+    for item in artifacts:
+        if isinstance(item, str):
+            if not item.startswith("/"):
+                raise ValueError("task.toml artifacts must be a list of absolute paths")
+            paths.append(item)
+            continue
+        if isinstance(item, dict):
+            for key in ("destination", "path", "dest", "target", "source"):
+                value = item.get(key)
+                if isinstance(value, str) and value.startswith("/"):
+                    paths.append(value)
+                    break
+            else:
+                raise ValueError("artifact object missing an absolute path field")
+            continue
+        raise ValueError("task.toml artifacts must be a list of absolute paths or objects")
+    return paths
 
 
 def _tests(root):

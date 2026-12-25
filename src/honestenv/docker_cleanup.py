@@ -68,6 +68,32 @@ def resources_for_compose_project(project: str, *, timeout: float = 30) -> tuple
     return container_ids, network_ids, None
 
 
+def volumes_for_compose_project(project: str, *, timeout: float = 30) -> tuple[set[str], str | None]:
+    """List volume IDs for one compose project."""
+    if not project:
+        return set(), "missing compose project name"
+    volumes, error = _run_docker(
+        ["volume", "ls", "-q", "--filter", f"label={_COMPOSE_PROJECT_LABEL}={project}"],
+        timeout=timeout,
+    )
+    if error:
+        return set(), error
+    return _ids_from_ps_output(volumes.stdout or ""), None
+
+
+def list_compose_project_resources(
+    project: str, *, timeout: float = 30
+) -> tuple[set[str], set[str], set[str], str | None]:
+    """Return container, network, and volume IDs labeled for one compose project."""
+    containers, networks, error = resources_for_compose_project(project, timeout=timeout)
+    if error:
+        return set(), set(), set(), error
+    volumes, verr = volumes_for_compose_project(project, timeout=timeout)
+    if verr:
+        return containers, networks, set(), verr
+    return containers, networks, volumes, None
+
+
 def _remove_ids(command: list[str], resource_ids: set[str], *, timeout: float) -> tuple[bool, str]:
     if not resource_ids:
         return True, ""

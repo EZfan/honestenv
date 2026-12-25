@@ -6,7 +6,6 @@ import json
 import math
 import re
 import shutil
-import subprocess
 import tempfile
 import tomllib
 import tomllib as _toml_read
@@ -16,7 +15,12 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from . import __version__
-from .docker_cleanup import compose_project_name, resources_for_compose_project
+from .docker_cleanup import compose_project_name, list_compose_project_resources, trial_names_in_jobs
+from .stress_telemetry import (
+    TrialResourceMonitor,
+    parse_exit_code_from_text,
+    parse_verifier_duration_sec,
+)
 from .evidence import _trial as harbor_trial_from_jobs
 from .harbor_cli import read_reward
 from .package import load
@@ -33,8 +37,12 @@ LOAD_SENSITIVE = "load_sensitive"
 RESOURCE_SENSITIVE = "resource_sensitive"
 HARNESS_CONFLICT = "harness_conflict"
 LEAK = "leak"
+BASELINE_FAILED = "baseline_failed"
+UNSTABLE = "unstable"
 
-UNSTABLE_VERDICTS = frozenset({LOAD_SENSITIVE, RESOURCE_SENSITIVE, HARNESS_CONFLICT, LEAK})
+UNSTABLE_VERDICTS = frozenset(
+    {LOAD_SENSITIVE, RESOURCE_SENSITIVE, HARNESS_CONFLICT, LEAK, BASELINE_FAILED, UNSTABLE}
+)
 
 _HARNESS_CONFLICT_RE = re.compile(
     r"(?i)container name.*already in use|"
@@ -42,9 +50,6 @@ _HARNESS_CONFLICT_RE = re.compile(
     r"bind for .* failed: port is already allocated|"
     r"address already in use",
 )
-_VOLUME_LEAK_RE = re.compile(r"(?i)volume.*already exists|external volume")
-
-
 @dataclass
 class TrialTelemetry:
     envelope: str
@@ -152,29 +157,6 @@ def _read_verifier_timeout_sec(task_root: Path) -> float | None:
     return None
 
 
-def _host_mem_available_mb() -> float | None:
-    try:
-        text = (Path("/proc/meminfo").read_text(encoding="utf-8"))
-    except OSError:
-        return None
-    for line in text.splitlines():
-        if line.startswith("MemAvailable:"):
-            parts = line.split()
-            if len(parts) >= 2:
-                try:
-                    return float(parts[1]) / 1024.0
-                except ValueError:
-                    return None
-    return None
-
-
-def _host_pids_peak() -> int | None:
-    try:
-        return int(Path("/proc/loadavg").read_text().split()[3].split("/")[1])
-    except (OSError, ValueError, IndexError):
-        return None
-
-
 def detect_harness_conflict(message: str | None) -> bool:
     return bool(message and _HARNESS_CONFLICT_RE.search(message))
 
@@ -268,8 +250,16 @@ def classify_stress(trials: list[TrialTelemetry], *, workers: int) -> tuple[str,
     if _all_pass(trials):
         return STABLE, reasons, labels
 
+    if one_x and not one_x_stable:
+        reasons.append("baseline_failed: 1x envelope did not pass consistently (not load-related)")
+        return BASELINE_FAILED, reasons, labels
+
+    if three_x and not _all_pass(three_x):
+        reasons.append("unstable: 3x envelope failures without a resource_sensitive pattern")
+        return UNSTABLE, reasons, labels
+
     reasons.append("unstable: one or more trials did not pass cleanly across envelopes")
-    return LOAD_SENSITIVE, reasons, labels
+    return UNSTABLE, reasons, labels
 
 
 def build_stress_plan(
@@ -355,51 +345,44 @@ def _parse_exception_fields(exception_info: Any) -> tuple[str | None, str | None
         text = json.dumps(exception_info)
         return str(etype) if etype else None, text, None
     text = str(exception_info)
-    exit_code = None
-    match = re.search(r"(?i)exit(?:\s+code)?\s*(\d+)", text)
-    if match:
-        exit_code = int(match.group(1))
+    exit_code = parse_exit_code_from_text(text)
     return None, text, exit_code
 
 
-def _docker_oom_killed(container_id: str) -> bool | None:
-    if not container_id:
-        return None
-    try:
-        result = subprocess.run(
-            ["docker", "inspect", "-f", "{{.State.OOMKilled}}", container_id],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=15,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode != 0:
-        return None
-    value = (result.stdout or "").strip().lower()
-    if value == "true":
-        return True
-    if value == "false":
-        return False
-    return None
+def _trial_name_from_jobs(jobs_dir: Path) -> str | None:
+    names = trial_names_in_jobs(jobs_dir)
+    return names[0] if names else None
 
 
-def _find_trial_container_id(jobs_dir: Path) -> str | None:
-    for trial_path in jobs_dir.glob("*/*"):
-        if not trial_path.is_dir():
-            continue
-        meta = trial_path / "environment.json"
-        if meta.is_file():
-            try:
-                data = json.loads(meta.read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                data = {}
-            for key in ("container_id", "main_container_id", "agent_container_id"):
-                value = data.get(key)
-                if isinstance(value, str) and value.strip():
-                    return value.strip()
-    return None
+def _apply_compose_leaks(telemetry: TrialTelemetry, project: str | None) -> None:
+    if not project:
+        return
+    containers, networks, volumes, error = list_compose_project_resources(project)
+    if error:
+        return
+    telemetry.leaked_containers = sorted(containers)
+    telemetry.leaked_networks = sorted(networks)
+    telemetry.leaked_volumes = sorted(volumes)
+
+
+def _apply_monitor_snapshot(telemetry: TrialTelemetry, monitor: TrialResourceMonitor) -> None:
+    snap = monitor.snapshot()
+    if snap.host_mem_available_min_mb is not None:
+        telemetry.host_mem_available_min_mb = snap.host_mem_available_min_mb
+    if snap.host_pids_peak is not None:
+        telemetry.host_pids_peak = snap.host_pids_peak
+    if snap.oom_killed is True:
+        telemetry.oom_killed = True
+    if snap.exit_code is not None and telemetry.exit_code is None:
+        telemetry.exit_code = snap.exit_code
+    if snap.cgroup_oom_kill_delta is not None:
+        telemetry.cgroup_oom_kill_delta = snap.cgroup_oom_kill_delta
+    if snap.pids_peak is not None:
+        telemetry.pids_peak = snap.pids_peak
+    if snap.pids_limit_missing is not None:
+        telemetry.pids_limit_missing = snap.pids_limit_missing
+    if snap.lingering_agent_procs > telemetry.lingering_agent_procs:
+        telemetry.lingering_agent_procs = snap.lingering_agent_procs
 
 
 class HarborStressRunner:
@@ -418,17 +401,15 @@ class HarborStressRunner:
         multiplier: float,
         workers: int,
     ) -> TrialTelemetry:
+        import time
+
         verifier_timeout = _read_verifier_timeout_sec(package.root)
-        mem_before = _host_mem_available_mb()
-        host_pids = _host_pids_peak()
         telemetry = TrialTelemetry(
             envelope=envelope,
             repeat=repeat,
             worker=worker,
             verifier_timeout_sec=verifier_timeout,
-            host_pids_peak=host_pids,
-            host_mem_available_min_mb=mem_before,
-            pids_limit_missing=True,
+            pids_limit_missing=None,
         )
         with tempfile.TemporaryDirectory(prefix="honestenv-stress-") as directory:
             work = Path(directory)
@@ -436,61 +417,62 @@ class HarborStressRunner:
             _apply_envelope_to_task(task, envelope=envelope, multiplier=multiplier)
             jobs = work / "jobs"
             command = ["harbor", "run", "-p", str(task), "-a", "oracle", "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
-            import time
+            monitor = TrialResourceMonitor(jobs)
+            monitor.start()
+            trial_name: str | None = None
+            project: str | None = None
+            stdout = ""
+            duration = 0.0
+            result = None
+            error = None
+            try:
+                start = time.monotonic()
+                result, error = run_with_timeout(command, timeout=self.timeout_sec)
+                duration = time.monotonic() - start
+                stdout = (result.stdout if result else "") + (result.stderr if result else "")
+                trial = harbor_trial_from_jobs(jobs) if jobs.is_dir() else {}
+                trial_name = trial.get("trial_name") if isinstance(trial, dict) else None
+                if not isinstance(trial_name, str) or not trial_name:
+                    trial_name = _trial_name_from_jobs(jobs)
+                if trial_name:
+                    project = compose_project_name(trial_name)
 
-            start = time.monotonic()
-            result, error = run_with_timeout(command, timeout=self.timeout_sec)
-            duration = time.monotonic() - start
-            mem_after = _host_mem_available_mb()
-            if mem_before is not None and mem_after is not None:
-                telemetry.host_mem_available_min_mb = min(mem_before, mem_after)
+                if error is not None or result is None:
+                    telemetry.exception_message = str(error or "timeout")
+                    telemetry.exception_type = "timeout"
+                else:
+                    reward = read_reward(jobs)
+                    telemetry.reward = float(reward) if reward is not None else None
+                    exception_info = trial.get("exception_info") if isinstance(trial, dict) else None
+                    etype, message, exit_code = _parse_exception_fields(exception_info)
+                    if not message and result.returncode != 0:
+                        message = stdout[:4000] or f"harbor exit {result.returncode}"
+                    telemetry.exception_type = etype
+                    telemetry.exception_message = message
+                    telemetry.exit_code = exit_code if exit_code is not None else (
+                        result.returncode if result.returncode != 0 else None
+                    )
+                    if message and re.search(r"(?i)oomkilled", message):
+                        telemetry.oom_killed = True
 
-            stdout = (result.stdout if result else "") + (result.stderr if result else "")
-            if error is not None or result is None:
-                telemetry.exception_message = str(error or "timeout")
-                telemetry.exception_type = "timeout"
-                annotate_oom_fields(telemetry)
-                return telemetry
+                    parsed = parse_verifier_duration_sec(trial) if isinstance(trial, dict) else None
+                    if parsed is not None:
+                        telemetry.verifier_duration_sec = parsed
+                    elif duration > 0:
+                        telemetry.verifier_duration_sec = duration
+                    if verifier_timeout and telemetry.verifier_duration_sec is not None:
+                        telemetry.verifier_timeout_ratio = telemetry.verifier_duration_sec / verifier_timeout
 
-            trial = harbor_trial_from_jobs(jobs) if jobs.is_dir() else {}
-            reward = read_reward(jobs)
-            telemetry.reward = float(reward) if reward is not None else None
-            exception_info = trial.get("exception_info") if isinstance(trial, dict) else None
-            etype, message, exit_code = _parse_exception_fields(exception_info)
-            if not message and result.returncode != 0:
-                message = stdout[:4000] or f"harbor exit {result.returncode}"
-            telemetry.exception_type = etype
-            telemetry.exception_message = message
-            telemetry.exit_code = exit_code if exit_code is not None else (result.returncode if result.returncode != 0 else None)
+                    telemetry.harness_conflict = detect_harness_conflict(message) or detect_harness_conflict(stdout)
+            finally:
+                monitor.stop()
+                _apply_monitor_snapshot(telemetry, monitor)
+                if not trial_name:
+                    trial_name = _trial_name_from_jobs(jobs)
+                if trial_name and project is None:
+                    project = compose_project_name(trial_name)
+                _apply_compose_leaks(telemetry, project)
 
-            container_id = _find_trial_container_id(jobs)
-            telemetry.oom_killed = _docker_oom_killed(container_id) if container_id else None
-            if message and re.search(r"(?i)oomkilled", message):
-                telemetry.oom_killed = True
-
-            verifier = trial.get("verifier_result") if isinstance(trial, dict) else None
-            if isinstance(verifier, dict):
-                elapsed = verifier.get("elapsed_sec") or verifier.get("duration_sec")
-                if type(elapsed) in (int, float):
-                    telemetry.verifier_duration_sec = float(elapsed)
-            if telemetry.verifier_duration_sec is None:
-                telemetry.verifier_duration_sec = duration
-            if verifier_timeout:
-                telemetry.verifier_timeout_ratio = telemetry.verifier_duration_sec / verifier_timeout
-
-            trial_name = trial.get("trial_name") if isinstance(trial, dict) else None
-            if isinstance(trial_name, str) and trial_name:
-                project = compose_project_name(trial_name)
-                snapshot = resources_for_compose_project(project)
-                if snapshot[2] is None and snapshot[0]:
-                    telemetry.leaked_containers = sorted(snapshot[0])
-                if snapshot[2] is None and snapshot[1]:
-                    telemetry.leaked_networks = sorted(snapshot[1])
-
-            if message and _VOLUME_LEAK_RE.search(message):
-                telemetry.leaked_volumes = ["detected-in-log"]
-
-            telemetry.harness_conflict = detect_harness_conflict(message) or detect_harness_conflict(stdout)
             annotate_oom_fields(telemetry)
             return telemetry
 
