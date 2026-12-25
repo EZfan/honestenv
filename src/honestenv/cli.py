@@ -17,13 +17,19 @@ from .freeze import digest_json
 from .gates.baseline import check_baseline
 from .gates.audit_profile import check_audit_baseline, check_audit_lint
 from .gates.reward_contract import check_reward_contract
+from .gates.verifier_false_negative import check_verifier_false_negative
 from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
 from .reporting.git_tasks import changed_task_dirs, is_multi_task_benchmark, list_task_dirs
-from .reporting.github_annotations import emit_check_annotations, emit_state_annotations
-from .reporting.sarif import build_sarif_from_audit_state, build_sarif_from_check_reports, write_sarif
+from .reporting.github_annotations import emit_check_annotations, emit_state_annotations, emit_trace_annotations
+from .reporting.sarif import (
+    build_sarif_from_audit_state,
+    build_sarif_from_check_reports,
+    build_sarif_from_trace_report,
+    write_sarif,
+)
 from .runner import audit, audit_children, load_audit_task
 from .profile import profile_identity, quality_profile
 from .scaffold import init_task
@@ -44,6 +50,7 @@ def check_task(task_dir: Path, *, static_only: bool = False, profile: str = "fac
             check_audit_lint(package),
             check_audit_baseline(package),
             check_reward_contract(package, profile="audit"),
+            check_verifier_false_negative(package, profile="audit"),
         ]
     else:
         gates = [
@@ -51,6 +58,7 @@ def check_task(task_dir: Path, *, static_only: bool = False, profile: str = "fac
             check_lint(package),
             check_baseline(package),
             check_reward_contract(package, profile="factory"),
+            check_verifier_false_negative(package, profile="factory"),
         ]
     if not static_only and (profile == "factory" or all(gate.passed for gate in gates)):
         gates.extend([
@@ -332,6 +340,20 @@ def run() -> int:
         help="Emit GitHub Actions workflow commands for findings (stdout)",
     )
 
+    trace_parser = subparsers.add_parser(
+        "audit-traces",
+        help="Offline deterministic audit of Harbor trials or ATIF trajectories",
+    )
+    trace_parser.add_argument("path", type=Path, help="Harbor jobs/trials directory, trial dir, or ATIF JSON path")
+    trace_parser.add_argument("--json", type=Path, metavar="PATH", help="Write JSON report to PATH")
+    trace_parser.add_argument("--md", type=Path, metavar="PATH", help="Write Markdown report to PATH")
+    trace_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
+    trace_parser.add_argument(
+        "--github-annotations",
+        action="store_true",
+        help="Emit GitHub Actions workflow commands for findings (stdout)",
+    )
+
     trial_parser = subparsers.add_parser("trial", help="Run model trials")
     trial_parser.add_argument("task_dir", type=Path)
     trial_parser.add_argument("--base-url", required=True)
@@ -380,6 +402,24 @@ def run() -> int:
 
     args = parser.parse_args()
     try:
+        if args.command == "audit-traces":
+            from .trace_audit import audit_path, render_trace_markdown, render_trace_summary, trace_audit_exit_code
+
+            report = audit_path(args.path)
+            print(render_trace_summary(report), end="")
+            payload = report.as_dict()
+            if args.json is not None:
+                args.json.parent.mkdir(parents=True, exist_ok=True)
+                args.json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+            if args.md is not None:
+                args.md.parent.mkdir(parents=True, exist_ok=True)
+                args.md.write_text(render_trace_markdown(report), encoding="utf-8")
+            if args.sarif is not None:
+                write_sarif(args.sarif, build_sarif_from_trace_report(payload))
+            if args.github_annotations:
+                emit_trace_annotations(payload)
+            return trace_audit_exit_code(report)
+
         if args.command == "profile":
             profile = quality_profile()
             print(profile["digest"] if args.digest else json.dumps(profile, indent=2))
@@ -699,7 +739,15 @@ def run() -> int:
                 _write_audit_summary(args.summary_md, state, error=error, evidence_dir=args.evidence_dir)
             except (OSError, ValueError):
                 pass
-        return 2 if args.command in ("audit", "lineage", "record-exposure", "trial", "calibrate", "card") else 1
+        return 2 if args.command in (
+            "audit",
+            "audit-traces",
+            "lineage",
+            "record-exposure",
+            "trial",
+            "calibrate",
+            "card",
+        ) else 1
 
 
 def main() -> None:

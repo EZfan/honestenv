@@ -1,0 +1,135 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import honestenv.cli as cli
+from honestenv.reporting.sarif import build_sarif_from_trace_report, trace_audit_findings
+from honestenv.trace_audit import (
+    TraceAuditReport,
+    audit_atif_path,
+    audit_harbor_trial,
+    audit_path,
+    discover_harbor_trials,
+    trace_audit_exit_code,
+)
+
+FIXTURES = Path(__file__).parent / "fixtures" / "trace_audit"
+
+
+class TraceAuditTests(unittest.TestCase):
+    def test_zero_tests_positive_reward(self):
+        findings = audit_harbor_trial(FIXTURES / "zero_tests")
+        rules = {item.rule_id for item in findings}
+        self.assertIn("honestenv/trace/verifier-zero-tests", rules)
+        self.assertIn("honestenv/trace/reward-verifier-contradiction", rules)
+        self.assertEqual(trace_audit_exit_code(TraceAuditReport(path="trial", findings=findings)), 1)
+
+    def test_oom_jobs_directory(self):
+        report = audit_path(FIXTURES / "oom")
+        rules = {item.rule_id for item in report.findings}
+        self.assertIn("honestenv/trace/oom-killed", rules)
+        self.assertNotIn("honestenv/trace/sigkill-or-timeout", rules)
+
+    def test_exit_137_without_oom_evidence_is_not_oom(self):
+        report = audit_path(FIXTURES / "exit137_only")
+        rules = {item.rule_id for item in report.findings}
+        self.assertIn("honestenv/trace/sigkill-or-timeout", rules)
+        self.assertNotIn("honestenv/trace/oom-killed", rules)
+
+    def test_oomkilled_metadata_is_confirmed_oom(self):
+        findings = audit_harbor_trial(FIXTURES / "oom" / "job" / "trial")
+        oom = [item for item in findings if item.rule_id.endswith("oom-killed")]
+        self.assertEqual(len(oom), 1)
+        self.assertIn("OOMKilled", oom[0].evidence or "")
+
+    def test_atif_tool_error_loop(self):
+        findings = audit_atif_path(FIXTURES / "atif_loop.json")
+        self.assertTrue(any(item.rule_id.endswith("atif-tool-error-loop") for item in findings))
+
+    def test_atif_no_workspace_action(self):
+        findings = audit_atif_path(FIXTURES / "atif_no_workspace.json")
+        item = next(item for item in findings if item.rule_id.endswith("atif-no-workspace-action"))
+        self.assertEqual(item.level, "warning")
+
+    def test_harbor_job_skips_job_root_result_json(self):
+        report = audit_path(FIXTURES / "harbor_job")
+        trials = {item.trial for item in report.findings if item.trial}
+        self.assertTrue(any("task__demo" in (trial or "") for trial in trials))
+        self.assertFalse(any(item.rule_id.endswith("reward-missing") for item in report.findings))
+
+    def test_deep_nested_scan_root_finds_harbor_trials(self):
+        root = FIXTURES / "nested_scan_root"
+        trials = discover_harbor_trials(root)
+        self.assertEqual({path.name for path in trials}, {"task__run1", "task__run2"})
+        report = audit_path(root)
+        self.assertNotEqual(trace_audit_exit_code(report), 2)
+        job_hits = [
+            item
+            for item in report.findings
+            if item.rule_id.endswith("reward-missing") and item.trial and "run-001" == Path(item.trial).name
+        ]
+        self.assertEqual(job_hits, [])
+
+    def test_pytest_source_noise_not_timeout_or_sigkill(self):
+        findings = audit_harbor_trial(FIXTURES / "pytest_timeout_noise")
+        rules = {item.rule_id for item in findings}
+        self.assertNotIn("honestenv/trace/timeout", rules)
+        self.assertNotIn("honestenv/trace/sigkill-or-timeout", rules)
+
+    def test_exception_dict_timeout(self):
+        findings = audit_harbor_trial(FIXTURES / "exception_dict_timeout")
+        self.assertTrue(any(item.rule_id.endswith("timeout") for item in findings))
+
+    def test_exception_dict_oom(self):
+        findings = audit_harbor_trial(FIXTURES / "exception_dict_oom")
+        self.assertTrue(any(item.rule_id.endswith("oom-killed") for item in findings))
+
+    def test_invalid_path_exit_code(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            code = subprocess.run(
+                ["python3", "-m", "honestenv.cli", "audit-traces", tmp],
+                cwd=Path(__file__).resolve().parents[1],
+                capture_output=True,
+                text=True,
+            ).returncode
+        self.assertEqual(code, 2)
+
+    def test_cli_sarif_and_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out_json = Path(tmp) / "out.json"
+            out_sarif = Path(tmp) / "out.sarif"
+            argv = [
+                "honestenv",
+                "audit-traces",
+                str(FIXTURES / "zero_tests"),
+                "--json",
+                str(out_json),
+                "--sarif",
+                str(out_sarif),
+            ]
+            with patch.object(sys, "argv", argv):
+                code = cli.run()
+            self.assertEqual(code, 1)
+            payload = json.loads(out_json.read_text())
+            document = json.loads(out_sarif.read_text())
+            self.assertEqual(document["version"], "2.1.0")
+            self.assertGreater(len(document["runs"][0]["results"]), 0)
+            sarif_findings = trace_audit_findings(payload)
+            self.assertEqual(len(sarif_findings), len(payload["findings"]))
+
+    def test_clean_trial_exit_zero(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "verifier").mkdir(parents=True)
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            (trial / "trial.log").write_text("ok\n")
+            (trial / "verifier" / "test-stdout.txt").write_text("1 passed\n")
+            (trial / "verifier" / "reward.txt").write_text("1\n")
+            report = audit_path(trial)
+            self.assertEqual(trace_audit_exit_code(report), 0)

@@ -21,17 +21,7 @@ runs:
         BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         set -euo pipefail
-        docs_only=false
-        if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${BASE_SHA:-}" ]; then
-          docs_only=true
-          while IFS= read -r file; do
-            [ -n "$file" ] || continue
-            case "$file" in
-              README.md|CHANGELOG.md|docs/*|*.svg|*.png) ;;
-              *) docs_only=false; break ;;
-            esac
-          done < <(git diff --name-only "$BASE_SHA"...HEAD)
-        fi
+        eval "$(bash "$GITHUB_ACTION_PATH/docs-only-scope.sh")"
         echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
     - shell: bash
       env:
