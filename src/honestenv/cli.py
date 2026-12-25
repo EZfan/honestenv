@@ -398,6 +398,41 @@ def run() -> int:
         help="Emit GitHub Actions workflow commands for findings (stdout)",
     )
 
+    rl_gate_parser = subparsers.add_parser(
+        "rl-gate",
+        help="Deterministic RL reward and trajectory pre-training gate",
+    )
+    rl_gate_parser.add_argument(
+        "path",
+        type=Path,
+        help="Harbor trials scan root, Inspect .eval, SWE-bench logs dir, or rewards JSON(L)",
+    )
+    rl_gate_parser.add_argument("--train-config", type=Path, help="verl / SkyRL / prime-rl training YAML or JSON")
+    rl_gate_parser.add_argument(
+        "--framework",
+        choices=("auto", "verl", "skyrl", "prime-rl"),
+        default="auto",
+        help="Training framework for --train-config interpretation",
+    )
+    rl_gate_parser.add_argument(
+        "--adapter",
+        choices=("auto", "harbor", "inspect", "swebench", "rewards"),
+        default="auto",
+    )
+    rl_gate_parser.add_argument("--format", choices=("json", "markdown", "sarif"), default="markdown")
+    rl_gate_parser.add_argument("--out", type=Path, help="Write formatted report to PATH")
+    rl_gate_parser.add_argument(
+        "--max-uniform-group-ratio",
+        type=float,
+        default=0.5,
+        help="Warn/fail when fraction of uniform prompt groups exceeds this threshold",
+    )
+    rl_gate_parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat WARNING findings as gate failures (exit 1)",
+    )
+
     trial_parser = subparsers.add_parser("trial", help="Run model trials")
     trial_parser.add_argument("task_dir", type=Path)
     trial_parser.add_argument("--base-url", required=True)
@@ -463,6 +498,43 @@ def run() -> int:
             if args.github_annotations:
                 emit_trace_annotations(payload)
             return trace_audit_exit_code(report)
+
+        if args.command == "rl-gate":
+            from .rl_gate import (
+                RLGateInputError,
+                build_rl_gate_sarif,
+                parse_and_load_train_config,
+                render_rl_gate_markdown,
+                render_rl_gate_summary,
+                rl_gate_exit_code,
+                run_rl_gate,
+            )
+
+            try:
+                train = parse_and_load_train_config(args.train_config, framework=args.framework)
+                report = run_rl_gate(
+                    args.path,
+                    adapter=args.adapter,
+                    train_config=train,
+                    max_uniform_group_ratio=args.max_uniform_group_ratio,
+                    strict=args.strict,
+                )
+            except RLGateInputError as exc:
+                print(f"honestenv rl-gate: {exc}", file=sys.stderr)
+                return 2
+            except ValueError as exc:
+                print(f"honestenv rl-gate: {exc}", file=sys.stderr)
+                return 2
+            print(render_rl_gate_summary(report), end="")
+            if args.out is not None:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                if args.format == "markdown":
+                    args.out.write_text(render_rl_gate_markdown(report), encoding="utf-8")
+                elif args.format == "json":
+                    args.out.write_text(json.dumps(report.as_dict(), indent=2) + "\n", encoding="utf-8")
+                else:
+                    args.out.write_text(json.dumps(build_rl_gate_sarif(report), indent=2) + "\n", encoding="utf-8")
+            return rl_gate_exit_code(report, strict=args.strict)
 
         if args.command == "stress":
             from .stress import (
@@ -839,6 +911,7 @@ def run() -> int:
         return 2 if args.command in (
             "audit",
             "audit-traces",
+            "rl-gate",
             "lineage",
             "record-exposure",
             "trial",
