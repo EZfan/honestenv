@@ -22,10 +22,19 @@ _OOM_EVIDENCE_RE = re.compile(
 _EXIT_137_RE = re.compile(
     r"(?i)\bexit(?:\s+code)?\s*137\b|(?:\bsignal\s*:\s*9\b|\bsigkill\b)",
 )
-_TIMEOUT_RE = re.compile(
-    r"(?i)timeoutexpired|(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
-    r"(?:trial|agent|verifier)\s+timed\s+out)",
+_HARBOR_TIMEOUT_RE = re.compile(
+    r"(?i)(?:agent|verifier|environmentstart|trial)timeouterror|"
+    r"(?:trial|agent|verifier)\s+timed\s+out\b",
 )
+_HARBOR_TRIAL_RESULT_KEYS = frozenset({
+    "verifier_result",
+    "reward_valid",
+    "agent_result",
+    "trial_name",
+    "task_name",
+})
+_HARBOR_JOB_RESULT_KEYS = frozenset({"n_total_trials", "stats", "n_completed_trials"})
+_NON_HARBOR_RESULT_KEYS = frozenset({"build_rc", "nop", "oracle", "probe"})
 _INFRA_RE = re.compile(
     r"(?i)temporary failure (?:resolving|in name resolution)|could not resolve host|"
     r"name or service not known|connection timed out|network is unreachable|"
@@ -145,9 +154,6 @@ def _reward_from_result(result: dict[str, Any]) -> tuple[float | None, bool]:
             raw = rewards["reward"]
             if type(raw) is int or (type(raw) is float and math.isfinite(raw)):
                 reward = float(raw)
-        exit_code = verifier.get("exit_code")
-        if reward is None and type(exit_code) is int and exit_code == 0:
-            valid = valid or True
     return reward, valid
 
 
@@ -235,6 +241,45 @@ def _audit_verifier_zero_tests(
     ]
 
 
+def _exception_text(exception_info: Any) -> str:
+    if isinstance(exception_info, str):
+        return exception_info.strip()
+    if isinstance(exception_info, dict):
+        parts: list[str] = []
+        for key in ("exception_type", "exception_message", "message", "traceback"):
+            value = exception_info.get(key)
+            if isinstance(value, str) and value.strip():
+                parts.append(value.strip())
+        return "\n".join(parts)
+    return ""
+
+
+def _structured_signal_text(result: dict[str, Any], harness: str) -> str:
+    segments = [_exception_text(result.get("exception_info"))]
+    for key in ("failed", "status", "container_exit_code", "exit_code"):
+        value = result.get(key)
+        if value is not None:
+            segments.append(f"{key}={value}")
+    verifier = result.get("verifier_result")
+    if isinstance(verifier, dict):
+        for key in ("exit_code", "status"):
+            value = verifier.get(key)
+            if value is not None:
+                segments.append(f"verifier.{key}={value}")
+    segments.append(harness)
+    return "\n".join(part for part in segments if part)
+
+
+def _timeout_from_structured(result: dict[str, Any], harness: str) -> bool:
+    exception = result.get("exception_info")
+    if isinstance(exception, dict):
+        etype = str(exception.get("exception_type") or "")
+        if "Timeout" in etype or etype.endswith("TimeoutError"):
+            return True
+    text = _structured_signal_text(result, harness)
+    return bool(_HARBOR_TIMEOUT_RE.search(text))
+
+
 def _audit_oom_timeout(
     harness: str,
     verifier: str,
@@ -245,11 +290,9 @@ def _audit_oom_timeout(
     task: str | None,
 ) -> list[TraceFinding]:
     findings: list[TraceFinding] = []
-    combined = f"{harness}\n{verifier}"
-    exception = result.get("exception_info")
-    if isinstance(exception, str) and exception.strip():
-        combined += f"\n{exception}"
-    if _OOM_EVIDENCE_RE.search(combined):
+    signal_text = _structured_signal_text(result, harness)
+    infra_combined = f"{signal_text}\n{verifier}"
+    if _OOM_EVIDENCE_RE.search(signal_text):
         findings.append(
             _finding(
                 "oom-killed",
@@ -258,11 +301,11 @@ def _audit_oom_timeout(
                 message="Trial log shows confirmed OOM (OOMKilled, memory failure, or cgroup oom_kill)",
                 trial=trial,
                 task=task,
-                evidence=combined,
+                evidence=signal_text,
                 file=str(trial_dir / "trial.log"),
             )
         )
-    elif _EXIT_137_RE.search(combined):
+    elif _EXIT_137_RE.search(signal_text):
         findings.append(
             _finding(
                 "sigkill-or-timeout",
@@ -274,20 +317,20 @@ def _audit_oom_timeout(
                 ),
                 trial=trial,
                 task=task,
-                evidence=combined,
+                evidence=signal_text,
                 file=str(trial_dir / "trial.log"),
             )
         )
-    if _TIMEOUT_RE.search(combined):
+    if _timeout_from_structured(result, harness):
         findings.append(
             _finding(
                 "timeout",
                 level="error",
                 category="infrastructure",
-                message="Trial or verifier hit a timeout boundary",
+                message="Harbor or harness reported a trial timeout",
                 trial=trial,
                 task=task,
-                evidence=combined,
+                evidence=signal_text,
             )
         )
     verifier_dir = trial_dir / "verifier"
@@ -495,31 +538,43 @@ def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | No
             )
         )
         return findings
-    error_sigs: list[str] = []
+    consecutive = 0
+    last_sig: str | None = None
     for step in steps:
         if not isinstance(step, dict):
+            consecutive = 0
+            last_sig = None
             continue
-        for err in _observation_errors(step):
-            error_sigs.append(err)
-        if len(error_sigs) >= 5 and len(set(error_sigs[-5:])) == 1:
-            findings.append(
-                _finding(
-                    "atif-tool-error-loop",
-                    level="error",
-                    category="atif",
-                    message="Five consecutive steps share the same tool error",
-                    trial=trial,
-                    file=source,
-                    evidence=error_sigs[-1],
+        errs = _observation_errors(step)
+        if len(errs) == 1:
+            sig = errs[0]
+            if sig == last_sig:
+                consecutive += 1
+            else:
+                consecutive = 1
+                last_sig = sig
+            if consecutive >= 5:
+                findings.append(
+                    _finding(
+                        "atif-tool-error-loop",
+                        level="error",
+                        category="atif",
+                        message="Five consecutive steps share the same tool error",
+                        trial=trial,
+                        file=source,
+                        evidence=sig,
+                    )
                 )
-            )
-            break
+                break
+        else:
+            consecutive = 0
+            last_sig = None
     workspace_steps = [step for step in steps if isinstance(step, dict) and step.get("source") == "agent"]
     if workspace_steps and not any(_step_has_workspace_action(step) for step in workspace_steps):
         findings.append(
             _finding(
                 "atif-no-workspace-action",
-                level="error",
+                level="warning",
                 category="atif",
                 message="Agent finished without any workspace-modifying tool calls",
                 trial=trial,
@@ -591,21 +646,83 @@ def _is_atif_file(path: Path) -> bool:
     return False
 
 
+def _load_result_json(directory: Path) -> dict[str, Any] | None:
+    path = directory / "result.json"
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _is_harbor_trial_result(data: dict[str, Any]) -> bool:
+    if any(key in data for key in _HARBOR_TRIAL_RESULT_KEYS):
+        return True
+    keys = set(data)
+    if keys and keys <= _NON_HARBOR_RESULT_KEYS:
+        return False
+    return False
+
+
+def _looks_like_harbor_trial_dir(directory: Path) -> bool:
+    if (directory / "verifier").is_dir() or (directory / "agent").is_dir():
+        return True
+    data = _load_result_json(directory)
+    return bool(data and _is_harbor_trial_result(data))
+
+
+def _is_harbor_job_dir(directory: Path) -> bool:
+    if (directory / "job.log").is_file():
+        return True
+    data = _load_result_json(directory)
+    if data and any(key in data for key in _HARBOR_JOB_RESULT_KEYS):
+        return True
+    if data and _is_harbor_trial_result(data):
+        return False
+    if data and not _is_harbor_trial_result(data):
+        for child in directory.iterdir():
+            if child.is_dir() and _looks_like_harbor_trial_dir(child):
+                return True
+    return False
+
+
+def _collect_harbor_trials_under(root: Path) -> list[Path]:
+    found: list[Path] = []
+    for child in sorted(root.iterdir()):
+        if not child.is_dir():
+            continue
+        if _looks_like_harbor_trial_dir(child):
+            found.append(child.resolve())
+            continue
+        if _is_harbor_job_dir(child):
+            found.extend(_collect_harbor_trials_under(child))
+    return found
+
+
 def discover_harbor_trials(path: Path) -> list[Path]:
     path = path.resolve()
     if not path.exists():
         raise ValueError(f"path does not exist: {path}")
     if path.is_file():
         raise ValueError(f"expected a directory for Harbor trials, got file: {path}")
-    if (path / "result.json").is_file():
+    if _looks_like_harbor_trial_dir(path):
         return [path]
-    trials = sorted({item.parent for item in path.glob("*/*/result.json")})
+    if _is_harbor_job_dir(path):
+        return _collect_harbor_trials_under(path)
+    trials = sorted({
+        item.parent.resolve()
+        for item in path.glob("*/*/result.json")
+        if _looks_like_harbor_trial_dir(item.parent)
+    })
     if trials:
         return trials
-    trials_nested = sorted({item.parent for item in path.glob("**/result.json")})
-    if trials_nested:
-        return trials_nested
-    return []
+    collected: list[Path] = []
+    for job in sorted(path.iterdir()):
+        if job.is_dir() and _is_harbor_job_dir(job):
+            collected.extend(_collect_harbor_trials_under(job))
+    return sorted(dict.fromkeys(collected))
 
 
 def discover_atif_paths(path: Path) -> list[Path]:

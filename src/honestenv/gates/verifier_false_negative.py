@@ -10,10 +10,11 @@ from pathlib import Path
 from ..types import GateReport, TaskPackage
 
 _PUBLIC_FETCH = re.compile(
-    r"(?i)\b(?:curl|wget|fetch|httpie)\b|\bgit\s+clone\s+(?:https?|git@)",
+    r"(?i)\b(?:curl|wget|httpie)\b|\bgit\s+clone\s+(?:https?|git@)|\bfetch\s*\(\s*['\"]https?://",
 )
+_LOCAL_HOST = re.compile(r"(?i)localhost|127\.0\.0\.1|0\.0\.0\.0|::1")
 _PIP_ONLINE = re.compile(r"(?i)\bpip(?:3)?\s+install\b(?![^\n#]*--require-hashes)")
-_EARLY_EXIT_ZERO = re.compile(r"(?m)^\s*exit\s+0\b|^\s*return\s+0\b")
+_EARLY_EXIT_ZERO = re.compile(r"(?m)^\s*exit\s+0\b")
 _PYTEST = re.compile(r"(?i)\bpytest\b")
 _IGNORE_PYTEST_RC = re.compile(r"(?i)pytest[^;\n]*(?:\|\||;)\s*(?:true|exit\s+0)")
 _GIT_DIFF = re.compile(r"(?m)\bgit\s+diff\b(?!\s+--cached)")
@@ -78,12 +79,6 @@ def _artifact_path_findings(root: Path, script: str, artifacts: list[str]) -> li
                     if "/" in node.value:
                         py_paths.add(node.value)
     checked = referenced | py_paths
-    for artifact in artifacts:
-        if not any(artifact == path or artifact.endswith(path) or path.endswith(artifact) for path in checked):
-            if artifact not in script:
-                findings.append(
-                    f"verifier-fn: packaged artifact {artifact} not referenced in verifier scripts"
-                )
     only_outputs = sorted(path for path in checked if path.startswith("/app/") or path.startswith("/workspace/"))
     if len(only_outputs) == 1 and len(artifacts) > 1:
         findings.append(
@@ -112,9 +107,13 @@ def _early_exit_findings(script: str) -> list[str]:
             findings.append(
                 "verifier-fn: pytest run is not tied to reward write (missing exit-status guard)"
             )
-    if re.search(r"(?m)^\s*echo\s+[^|]*>\s*/logs/verifier/reward", script) and _EARLY_EXIT_ZERO.search(script):
-        findings.append("verifier-fn: reward may be written while an early `exit 0` bypasses test failures")
     return list(dict.fromkeys(findings))
+
+
+def _public_fetch_line(line: str) -> bool:
+    if not _PUBLIC_FETCH.search(line):
+        return False
+    return not _LOCAL_HOST.search(line)
 
 
 def _offline_findings(root: Path, script: str) -> list[str]:
@@ -131,7 +130,7 @@ def _offline_findings(root: Path, script: str) -> list[str]:
         for number, line in enumerate(text.splitlines(), 1):
             if line.lstrip().startswith("#"):
                 continue
-            if _PUBLIC_FETCH.search(line):
+            if _public_fetch_line(line):
                 findings.append(
                     f"verifier-fn: {label}:{number}: verifier stage fetches remote resources (offline false-negative risk)"
                 )
@@ -177,6 +176,9 @@ def check_verifier_false_negative(package: TaskPackage, *, profile: str = "facto
                     "fetches remote",
                     "pytest exit status",
                     "pytest invoked without checking",
+                    "pytest run is not tied",
+                    "exit 0",
+                    "reward may be written",
                 )
             )
         ]

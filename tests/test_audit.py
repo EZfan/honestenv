@@ -260,8 +260,8 @@ class DockerAuditTests(unittest.TestCase):
         report = GateReport('test', True, 'ok')
         with patch('honestenv.runner.DockerRunner', return_value=fake), patch('honestenv.runner.check_schema', return_value=report), patch('honestenv.runner.check_lint', return_value=report), patch('honestenv.runner.check_baseline', return_value=report), patch('honestenv.runner.check_reward_contract', return_value=report):
             summary = audit(self.task, self.state, tier='full')['summary']
-        self.assertEqual(summary['cases']['planned'], 8)
-        self.assertEqual(summary['cases']['rows']['static:none'], dict(planned=4, judged=0, unjudged=4))
+        self.assertEqual(summary['cases']['planned'], 9)
+        self.assertEqual(summary['cases']['rows']['static:none'], dict(planned=5, judged=0, unjudged=5))
         self.assertEqual(summary['cases']['rows']['variant:must-reject']['unjudged'], 1)
         self.assertEqual(summary['cases']['rows']['variant:must-accept']['unjudged'], 1)
         self.assertIsNone(summary['kill_rate']['rate'])

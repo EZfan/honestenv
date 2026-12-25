@@ -51,7 +51,28 @@ class TraceAuditTests(unittest.TestCase):
 
     def test_atif_no_workspace_action(self):
         findings = audit_atif_path(FIXTURES / "atif_no_workspace.json")
-        self.assertTrue(any(item.rule_id.endswith("atif-no-workspace-action") for item in findings))
+        item = next(item for item in findings if item.rule_id.endswith("atif-no-workspace-action"))
+        self.assertEqual(item.level, "warning")
+
+    def test_harbor_job_skips_job_root_result_json(self):
+        report = audit_path(FIXTURES / "harbor_job")
+        trials = {item.trial for item in report.findings if item.trial}
+        self.assertTrue(any("task__demo" in (trial or "") for trial in trials))
+        self.assertFalse(any(item.rule_id.endswith("reward-missing") for item in report.findings))
+
+    def test_pytest_source_noise_not_timeout_or_sigkill(self):
+        findings = audit_harbor_trial(FIXTURES / "pytest_timeout_noise")
+        rules = {item.rule_id for item in findings}
+        self.assertNotIn("honestenv/trace/timeout", rules)
+        self.assertNotIn("honestenv/trace/sigkill-or-timeout", rules)
+
+    def test_exception_dict_timeout(self):
+        findings = audit_harbor_trial(FIXTURES / "exception_dict_timeout")
+        self.assertTrue(any(item.rule_id.endswith("timeout") for item in findings))
+
+    def test_exception_dict_oom(self):
+        findings = audit_harbor_trial(FIXTURES / "exception_dict_oom")
+        self.assertTrue(any(item.rule_id.endswith("oom-killed") for item in findings))
 
     def test_invalid_path_exit_code(self):
         with tempfile.TemporaryDirectory() as tmp:
