@@ -12,20 +12,47 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/test
-        with:
-          test-command: python -m unittest discover -s tests -v
 
   test-latest-harbor:
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
+      - id: scope
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          docs_only=false
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "${BASE_SHA:-}" ]; then
+            docs_only=true
+            while IFS= read -r file; do
+              [ -n "$file" ] || continue
+              case "$file" in
+                README.md|CHANGELOG.md|docs/*|*.svg|*.png) ;;
+                *) docs_only=false; break ;;
+              esac
+            done < <(git diff --name-only "$BASE_SHA"...HEAD)
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: pip install .
+          cache: pip
+      - run: pip install pytest pytest-xdist .
       - run: pip install --upgrade harbor
-      - run: python -m unittest discover -s tests -v
+      - shell: bash
+        env:
+          DOCS_ONLY: ${{ steps.scope.outputs.docs_only }}
+        run: |
+          set -euo pipefail
+          if [ "$DOCS_ONLY" = "true" ]; then
+            pytest -n auto tests/test_docs_public.py -q
+          else
+            pytest -n auto tests/ -q
+          fi
 
   runtime:
     runs-on: ubuntu-latest

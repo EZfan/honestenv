@@ -1,11 +1,15 @@
+import io
 import os
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from honestenv.cli import check_task
 from honestenv.gates.audit_profile import check_audit_lint
 from honestenv.package import load
 
@@ -18,14 +22,30 @@ class AuditProfileRegressionTest(unittest.TestCase):
         self.tests = self.task / "tests"
         shutil.copytree(Path("tasks/reservation-window"), self.task)
 
-    def check(self):
-        return subprocess.run(
-            ["honestenv", "check", str(self.task), "--profile", "audit", "--static-only"],
-            capture_output=True, text=True, check=False,
+    def check(self, *, use_cli_subprocess: bool = False):
+        if use_cli_subprocess:
+            return subprocess.run(
+                ["honestenv", "check", str(self.task), "--profile", "audit", "--static-only"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        buffer = io.StringIO()
+        with redirect_stdout(buffer):
+            report = check_task(self.task, static_only=True, profile="audit")
+        stdout = buffer.getvalue()
+        return SimpleNamespace(
+            returncode=0 if report.passed else 1,
+            stdout=stdout,
+            stderr="",
         )
 
     def test_real_cli_reaches_audit_gates(self):
-        result = self.check()
+        result = self.check(use_cli_subprocess=True)
+        in_process = self.check()
+        self.assertEqual(in_process.returncode, result.returncode, in_process.stdout)
+        self.assertEqual(in_process.stdout, result.stdout)
+        result = in_process
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("schema", result.stdout)
         self.assertNotIn("TypeError", result.stderr)

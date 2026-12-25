@@ -8,6 +8,9 @@ from honestenv.gates.lint import check_lint
 
 
 class HarborLintTest(unittest.TestCase):
+    def setUp(self):
+        harbor_cli.clear_lint_cache()
+
     @patch("honestenv.harbor_cli.subprocess.run")
     def test_lint_with_and_without_extended_selection(self, run):
         task_dir = Path("task directory")
@@ -24,6 +27,25 @@ class HarborLintTest(unittest.TestCase):
                     CommandResult(argv, returncode, "output", "diagnostics"),
                 )
                 run.assert_called_with(argv, capture_output=True, text=True, check=False)
+
+    @patch("honestenv.harbor_cli.subprocess.run")
+    def test_lint_reuses_cache_for_same_task_metadata(self, run):
+        import shutil
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "task"
+            shutil.copytree(Path("tasks/reservation-window"), root)
+            run.return_value = subprocess.CompletedProcess([], 0, stdout="", stderr="")
+            harbor_cli.lint(root, extend_select_all=True)
+            harbor_cli.lint(root, extend_select_all=True)
+            (root / "tests" / "test.sh").write_text("#!/bin/sh\necho changed\n")
+            harbor_cli.lint(root, extend_select_all=True)
+            config = root / "task.toml"
+            config.write_text(config.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+            harbor_cli.lint(root, extend_select_all=True)
+        self.assertEqual(run.call_count, 2)
 
     @patch("honestenv.gates.lint.harbor_cli.lint")
     def test_gate_maps_returncode_and_details(self, lint):

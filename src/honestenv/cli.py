@@ -223,6 +223,7 @@ def verify_pack(dataset: Path) -> None:
 
 def run() -> int:
     parser = argparse.ArgumentParser(prog="honestenv")
+    parser.add_argument("-V", "--version", action="version", version=f"honestenv {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     init_parser = subparsers.add_parser(

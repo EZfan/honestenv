@@ -12,9 +12,17 @@ from glob import escape
 from pathlib import Path
 
 from .. import harbor_cli
+from ..harbor_cli import _lint_input_digest
 from ..types import GateReport, TaskPackage
 from .baseline import nondeterministic_material, policy_findings
 from .python_verifier import delegated_reward
+
+
+_COMPOSE_VALIDATION_CACHE: dict[tuple[str, str], tuple[bool, list[str], list[str]]] = {}
+
+
+def clear_compose_validation_cache() -> None:
+    _COMPOSE_VALIDATION_CACHE.clear()
 
 
 def _report(name, failures, warnings):
@@ -74,7 +82,24 @@ def check_audit_lint(package: TaskPackage, timeout: float | None = None) -> Gate
     warnings = []
     failures = []
     try:
-        host_limitation = _validate_compose(package.root, failures, warnings, deadline)
+        root = package.root.resolve()
+        compose_key = (str(root), _lint_input_digest(root))
+        cached_compose = _COMPOSE_VALIDATION_CACHE.get(compose_key)
+        if cached_compose is not None:
+            host_limitation, compose_failures, compose_warnings = cached_compose
+            failures.extend(compose_failures)
+            warnings.extend(compose_warnings)
+        else:
+            compose_failures: list[str] = []
+            compose_warnings: list[str] = []
+            host_limitation = _validate_compose(root, compose_failures, compose_warnings, deadline)
+            _COMPOSE_VALIDATION_CACHE[compose_key] = (
+                host_limitation,
+                list(compose_failures),
+                list(compose_warnings),
+            )
+            failures.extend(compose_failures)
+            warnings.extend(compose_warnings)
         for extended in (False, True):
             label = "Harbor extend-all" if extended else "Harbor default"
             result = harbor_cli.lint(package.root, extend_select_all=extended, timeout=_remaining(deadline))

@@ -19,6 +19,9 @@ classifiers = [
 ]
 dependencies = ["harbor>=0.27.0,<1.0"]
 
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-xdist>=3.5"]
+
 [project.urls]
 Homepage = "https://github.com/EZfan/honestenv"
 Repository = "https://github.com/EZfan/honestenv"
