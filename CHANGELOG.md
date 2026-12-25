@@ -6,6 +6,8 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Add `honestenv stress <task-path>` for deterministic resource-envelope (`1x`, `3x`) and host-pressure concurrency audits with strict OOM attribution, compose leak detection, and structured trial telemetry (`--dry-run`, `--json-report`, exit codes `0/1/2`).
+- Add `honestenv check --oracle-variants` with `--variant-repeats` for a two-way verifier sensitivity gate (positive harmless perturbations vs negative controls); default `check` behavior is unchanged when the flag is omitted.
 - Add `honestenv audit-traces <path>` for zero-LLM, offline deterministic review of Harbor job/trial directories and ATIF trajectories (JSON v1 and `.atif.jsonl`), with `--json`, `--md`, `--sarif`, and `--github-annotations`. Exit codes: `0` (no error-level findings), `1` (error findings), `2` (invalid input).
 - Detect verifier zero-test-collected / early-exit false negatives, infrastructure and reward-contract anomalies, and ATIF empty steps, repeated tool-error loops, and missing workspace actions.
 - Classify confirmed OOM only with `OOMKilled`, `Cannot allocate memory`, or cgroup `oom_kill` evidence; bare exit 137/SIGKILL is reported as `sigkill-or-timeout` (timeout, `pkill -9`, or teardown—not assumed OOM).

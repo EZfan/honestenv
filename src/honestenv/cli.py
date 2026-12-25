@@ -36,7 +36,15 @@ from .scaffold import init_task
 from .types import CheckReport, GateReport, TaskPackage
 
 
-def check_task(task_dir: Path, *, static_only: bool = False, profile: str = "factory") -> CheckReport:
+def check_task(
+    task_dir: Path,
+    *,
+    static_only: bool = False,
+    profile: str = "factory",
+    oracle_variants: bool = False,
+    variant_repeats: int = 3,
+    variant_runner=None,
+) -> CheckReport:
     if profile == "audit":
         package, schema = load_audit_task(task_dir)
         if not schema.passed:
@@ -65,6 +73,13 @@ def check_task(task_dir: Path, *, static_only: bool = False, profile: str = "fac
             check_agent(package, agent="oracle", expected_reward=1.0),
             check_agent(package, agent="nop", expected_reward=0.0),
         ])
+    if oracle_variants and not static_only and all(gate.passed for gate in gates):
+        from .oracle_variants import CopyVariantRunner, check_oracle_variants_gate, harbor_oracle_reward
+
+        runner = variant_runner
+        if runner is None:
+            runner = CopyVariantRunner(package, baseline_runner=harbor_oracle_reward)
+        gates.append(check_oracle_variants_gate(package, runner, variant_repeats=variant_repeats))
     if content_hash(package) != package.content_hash or permissions(package) != original_permissions:
         raise ValueError("task content changed during checks")
     return _print_report(package, gates)
@@ -257,6 +272,35 @@ def run() -> int:
         action="store_true",
         help="Emit GitHub Actions workflow commands for findings (stdout)",
     )
+    check_parser.add_argument(
+        "--oracle-variants",
+        action="store_true",
+        help="Run deterministic oracle verifier sensitivity variants after runtime oracle/nop checks",
+    )
+    check_parser.add_argument(
+        "--variant-repeats",
+        type=int,
+        default=3,
+        help="Oracle variant repeats per variant (minimum 3; used with --oracle-variants)",
+    )
+
+    stress_parser = subparsers.add_parser(
+        "stress",
+        help="Resource envelope and concurrency stress audit for one task",
+    )
+    stress_parser.add_argument("task_path", type=Path)
+    stress_parser.add_argument(
+        "--envelopes",
+        default="1x,3x,host-pressure",
+        help="Comma-separated envelopes: 1x, 3x, host-pressure",
+    )
+    stress_parser.add_argument("--repeats", type=int, default=3)
+    stress_parser.add_argument("--workers", type=int, default=2)
+    stress_parser.add_argument("--format", choices=("json", "markdown"), default="markdown")
+    stress_parser.add_argument("--out", type=Path)
+    stress_parser.add_argument("--json-report", type=Path)
+    stress_parser.add_argument("--dry-run", action="store_true")
+    stress_parser.add_argument("--plan-only", action="store_true")
 
     test_parser = subparsers.add_parser("test-gates", help="Check tasks in tasks/")
     test_parser.add_argument("--static-only", action="store_true")
@@ -419,6 +463,51 @@ def run() -> int:
             if args.github_annotations:
                 emit_trace_annotations(payload)
             return trace_audit_exit_code(report)
+
+        if args.command == "stress":
+            from .stress import (
+                build_stress_plan,
+                parse_envelopes,
+                render_stress_markdown,
+                run_stress,
+                stress_exit_code,
+            )
+
+            if args.repeats < 1:
+                raise ValueError("--repeats must be at least 1")
+            if args.workers < 1:
+                raise ValueError("--workers must be at least 1")
+            envelopes = parse_envelopes(args.envelopes)
+            dry = args.dry_run or args.plan_only
+            if dry:
+                plan = build_stress_plan(args.task_path, envelopes=envelopes, repeats=args.repeats, workers=args.workers)
+                payload = json.dumps(plan, indent=2) + "\n"
+                print(payload if args.format == "json" else f"# stress plan\n\n```json\n{payload}```\n")
+                if args.out is not None:
+                    args.out.parent.mkdir(parents=True, exist_ok=True)
+                    args.out.write_text(payload, encoding="utf-8")
+                return 0
+            report = run_stress(
+                args.task_path,
+                envelopes=envelopes,
+                repeats=args.repeats,
+                workers=args.workers,
+            )
+            payload = json.dumps(report.to_dict(), indent=2) + "\n"
+            if args.format == "json":
+                print(payload, end="")
+            else:
+                print(render_stress_markdown(report), end="")
+            if args.out is not None:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(
+                    payload if args.format == "json" else render_stress_markdown(report),
+                    encoding="utf-8",
+                )
+            if args.json_report is not None:
+                args.json_report.parent.mkdir(parents=True, exist_ok=True)
+                args.json_report.write_text(payload, encoding="utf-8")
+            return stress_exit_code(report)
 
         if args.command == "profile":
             profile = quality_profile()
@@ -651,16 +740,24 @@ def run() -> int:
                     + ", ".join(path.name for path in tasks),
                     file=sys.stderr,
                 )
+            if getattr(args, "oracle_variants", False) and args.variant_repeats < 3:
+                raise ValueError("--variant-repeats must be at least 3")
+            check_kwargs = {
+                "static_only": args.static_only,
+                "profile": args.profile,
+                "oracle_variants": getattr(args, "oracle_variants", False),
+                "variant_repeats": getattr(args, "variant_repeats", 3),
+            }
             if tasks:
                 reports = [
-                    check_task(path, static_only=args.static_only, profile=args.profile)
+                    check_task(path, **check_kwargs)
                     for path in tasks
                 ]
                 return finish_check(
                     reports,
                     payload=json.dumps([asdict(item) for item in reports], default=str, indent=2) + "\n",
                 )
-            report = check_task(args.task_dir, static_only=args.static_only, profile=args.profile)
+            report = check_task(args.task_dir, **check_kwargs)
             finish_check(
                 [report],
                 payload=json.dumps(asdict(report), default=str, indent=2) + "\n" if args.out is not None else None,
@@ -747,6 +844,7 @@ def run() -> int:
             "trial",
             "calibrate",
             "card",
+            "stress",
         ) else 1
 
 
