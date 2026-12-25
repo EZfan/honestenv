@@ -20,6 +20,9 @@ from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
+from .reporting.git_tasks import changed_task_dirs, is_multi_task_benchmark, list_task_dirs
+from .reporting.github_annotations import emit_check_annotations, emit_state_annotations
+from .reporting.sarif import build_sarif_from_audit_state, build_sarif_from_check_reports, write_sarif
 from .runner import audit, audit_children, load_audit_task
 from .profile import profile_identity, quality_profile
 from .scaffold import init_task
@@ -69,6 +72,60 @@ def _task_roots(task_dir: Path) -> list[Path]:
             if path.is_dir() and ((path / "task.toml").is_file() or (path / "instruction.md").is_file())
         )
     return []
+
+
+def _write_empty_audit_state(path: Path, task_dir: Path, *, profile: str, tier: str, changed_since: str) -> dict:
+    from .reporting.git_tasks import list_task_dirs
+
+    identity = {
+        "tasks": {},
+        "tier": tier,
+        "version": __version__,
+        "plan_version": "2",
+        "profile": profile_identity(),
+        "changed_since": changed_since,
+        "selected_tasks": [],
+    }
+    if profile == "audit":
+        identity["check_profile"] = profile
+    state = {
+        "identity": identity,
+        "cache_key": digest_json(identity),
+        "results": {},
+        "complete": True,
+        "skipped": {
+            "reason": "no_tasks_changed",
+            "benchmark_dir": str(task_dir.resolve()),
+            "known_tasks": [str(path.resolve()) for path in list_task_dirs(task_dir)],
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    return state
+
+
+def _emit_audit_reporting(
+    state: dict,
+    *,
+    sarif_path: Path | None,
+    github_annotations: bool,
+) -> None:
+    if sarif_path is not None:
+        write_sarif(sarif_path, build_sarif_from_audit_state(state))
+    if github_annotations:
+        emit_state_annotations(state)
+
+
+def _emit_check_reporting(
+    reports: list[CheckReport],
+    *,
+    sarif_path: Path | None,
+    github_annotations: bool,
+) -> None:
+    if sarif_path is not None:
+        write_sarif(sarif_path, build_sarif_from_check_reports(reports))
+    if github_annotations:
+        emit_check_annotations(reports)
 
 
 def _reject_summary_inside_tasks(task_dir: Path, summary_md: Path) -> None:
@@ -169,6 +226,17 @@ def run() -> int:
     check_parser.add_argument("--out", type=Path)
     check_parser.add_argument("--profile", choices=("factory", "audit"), default="factory")
     check_parser.add_argument("--static-only", action="store_true", help="Run schema, lint and factory checks only")
+    check_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
+    check_parser.add_argument(
+        "--changed-since",
+        metavar="GIT_REF",
+        help="Check only task directories with paths changed since the merge-base of HEAD and GIT_REF",
+    )
+    check_parser.add_argument(
+        "--github-annotations",
+        action="store_true",
+        help="Emit GitHub Actions workflow commands for findings (stdout)",
+    )
 
     test_parser = subparsers.add_parser("test-gates", help="Check tasks in tasks/")
     test_parser.add_argument("--static-only", action="store_true")
@@ -237,6 +305,17 @@ def run() -> int:
                               help="Wall-clock seconds for the LLM loop per task")
     audit_parser.add_argument("--adversarial-required", action="store_true",
                               help="Treat a skipped LLM loop as an incomplete audit")
+    audit_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
+    audit_parser.add_argument(
+        "--changed-since",
+        metavar="GIT_REF",
+        help="Audit only tasks changed since the merge-base of HEAD and GIT_REF (working tree and untracked)",
+    )
+    audit_parser.add_argument(
+        "--github-annotations",
+        action="store_true",
+        help="Emit GitHub Actions workflow commands for findings (stdout)",
+    )
 
     trial_parser = subparsers.add_parser("trial", help="Run model trials")
     trial_parser.add_argument("task_dir", type=Path)
@@ -370,6 +449,36 @@ def run() -> int:
                     args.timeout_sec = 300 if args.tier in ("docker", "full") else 3600
             if args.summary_md is not None:
                 _reject_summary_inside_tasks(args.task_dir, args.summary_md)
+            only_names = None
+            if args.changed_since:
+                selected = changed_task_dirs(args.task_dir, args.changed_since)
+                if not selected:
+                    print(
+                        f"honestenv: no tasks changed since {args.changed_since}; skipping audit",
+                        file=sys.stderr,
+                    )
+                    state = _write_empty_audit_state(
+                        args.out,
+                        args.task_dir,
+                        profile=args.profile,
+                        tier=args.tier,
+                        changed_since=args.changed_since,
+                    )
+                    if args.summary_md is not None:
+                        _write_audit_summary(args.summary_md, state)
+                    _emit_audit_reporting(
+                        state,
+                        sarif_path=args.sarif,
+                        github_annotations=args.github_annotations,
+                    )
+                    print(json.dumps(state, indent=2))
+                    return 0
+                only_names = frozenset(path.name for path in selected)
+                print(
+                    f"honestenv: auditing {len(selected)} task(s) changed since {args.changed_since}: "
+                    + ", ".join(path.name for path in selected),
+                    file=sys.stderr,
+                )
             adversarial_flags = (
                 args.adversarial != "off" or args.adversarial_mode != "black-box" or args.adversarial_model
                 or args.adversarial_base_url or args.adversarial_api_key_env or args.adversarial_required
@@ -389,8 +498,14 @@ def run() -> int:
                           adversarial_api_key_env=args.adversarial_api_key_env,
                           adversarial_max_steps=args.adversarial_max_steps,
                           adversarial_timeout=args.adversarial_timeout,
-                          adversarial_required=args.adversarial_required)
+                          adversarial_required=args.adversarial_required,
+                          only_task_names=only_names)
             print(json.dumps(state, indent=2))
+            _emit_audit_reporting(
+                state,
+                sarif_path=args.sarif,
+                github_annotations=args.github_annotations,
+            )
             if args.profile == "audit" and args.tier in ("docker", "full") and isinstance(state.get("verdicts"), dict):
                 from .runtime_audit import audit_exit_code
                 code = audit_exit_code(state)
@@ -430,15 +545,66 @@ def run() -> int:
 
         if args.command == "check":
             tasks = audit_children(args.task_dir) if args.profile == "audit" else []
-            if tasks:
-                reports = [check_task(path, static_only=args.static_only, profile="audit") for path in tasks]
-                if args.out is not None:
-                    data = json.dumps([asdict(item) for item in reports], default=str, indent=2)
-                    args.out.write_text(data + "\n", encoding="utf-8")
+            bench_multi = is_multi_task_benchmark(args.task_dir)
+
+            def finish_check(reports: list[CheckReport], *, payload: str | None) -> int:
+                if args.out is not None and payload is not None:
+                    args.out.write_text(payload, encoding="utf-8")
+                _emit_check_reporting(
+                    reports,
+                    sarif_path=args.sarif,
+                    github_annotations=args.github_annotations,
+                )
                 return 0 if all(item.passed for item in reports) else 1
+
+            def skip_check(message: str, *, out_payload: str | None) -> int:
+                print(message, file=sys.stderr)
+                if args.out is not None and out_payload is not None:
+                    args.out.write_text(out_payload, encoding="utf-8")
+                _emit_check_reporting(
+                    [],
+                    sarif_path=args.sarif,
+                    github_annotations=args.github_annotations,
+                )
+                return 0
+
+            if args.changed_since:
+                selected = changed_task_dirs(args.task_dir, args.changed_since)
+                if not selected:
+                    multi = bool(tasks) or (args.profile == "factory" and bench_multi)
+                    return skip_check(
+                        f"honestenv: no tasks changed since {args.changed_since}; skipping check",
+                        out_payload=("[]\n" if multi else '{"skipped": true}\n') if args.out is not None else None,
+                    )
+                selected_names = {path.resolve() for path in selected}
+                if tasks:
+                    tasks = [path for path in tasks if path.resolve() in selected_names]
+                elif bench_multi:
+                    tasks = [path for path in list_task_dirs(args.task_dir) if path.resolve() in selected_names]
+                elif args.task_dir.resolve() not in selected_names:
+                    return skip_check(
+                        f"honestenv: task {args.task_dir} unchanged since {args.changed_since}; skipping check",
+                        out_payload='{"skipped": true}\n' if args.out is not None else None,
+                    )
+                print(
+                    f"honestenv: checking {len(tasks)} task(s) changed since {args.changed_since}: "
+                    + ", ".join(path.name for path in tasks),
+                    file=sys.stderr,
+                )
+            if tasks:
+                reports = [
+                    check_task(path, static_only=args.static_only, profile=args.profile)
+                    for path in tasks
+                ]
+                return finish_check(
+                    reports,
+                    payload=json.dumps([asdict(item) for item in reports], default=str, indent=2) + "\n",
+                )
             report = check_task(args.task_dir, static_only=args.static_only, profile=args.profile)
-            if args.out is not None:
-                args.out.write_text(json.dumps(asdict(report), default=str, indent=2) + "\n", encoding="utf-8")
+            finish_check(
+                [report],
+                payload=json.dumps(asdict(report), default=str, indent=2) + "\n" if args.out is not None else None,
+            )
         else:
             source = load(args.task_dir).root
             with tempfile.TemporaryDirectory(prefix="honestenv-snapshot-") as directory:

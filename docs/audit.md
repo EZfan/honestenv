@@ -172,3 +172,30 @@ This excerpt is from a local static run on `tasks/version-compare`; Harbor was a
 ```
 
 For Harbor-backed evidence packs, see [evidence replay](evidence-replay.md); replay executes the bundled task, so use only trusted packs.
+
+## Pull request CI (SARIF and incremental scans)
+
+`--changed-since <git-ref>` computes `merge-base(HEAD, <git-ref>)`, then unions: (1) paths touched by commits on the current branch in `merge-base..HEAD`, (2) staged and unstaged edits relative to `HEAD`, and (3) untracked files. Renames record both the old and new paths so cross-task moves select every still-existing task directory they touch.
+
+On a pull request, audit only tasks touched since the merge base and upload SARIF to GitHub Code Scanning:
+
+```sh
+honestenv audit path/to/tasks \
+  --profile audit \
+  --tier static \
+  --out /tmp/audit-state.json \
+  --changed-since origin/main \
+  --sarif /tmp/honestenv.sarif.json
+
+# Optional: surface line-level annotations in the Actions log
+honestenv audit path/to/tasks \
+  --profile audit \
+  --tier static \
+  --out /tmp/audit-state.json \
+  --changed-since "${{ github.event.pull_request.base.sha }}" \
+  --github-annotations
+```
+
+The composite action at the repository root accepts the same flags through `extra-args`, for example `extra-args: --changed-since origin/main --sarif /tmp/honestenv.sarif.json --github-annotations`.
+
+When no task directories change, honestenv exits 0, skips work, and still writes a valid empty SARIF file when `--sarif` is set.

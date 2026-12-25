@@ -53,7 +53,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
           adversarial: str = 'off', adversarial_mode: str = 'black-box', adversarial_model: str | None = None,
           adversarial_base_url: str | None = None, adversarial_api_key_env: str | None = None,
           adversarial_max_steps: int = 6, adversarial_timeout: float = 1800,
-          adversarial_required: bool = False) -> dict:
+          adversarial_required: bool = False, only_task_names: frozenset[str] | None = None) -> dict:
     if profile not in ('factory', 'audit'):
         raise ValueError('invalid audit profile')
     if tier in ('docker', 'full'):
@@ -70,7 +70,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
                                  adversarial_api_key_env=adversarial_api_key_env,
                                  adversarial_max_steps=adversarial_max_steps,
                                  adversarial_timeout=adversarial_timeout,
-                                 adversarial_required=adversarial_required)
+                                 adversarial_required=adversarial_required,
+                                 only_task_names=only_task_names)
         return _docker_audit(task_dir, state_path, tier=tier, workers=workers,
                              timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network, plugins=plugins)
     if plugins:
@@ -81,6 +82,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
         raise ValueError('invalid audit budget or tier')
     if profile == 'audit':
         task_dirs = audit_children(task_dir) or [task_dir]
+        if only_task_names is not None:
+            task_dirs = [path for path in task_dirs if path.name in only_task_names]
         loaded = [load_audit_task(path) for path in task_dirs]
         packages = [package for package, _ in loaded]
         schemas = {package.root: schema for package, schema in loaded}
@@ -93,6 +96,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
             task_dirs = sorted(path for path in task_dir.iterdir() if path.is_dir() and (path / 'task.toml').is_file())
         else:
             task_dirs = []
+        if only_task_names is not None:
+            task_dirs = [path for path in task_dirs if path.name in only_task_names]
         if not task_dirs:
             raise ValueError('no task packages found')
         packages = [load(path) for path in task_dirs]
