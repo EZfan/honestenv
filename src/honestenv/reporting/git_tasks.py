@@ -45,10 +45,67 @@ def _git_lines(repo_root: Path, *args: str) -> list[str]:
     return [line for line in result.stdout.splitlines() if line.strip()]
 
 
-def collect_changed_paths(repo_root: Path, ref: str) -> list[str]:
+def merge_base_with_head(repo_root: Path, ref: str) -> str:
     resolve_git_ref(repo_root, ref)
+    lines = _git_lines(repo_root, "merge-base", "HEAD", ref)
+    if not lines:
+        raise ValueError(f"could not compute merge-base between HEAD and {ref!r}")
+    return lines[0]
+
+
+def _paths_from_name_status_output(stdout: str) -> set[str]:
     paths: set[str] = set()
-    paths.update(_git_lines(repo_root, "diff", "--name-only", "--diff-filter=ACDMRTUXB", ref))
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        status = parts[0]
+        if status and status[0] in ("R", "C") and len(parts) >= 3:
+            paths.add(parts[1])
+            paths.add(parts[2])
+        else:
+            paths.add(parts[-1])
+    return paths
+
+
+def _paths_from_diff_status(repo_root: Path, revision: str, *, cached: bool) -> set[str]:
+    command = ["git", "-C", str(repo_root), "diff", "--name-status", "-M", revision]
+    if cached:
+        command.insert(-1, "--cached")
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        message = (result.stderr or result.stdout or "").strip() or "git diff failed"
+        raise ValueError(message)
+    return _paths_from_name_status_output(result.stdout)
+
+
+def _paths_from_diff_range(repo_root: Path, revision_range: str) -> set[str]:
+    result = subprocess.run(
+        ["git", "-C", str(repo_root), "diff", "--name-status", "-M", revision_range],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode:
+        message = (result.stderr or result.stdout or "").strip() or "git diff failed"
+        raise ValueError(message)
+    return _paths_from_name_status_output(result.stdout)
+
+
+def collect_changed_paths(repo_root: Path, ref: str) -> list[str]:
+    """Paths changed on HEAD since merge-base(HEAD, ref), plus local edits and untracked files."""
+    merge_base = merge_base_with_head(repo_root, ref)
+    paths: set[str] = set()
+    paths.update(_paths_from_diff_range(repo_root, f"{merge_base}..HEAD"))
+    paths.update(_paths_from_diff_status(repo_root, "HEAD", cached=False))
+    paths.update(_paths_from_diff_status(repo_root, "HEAD", cached=True))
     paths.update(_git_lines(repo_root, "ls-files", "--others", "--exclude-standard"))
     return sorted(paths)
 
@@ -64,6 +121,13 @@ def list_task_dirs(root: Path) -> list[Path]:
         for path in root.iterdir()
         if path.is_dir() and ((path / "task.toml").is_file() or (path / "instruction.md").is_file())
     )
+
+
+def is_multi_task_benchmark(root: Path) -> bool:
+    tasks = list_task_dirs(root)
+    if len(tasks) > 1:
+        return True
+    return bool(tasks and tasks[0].resolve() != root.resolve())
 
 
 def _path_under_task(changed: Path, task: Path) -> bool:
@@ -93,4 +157,4 @@ def changed_task_dirs(benchmark_dir: Path, ref: str) -> list[Path]:
             if _path_under_task(candidate, task):
                 touched.append(task)
                 break
-    return sorted(touched, key=lambda path: str(path))
+    return sorted(set(touched), key=lambda path: str(path))

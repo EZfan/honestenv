@@ -20,7 +20,7 @@ from .gates.lint import check_lint
 from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
-from .reporting.git_tasks import changed_task_dirs
+from .reporting.git_tasks import changed_task_dirs, is_multi_task_benchmark, list_task_dirs
 from .reporting.github_annotations import emit_check_annotations, emit_state_annotations
 from .reporting.sarif import build_sarif_from_audit_state, build_sarif_from_check_reports, write_sarif
 from .runner import audit, audit_children, load_audit_task
@@ -230,7 +230,7 @@ def run() -> int:
     check_parser.add_argument(
         "--changed-since",
         metavar="GIT_REF",
-        help="When task_dir is a benchmark folder, check only task directories changed since GIT_REF",
+        help="Check only task directories with paths changed since the merge-base of HEAD and GIT_REF",
     )
     check_parser.add_argument(
         "--github-annotations",
@@ -309,7 +309,7 @@ def run() -> int:
     audit_parser.add_argument(
         "--changed-since",
         metavar="GIT_REF",
-        help="Audit only task directories with paths changed since GIT_REF (committed and working tree)",
+        help="Audit only tasks changed since the merge-base of HEAD and GIT_REF (working tree and untracked)",
     )
     audit_parser.add_argument(
         "--github-annotations",
@@ -545,6 +545,7 @@ def run() -> int:
 
         if args.command == "check":
             tasks = audit_children(args.task_dir) if args.profile == "audit" else []
+            bench_multi = is_multi_task_benchmark(args.task_dir)
 
             def finish_check(reports: list[CheckReport], *, payload: str | None) -> int:
                 if args.out is not None and payload is not None:
@@ -570,7 +571,7 @@ def run() -> int:
             if args.changed_since:
                 selected = changed_task_dirs(args.task_dir, args.changed_since)
                 if not selected:
-                    multi = bool(tasks)
+                    multi = bool(tasks) or (args.profile == "factory" and bench_multi)
                     return skip_check(
                         f"honestenv: no tasks changed since {args.changed_since}; skipping check",
                         out_payload=("[]\n" if multi else '{"skipped": true}\n') if args.out is not None else None,
@@ -578,18 +579,23 @@ def run() -> int:
                 selected_names = {path.resolve() for path in selected}
                 if tasks:
                     tasks = [path for path in tasks if path.resolve() in selected_names]
+                elif bench_multi:
+                    tasks = [path for path in list_task_dirs(args.task_dir) if path.resolve() in selected_names]
                 elif args.task_dir.resolve() not in selected_names:
                     return skip_check(
                         f"honestenv: task {args.task_dir} unchanged since {args.changed_since}; skipping check",
                         out_payload='{"skipped": true}\n' if args.out is not None else None,
                     )
                 print(
-                    f"honestenv: checking {len(tasks or selected)} task(s) changed since {args.changed_since}: "
-                    + ", ".join(path.name for path in (tasks or selected)),
+                    f"honestenv: checking {len(tasks)} task(s) changed since {args.changed_since}: "
+                    + ", ".join(path.name for path in tasks),
                     file=sys.stderr,
                 )
             if tasks:
-                reports = [check_task(path, static_only=args.static_only, profile="audit") for path in tasks]
+                reports = [
+                    check_task(path, static_only=args.static_only, profile=args.profile)
+                    for path in tasks
+                ]
                 return finish_check(
                     reports,
                     payload=json.dumps([asdict(item) for item in reports], default=str, indent=2) + "\n",

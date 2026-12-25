@@ -29,12 +29,35 @@ _FINDING_LEVELS = {
     "timeout": "warning",
 }
 
+_RUNTIME_REPORT_CLASSIFICATIONS = frozenset({
+    "confirmed_vuln",
+    "oracle_fails",
+    "partial_reward_review",
+    "env_broken",
+    "build_failed",
+    "image_unavailable",
+    "unsupported",
+    "timeout",
+    "failed",
+})
 
-def _parse_line(details: str) -> int | None:
-    if not details:
+
+def _coerce_text(value: Any, *, fallback: str = "") -> str:
+    if value is None:
+        return fallback
+    if isinstance(value, str):
+        return value
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+    return str(value)
+
+
+def _parse_line(details: Any) -> int | None:
+    text = _coerce_text(details, fallback="")
+    if not text:
         return None
     for pattern in _LINE_PATTERNS:
-        match = pattern.search(details)
+        match = pattern.search(text)
         if match:
             return int(match.group("line"))
     return None
@@ -60,7 +83,7 @@ def _finding_sort_key(finding: dict[str, Any]) -> tuple:
         uri,
         line or 0,
         finding.get("rule_id") or "",
-        finding.get("message") or "",
+        _coerce_text(finding.get("message")),
         finding.get("task") or "",
         finding.get("case") or "",
     )
@@ -69,18 +92,47 @@ def _finding_sort_key(finding: dict[str, Any]) -> tuple:
 def location_uri(finding: dict[str, Any]) -> tuple[str, int | None]:
     file_path = finding.get("file")
     if file_path:
-        path = Path(file_path)
+        path = Path(str(file_path))
         uri = path.as_uri() if path.is_absolute() else f"file://{path.as_posix()}"
         return uri, finding.get("line")
     task = finding.get("task")
     if task:
-        uri = f"file://{Path(task).as_posix()}/task.toml"
+        uri = f"file://{Path(str(task)).as_posix()}/task.toml"
         return uri, 1
     return "file:///task.toml", 1
 
 
+def _runtime_message(row: dict[str, Any], classification: str, case: str) -> str:
+    segments = [classification]
+    if case:
+        segments.append(case)
+    details = _coerce_text(row.get("details"), fallback="")
+    if details:
+        segments.append(details)
+    reason = _coerce_text(row.get("reason"), fallback="")
+    if reason:
+        segments.append(reason)
+    exception_info = row.get("exception_info")
+    if exception_info:
+        segments.append(_coerce_text(exception_info))
+    replay = row.get("replay")
+    if isinstance(replay, dict):
+        replay_status = replay.get("status")
+        if replay_status:
+            segments.append(f"replay={replay_status}")
+    evidence_error = row.get("evidence_error")
+    if evidence_error:
+        segments.append(_coerce_text(evidence_error))
+    return " — ".join(segments)
+
+
 def format_annotation_message(finding: dict[str, Any]) -> str:
-    parts = [finding.get("message") or finding.get("rule_id") or "honestenv finding"]
+    parts = [
+        _coerce_text(
+            finding.get("message"),
+            fallback=finding.get("rule_id") or "honestenv finding",
+        )
+    ]
     scope = finding.get("finding_scope")
     if scope:
         parts.append(f"scope={scope}")
@@ -115,7 +167,7 @@ def _row_finding(
     return {
         "rule_id": rule_id,
         "level": level,
-        "message": message,
+        "message": _coerce_text(message, fallback=rule_id),
         "task": task,
         "case": case or None,
         "classification": classification,
@@ -128,6 +180,23 @@ def _row_finding(
         "line": line,
         "details": details,
     }
+
+
+def _task_path_for_key(task_paths: dict, task_name: str) -> str:
+    for path in task_paths:
+        if Path(path).name == task_name:
+            return path
+    return task_name
+
+
+def _runtime_row_is_finding(row: dict[str, Any], classification: str | None) -> bool:
+    if not classification or classification in ("clean", "passed"):
+        return False
+    if row.get("passed") is True:
+        return False
+    if classification in _RUNTIME_REPORT_CLASSIFICATIONS:
+        return True
+    return row.get("passed") is False
 
 
 def audit_state_findings(state: dict | None) -> list[dict[str, Any]]:
@@ -145,41 +214,34 @@ def audit_state_findings(state: dict | None) -> list[dict[str, Any]]:
         if not isinstance(row, dict):
             continue
         task, _, case = key.partition(":")
-        task_path = next((path for path in task_paths if Path(path).name == task), None) or task
+        task_path = _task_path_for_key(task_paths, task)
         classification = row.get("classification")
         scope = row.get("finding_scope")
         reward = row.get("reward")
         if reward is None and isinstance(row.get("rewards"), list) and row["rewards"]:
             reward = row["rewards"][-1]
-        details = row.get("details") or row.get("reason") or ""
+        raw_details = row.get("details") if row.get("details") is not None else row.get("reason")
+        details_text = _coerce_text(raw_details, fallback="")
         passed = row.get("passed")
 
         if classification:
-            if classification in ("clean", "passed") or passed is True:
+            if not _runtime_row_is_finding(row, classification):
                 continue
-            if classification in ("partial_reward_review",) or classification in (
-                "confirmed_vuln",
-                "oracle_fails",
-                "env_broken",
-                "build_failed",
-                "image_unavailable",
-                "unsupported",
-                "timeout",
-            ) or passed is False:
-                level = _runtime_level(classification, scope)
-                message = details or classification
-                findings.append(_row_finding(
-                    task=task_path,
-                    case=case or key,
-                    rule_id=_runtime_rule_id(classification),
-                    level=level,
-                    message=message,
-                    classification=classification,
-                    finding_scope=scope,
-                    reward=float(reward) if reward is not None else None,
-                    evidence_dir=row.get("evidence_dir"),
-                    line=_parse_line(str(details)),
-                ))
+            level = _runtime_level(classification, scope)
+            message = _runtime_message(row, classification, case or key)
+            findings.append(_row_finding(
+                task=task_path,
+                case=case or key,
+                rule_id=_runtime_rule_id(classification),
+                level=level,
+                message=message,
+                classification=classification,
+                finding_scope=scope,
+                reward=float(reward) if reward is not None else None,
+                evidence_dir=_coerce_text(row.get("evidence_dir"), fallback="") or None,
+                line=_parse_line(raw_details),
+                details=details_text or None,
+            ))
             continue
 
         if row.get("status") == "checked" and passed is False:
@@ -189,10 +251,10 @@ def audit_state_findings(state: dict | None) -> list[dict[str, Any]]:
                 case=gate,
                 rule_id=_static_rule_id(gate),
                 level="error",
-                message=details or f"{gate} failed",
+                message=details_text or f"{gate} failed",
                 file=str(Path(task_path) / "task.toml"),
-                line=_parse_line(str(details)) or 1,
-                details=str(details),
+                line=_parse_line(raw_details) or 1,
+                details=details_text or None,
             ))
         elif row.get("status") in ("error", "timeout"):
             gate = case or "check"
@@ -201,10 +263,10 @@ def audit_state_findings(state: dict | None) -> list[dict[str, Any]]:
                 case=gate,
                 rule_id=_static_rule_id(gate),
                 level="error",
-                message=details or row.get("status", "error"),
+                message=details_text or _coerce_text(row.get("status"), fallback="error"),
                 file=str(Path(task_path) / "task.toml"),
                 line=1,
-                details=str(details),
+                details=details_text or None,
             ))
 
     findings.sort(key=_finding_sort_key)
@@ -245,6 +307,28 @@ def _rule_descriptor(rule_id: str, *, help_uri: str | None = None) -> dict[str, 
     return rule
 
 
+def _sarif_properties(finding: dict[str, Any]) -> dict[str, Any]:
+    props: dict[str, Any] = {}
+    for key in (
+        "classification",
+        "finding_scope",
+        "confirmed_vuln",
+        "probe_id",
+        "reward",
+        "evidence_dir",
+        "task",
+        "case",
+    ):
+        value = finding.get(key)
+        if value is None:
+            continue
+        if isinstance(value, (str, bool, int, float)):
+            props[key] = value
+        else:
+            props[key] = _coerce_text(value)
+    return props
+
+
 def build_sarif_document(
     findings: list[dict[str, Any]],
     *,
@@ -265,24 +349,12 @@ def build_sarif_document(
         physical = {"artifactLocation": {"uri": uri}}
         if region:
             physical["region"] = region
-        properties = {
-            key: finding[key]
-            for key in (
-                "classification",
-                "finding_scope",
-                "confirmed_vuln",
-                "probe_id",
-                "reward",
-                "evidence_dir",
-                "task",
-                "case",
-            )
-            if finding.get(key) is not None
-        }
+        properties = _sarif_properties(finding)
+        message_text = _coerce_text(finding.get("message"), fallback=finding["rule_id"])
         result: dict[str, Any] = {
             "ruleId": finding["rule_id"],
             "level": finding["level"],
-            "message": {"text": finding.get("message") or finding["rule_id"]},
+            "message": {"text": message_text},
             "locations": [{"physicalLocation": physical}],
         }
         if properties:

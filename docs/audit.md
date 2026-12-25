@@ -175,6 +175,8 @@ For Harbor-backed evidence packs, see [evidence replay](evidence-replay.md); rep
 
 ## Pull request CI (SARIF and incremental scans)
 
+`--changed-since <git-ref>` computes `merge-base(HEAD, <git-ref>)`, then unions: (1) paths touched by commits on the current branch in `merge-base..HEAD`, (2) staged and unstaged edits relative to `HEAD`, and (3) untracked files. Renames record both the old and new paths so cross-task moves select every still-existing task directory they touch.
+
 On a pull request, audit only tasks touched since the merge base and upload SARIF to GitHub Code Scanning:
 
 ```sh

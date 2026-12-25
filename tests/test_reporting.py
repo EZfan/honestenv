@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from honestenv.reporting import (
     build_sarif_document,
+    build_sarif_from_audit_state,
     changed_task_dirs,
     collect_changed_paths,
     emit_state_annotations,
@@ -64,6 +65,19 @@ class GitChangedTasksTests(unittest.TestCase):
         original.rename(self.benchmark / "alpha" / "renamed.txt")
         selected = changed_task_dirs(self.benchmark, "HEAD~1")
         self.assertEqual([path.name for path in selected], ["alpha"])
+
+    def test_cross_task_rename_selects_source_and_destination(self):
+        moved = self.benchmark / "alpha" / "payload.txt"
+        moved.write_text("payload\n", encoding="utf-8")
+        self.commit_all("seed payload in alpha")
+        destination = self.benchmark / "beta" / "payload.txt"
+        subprocess.run(
+            ["git", "mv", str(moved), str(destination)],
+            cwd=self.root,
+            check=True,
+        )
+        selected = changed_task_dirs(self.benchmark, "HEAD~1")
+        self.assertEqual({path.name for path in selected}, {"alpha", "beta"})
 
     def test_zero_changed_tasks(self):
         selected = changed_task_dirs(self.benchmark, self.base)
@@ -188,6 +202,29 @@ class GitHubAnnotationTests(unittest.TestCase):
         self.assertIn("::error", buffer.getvalue())
 
 
+class RealRuntimeStateFixtureTests(unittest.TestCase):
+    FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "runtime_audit_states"
+
+    def test_real_runtime_states_emit_valid_sarif_and_annotations(self):
+        self.assertTrue(self.FIXTURE_DIR.is_dir())
+        fixtures = sorted(self.FIXTURE_DIR.glob("*.json"))
+        self.assertGreaterEqual(len(fixtures), 3)
+        for path in fixtures:
+            with self.subTest(fixture=path.name):
+                state = json.loads(path.read_text(encoding="utf-8"))
+                document = build_sarif_from_audit_state(state)
+                self.assertEqual(document["version"], "2.1.0")
+                for result in document["runs"][0]["results"]:
+                    text = result["message"]["text"]
+                    self.assertIsInstance(text, str, msg=f"{path.name}: message.text must be str")
+                    self.assertTrue(text, msg=f"{path.name}: message.text must be non-empty")
+                buffer = StringIO()
+                with redirect_stdout(buffer):
+                    emit_state_annotations(state)
+                if document["runs"][0]["results"]:
+                    self.assertTrue(buffer.getvalue().strip())
+
+
 class CliReportingIntegrationTests(unittest.TestCase):
     def test_audit_zero_changed_writes_sarif(self):
         temp = tempfile.TemporaryDirectory()
@@ -228,3 +265,44 @@ class CliReportingIntegrationTests(unittest.TestCase):
         self.assertTrue(sarif.is_file())
         document = json.loads(sarif.read_text(encoding="utf-8"))
         self.assertEqual(document["runs"][0]["results"], [])
+
+    def test_factory_check_benchmark_changed_since_runs_child_tasks(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=root, check=True)
+        subprocess.run(["git", "config", "user.name", "t"], cwd=root, check=True)
+        bench = root / "bench"
+        for name in ("alpha", "beta"):
+            task = bench / name
+            task.mkdir(parents=True)
+            (task / "task.toml").write_text("", encoding="utf-8")
+        subprocess.run(["git", "add", "."], cwd=root, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=root, check=True)
+        (bench / "beta" / "instruction.md").write_text("changed\n", encoding="utf-8")
+        import honestenv.cli as cli
+        import sys
+        from honestenv.types import CheckReport, GateReport, TaskPackage
+
+        def fake_check(task_dir, *, static_only=False, profile="factory"):
+            return CheckReport(TaskPackage(task_dir, "hash"), [GateReport("schema", True, "ok")], True)
+
+        with patch("honestenv.cli.check_task", side_effect=fake_check) as checked:
+            with patch.object(
+                sys,
+                "argv",
+                [
+                    "honestenv",
+                    "check",
+                    str(bench),
+                    "--changed-since",
+                    "HEAD",
+                    "--profile",
+                    "factory",
+                ],
+            ), redirect_stdout(StringIO()):
+                code = cli.run()
+        self.assertEqual(code, 0)
+        self.assertEqual(checked.call_count, 1)
+        self.assertEqual(checked.call_args.args[0].name, "beta")

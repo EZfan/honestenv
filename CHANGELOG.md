@@ -4,12 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
-## [0.7.0] - 2026-12-25
-
 ### Added
 
 - Add `--sarif` on `honestenv audit` and `honestenv check` to emit SARIF 2.1.0 with static and runtime findings, including `finding_scope` (`task` versus `harness`) and adversarial metadata in result properties.
-- Add `--changed-since <git-ref>` to audit or check only task directories touched relative to a base ref, including working-tree changes; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set.
+- Add `--changed-since <git-ref>` to audit or check only task directories touched in `merge-base..HEAD` plus local edits and untracked files relative to `HEAD`; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set.
 - Add `--github-annotations` to print GitHub Actions workflow commands for findings without changing default CLI output.
 
 ## [0.6.0] - 2026-12-24
