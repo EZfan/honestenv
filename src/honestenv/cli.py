@@ -207,10 +207,13 @@ def run() -> int:
     audit_parser.add_argument("--profile", choices=("factory", "audit"), default="factory")
     audit_parser.add_argument("--out", type=Path, required=True)
     audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static")
-    audit_parser.add_argument("--workers", type=int, default=1)
+    audit_parser.add_argument("--workers", type=int, default=1,
+                              help="Concurrent tasks or cases (factory Docker/full); audit runtime task parallelism")
     audit_parser.add_argument("--max-cases", type=int, default=1000)
     audit_parser.add_argument("--timeout-sec", "--timeout", type=float,
                               help="Seconds (factory 60, external static 3600, external Harbor trial 300)")
+    audit_parser.add_argument("--task-timeout-sec", type=float,
+                              help="Per-task wall-clock cap for --profile audit --tier docker or full")
     audit_parser.add_argument("--runtime-network", choices=("default", "auto", "host"), default="default",
                               help="Keep Harbor networking by default. Auto may select host networking after a DNS check")
     audit_parser.add_argument("--no-oracle", action="store_true", help="Skip the reference solution trial")
@@ -379,8 +382,13 @@ def run() -> int:
                 raise ValueError("--adversarial requires --profile audit and --tier docker or full")
             if args.adversarial == "llm" and not args.adversarial_model:
                 raise ValueError("--adversarial llm requires --adversarial-model")
+            if args.workers < 1:
+                raise ValueError("invalid --workers")
+            if args.task_timeout_sec is not None and args.task_timeout_sec <= 0:
+                raise ValueError("invalid --task-timeout-sec")
             state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers, profile=args.profile,
-                          max_cases=args.max_cases, timeout_sec=args.timeout_sec, resume=args.resume,
+                          max_cases=args.max_cases, timeout_sec=args.timeout_sec,
+                          task_timeout_sec=args.task_timeout_sec, resume=args.resume,
                           budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
                           plugins=tuple(args.plugin), runtime_network=args.runtime_network,
                           no_oracle=args.no_oracle, evidence_dir=args.evidence_dir,

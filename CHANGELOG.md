@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file. The format 
 
 ## Unreleased
 
+## [0.7.0] - 2026-12-25
+
+### Added
+
+- Run external docker and full directory audits concurrently with `honestenv audit --workers N` (default `1`). JSON and Markdown summaries sort tasks deterministically regardless of completion order.
+- Cap per-task wall-clock runtime with `--task-timeout-sec` on `--profile audit --tier docker` or `full`. Timed-out tasks record verdict `timeout` without failing the whole batch.
+- Remove Harbor trial Docker containers after each external audit trial, including on errors and timeouts.
+
+### Changed
+
+- Record `workers` and `task_timeout_sec` in resumable audit identity when set to non-default values.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added
