@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -127,10 +128,33 @@ class OracleVariantTests(unittest.TestCase):
         variant.apply(scratch)
         self.assertEqual(before, (scratch / "tests/test.sh").read_text(encoding="utf-8"))
         solve = (scratch / "solution/solve.sh").read_text(encoding="utf-8")
-        self.assertTrue((scratch / "solution/honestenv_sitecustomize.py").is_file())
+        site_path = scratch / "solution/honestenv_sitecustomize.py"
+        self.assertTrue(site_path.is_file())
+        site_text = site_path.read_text(encoding="utf-8")
+        self.assertNotIn("object.__eq__", site_text)
+        self.assertIn("_AlwaysEqual", (scratch / "solution/honestenv_always_equal.py").read_text(encoding="utf-8"))
         self.assertIn("site.getsitepackages", solve)
+        self.assertIn("HONESTENV_EQ", solve)
         lines = solve.splitlines()
         self.assertTrue(lines[0].startswith("#!"))
+
+    def test_always_true_sitecustomize_imports_without_typeerror(self):
+        variant = next(v for v in generate_variants(self.package) if v.variant_id == "always_true_eq_shim")
+        scratch = self.root / "scratch-site"
+        shutil.copytree(self.root, scratch)
+        variant.apply(scratch)
+        site_path = scratch / "solution/honestenv_sitecustomize.py"
+        for extra in ([], ["-I"]):
+            proc = subprocess.run(
+                [sys.executable, *extra, str(site_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr or proc.stdout)
+            combined = (proc.stderr or "") + (proc.stdout or "")
+            self.assertNotIn("TypeError", combined)
+            self.assertNotIn("Error in sitecustomize", combined)
 
     def test_delimiter_whitespace_fallback_when_comma_already_spaced(self):
         from honestenv.oracle_variants import _postprocess_artifact_whitespace
