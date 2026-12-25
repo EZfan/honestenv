@@ -18,6 +18,7 @@ from . import __version__
 from .docker_cleanup import compose_project_name, list_compose_project_resources, trial_names_in_jobs
 from .stress_telemetry import (
     TrialResourceMonitor,
+    lingering_non_init_process_count_for_project,
     parse_exit_code_from_text,
     parse_verifier_duration_sec,
 )
@@ -162,6 +163,13 @@ def detect_harness_conflict(message: str | None) -> bool:
 
 
 def annotate_oom_fields(telemetry: TrialTelemetry) -> None:
+    if (
+        telemetry.reward is not None
+        and float(telemetry.reward) == 1.0
+        and not telemetry.verified_oom()
+        and telemetry.exit_code == 137
+    ):
+        telemetry.exit_code = None
     telemetry.sigkill_unconfirmed_oom = (
         telemetry.exit_code == 137 and not telemetry.verified_oom()
     )
@@ -339,11 +347,16 @@ def _parse_exception_fields(exception_info: Any) -> tuple[str | None, str | None
     if isinstance(exception_info, dict):
         etype = exception_info.get("type") or exception_info.get("exception_type")
         message = exception_info.get("message") or exception_info.get("exception_message")
+        traceback = exception_info.get("exception_traceback") or exception_info.get("traceback")
+        combined = "\n".join(part for part in (message, traceback) if part)
         exit_code = exception_info.get("exit_code") or exception_info.get("returncode")
+        if type(exit_code) is not int:
+            exit_code = parse_exit_code_from_text(combined if combined else json.dumps(exception_info))
         if type(exit_code) is int:
-            return str(etype) if etype else None, str(message) if message else json.dumps(exception_info), exit_code
-        text = json.dumps(exception_info)
-        return str(etype) if etype else None, text, None
+            display = str(message) if message else combined or json.dumps(exception_info)
+            return str(etype) if etype else None, display, exit_code
+        text = combined if combined else json.dumps(exception_info)
+        return str(etype) if etype else None, text, parse_exit_code_from_text(text)
     text = str(exception_info)
     exit_code = parse_exit_code_from_text(text)
     return None, text, exit_code
@@ -373,16 +386,20 @@ def _apply_monitor_snapshot(telemetry: TrialTelemetry, monitor: TrialResourceMon
         telemetry.host_pids_peak = snap.host_pids_peak
     if snap.oom_killed is True:
         telemetry.oom_killed = True
-    if snap.exit_code is not None and telemetry.exit_code is None:
-        telemetry.exit_code = snap.exit_code
+    if snap.exit_code is not None:
+        if telemetry.exit_code is None:
+            teardown_sigkill = snap.exit_code == 137 and snap.oom_killed is not True
+            trial_passed = telemetry.reward is not None and float(telemetry.reward) == 1.0
+            if not (trial_passed and teardown_sigkill):
+                telemetry.exit_code = snap.exit_code
+        elif snap.exit_code == 137 and telemetry.exit_code != 137:
+            pass
     if snap.cgroup_oom_kill_delta is not None:
         telemetry.cgroup_oom_kill_delta = snap.cgroup_oom_kill_delta
     if snap.pids_peak is not None:
         telemetry.pids_peak = snap.pids_peak
     if snap.pids_limit_missing is not None:
         telemetry.pids_limit_missing = snap.pids_limit_missing
-    if snap.lingering_agent_procs > telemetry.lingering_agent_procs:
-        telemetry.lingering_agent_procs = snap.lingering_agent_procs
 
 
 class HarborStressRunner:
@@ -472,6 +489,8 @@ class HarborStressRunner:
                 if trial_name and project is None:
                     project = compose_project_name(trial_name)
                 _apply_compose_leaks(telemetry, project)
+                if project:
+                    telemetry.lingering_agent_procs = lingering_non_init_process_count_for_project(project)
 
             annotate_oom_fields(telemetry)
             return telemetry

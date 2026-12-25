@@ -14,6 +14,11 @@ All notable changes to this project will be documented in this file. The format 
 - Fail-closed CI docs-only scope: full git history on checkout and treat failed or empty `git diff` as “not docs-only” so the full test suite always runs when unsure.
 - Add static `verifier-fn` gate (factory errors, audit warnings) for artifact path alignment, verifier early `exit 0` / ignored pytest exit code 5, and offline reproducibility risks in `tests/`.
 
+### Fixed
+
+- Stress: count `lingering_agent_procs` only from running containers after the trial; parse dict `exception_info` exit codes; ignore teardown SIGKILL on baseline passes; terminate blocked `docker events` children in `TrialResourceMonitor.stop()`.
+- Oracle variants: place helper and `sitecustomize` payloads under `solution/` (container-visible), install sitecustomize via `site-packages`, preserve verifier `test.sh` shebang, and add delimiter-whitespace fallback when commas are already spaced.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added

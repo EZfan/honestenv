@@ -166,12 +166,47 @@ def _pids_limit_missing(container_id: str) -> bool | None:
     return value in ("max", "infinity", "")
 
 
-def _docker_top_process_count(container_id: str, *, timeout: float = 8) -> int | None:
+def _running_container_ids_for_project(project: str, *, timeout: float = 10) -> list[str]:
+    stdout, error = _docker_json(
+        [
+            "ps",
+            "-q",
+            "--filter",
+            f"label={_COMPOSE_LABEL}={project}",
+            "--filter",
+            "status=running",
+        ],
+        timeout=timeout,
+    )
+    if error or not stdout:
+        return []
+    return [line.strip() for line in stdout.splitlines() if line.strip()]
+
+
+def _non_init_process_count(container_id: str, *, timeout: float = 8) -> int:
     stdout, error = _docker_json(["top", container_id, "-eo", "pid"], timeout=timeout)
     if error or stdout is None:
-        return None
-    lines = [line for line in stdout.splitlines() if line.strip() and not line.lower().startswith("pid")]
-    return len(lines)
+        return 0
+    pids = []
+    for line in stdout.splitlines():
+        if not line.strip() or line.lower().startswith("pid"):
+            continue
+        token = line.strip().split()[0]
+        if token.isdigit():
+            pids.append(int(token))
+    if not pids:
+        return 0
+    return sum(1 for pid in pids if pid != 1)
+
+
+def lingering_non_init_process_count_for_project(project: str) -> int:
+    """Count non-init processes in still-running compose containers after the trial ends."""
+    if not project:
+        return 0
+    running = _running_container_ids_for_project(project)
+    if not running:
+        return 0
+    return sum(_non_init_process_count(container_id) for container_id in running)
 
 
 @dataclass
@@ -200,6 +235,7 @@ class TrialResourceMonitor:
         self._baseline_oom: dict[str, int] = {}
         self._projects: set[str] = set()
         self._seen_containers: set[str] = set()
+        self._events_proc: subprocess.Popen[str] | None = None
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._poll_loop, name="honestenv-stress-monitor", daemon=True)
@@ -210,6 +246,19 @@ class TrialResourceMonitor:
     def stop(self) -> None:
         self._stop.set()
         self._events_stop.set()
+        proc = self._events_proc
+        if proc is not None and proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=2)
+        if proc is not None and proc.stdout is not None:
+            try:
+                proc.stdout.close()
+            except OSError:
+                pass
         if self._thread is not None:
             self._thread.join(timeout=5)
         if self._events_thread is not None:
@@ -274,10 +323,6 @@ class TrialResourceMonitor:
             if missing is not None:
                 self._snapshot.pids_limit_missing = missing
 
-            proc_count = _docker_top_process_count(container_id)
-            if proc_count is not None and proc_count > self._snapshot.lingering_agent_procs:
-                self._snapshot.lingering_agent_procs = proc_count
-
     def _events_loop(self) -> None:
         try:
             proc = subprocess.Popen(
@@ -289,33 +334,41 @@ class TrialResourceMonitor:
             )
         except OSError:
             return
+        self._events_proc = proc
         assert proc.stdout is not None
-        while not self._events_stop.is_set():
-            line = proc.stdout.readline()
-            if not line:
-                break
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            action = str(event.get("Action", ""))
-            actor = event.get("Actor", {})
-            attributes = actor.get("Attributes", {}) if isinstance(actor, dict) else {}
-            container_id = attributes.get("container") or attributes.get("id") or event.get("id")
-            if container_id and self._seen_containers and container_id[:12] not in {item[:12] for item in self._seen_containers}:
-                project = attributes.get(_COMPOSE_LABEL) if isinstance(attributes, dict) else None
-                if project and project not in self._projects:
+        try:
+            while not self._events_stop.is_set():
+                line = proc.stdout.readline()
+                if not line:
+                    if proc.poll() is not None:
+                        break
                     continue
-            status = str(attributes.get("status", "")) if isinstance(attributes, dict) else ""
-            if _EVENT_OOM_RE.search(action) or _EVENT_OOM_RE.search(status):
-                self._snapshot.oom_killed = True
-            if action == "die":
-                exit_raw = attributes.get("exitCode") if isinstance(attributes, dict) else None
-                if exit_raw is not None:
-                    try:
-                        code = int(exit_raw)
-                        if self._snapshot.exit_code is None:
-                            self._snapshot.exit_code = code
-                    except (TypeError, ValueError):
-                        pass
-        proc.terminate()
+                try:
+                    event = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                action = str(event.get("Action", ""))
+                actor = event.get("Actor", {})
+                attributes = actor.get("Attributes", {}) if isinstance(actor, dict) else {}
+                container_id = attributes.get("container") or attributes.get("id") or event.get("id")
+                if container_id and self._seen_containers and container_id[:12] not in {
+                    item[:12] for item in self._seen_containers
+                }:
+                    project = attributes.get(_COMPOSE_LABEL) if isinstance(attributes, dict) else None
+                    if project and project not in self._projects:
+                        continue
+                status = str(attributes.get("status", "")) if isinstance(attributes, dict) else ""
+                if _EVENT_OOM_RE.search(action) or _EVENT_OOM_RE.search(status):
+                    self._snapshot.oom_killed = True
+                if action == "die":
+                    exit_raw = attributes.get("exitCode") if isinstance(attributes, dict) else None
+                    if exit_raw is not None:
+                        try:
+                            code = int(exit_raw)
+                            if self._snapshot.exit_code is None:
+                                self._snapshot.exit_code = code
+                        except (TypeError, ValueError):
+                            pass
+        finally:
+            if proc.poll() is None:
+                proc.terminate()

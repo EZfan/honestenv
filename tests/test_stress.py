@@ -17,6 +17,8 @@ from honestenv.stress import (
     RESOURCE_SENSITIVE,
     STABLE,
     TrialTelemetry,
+    _apply_monitor_snapshot,
+    _parse_exception_fields,
     annotate_oom_fields,
     build_stress_plan,
     classify_stress,
@@ -25,6 +27,7 @@ from honestenv.stress import (
     run_stress,
     stress_exit_code,
 )
+from honestenv.stress_telemetry import TrialResourceMonitor
 
 
 class FakeStressRunner:
@@ -52,6 +55,23 @@ class StressClassificationTests(unittest.TestCase):
         annotate_oom_fields(trial)
         self.assertTrue(trial.sigkill_unconfirmed_oom)
         self.assertFalse(trial.verified_oom())
+
+    def test_exception_dict_exited_with_code_preserved_over_teardown_137(self):
+        _, message, code = _parse_exception_fields(
+            {"exception_message": "Oracle solution exited with code 2"}
+        )
+        self.assertEqual(code, 2)
+        trial = telemetry(reward=0.0, exit_code=code, exception_message=message)
+        monitor = TrialResourceMonitor(Path("/tmp/jobs"))
+        monitor.snapshot().exit_code = 137
+        _apply_monitor_snapshot(trial, monitor)
+        self.assertEqual(trial.exit_code, 2)
+
+    def test_reward_pass_teardown_137_clears_sigkill_flag(self):
+        trial = telemetry(reward=1.0, exit_code=137)
+        annotate_oom_fields(trial)
+        self.assertIsNone(trial.exit_code)
+        self.assertFalse(trial.sigkill_unconfirmed_oom)
 
     def test_exit_137_with_oom_killed_is_verified_oom(self):
         trial = telemetry(reward=0.0, exit_code=137, oom_killed=True)

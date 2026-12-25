@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -107,6 +108,43 @@ class OracleVariantTests(unittest.TestCase):
         solve = (scratch / "solution/solve.sh").read_text(encoding="utf-8")
         self.assertIn(".honestenv_equivalent_meta", solve)
         self.assertNotIn(">> /app/out.txt", solve)
+
+    def test_helper_variant_places_helper_in_solution(self):
+        variant = next(v for v in generate_variants(self.package) if v.variant_id == "helper_file_split")
+        scratch = self.root / "scratch-helper"
+        shutil.copytree(self.root, scratch)
+        variant.apply(scratch)
+        self.assertTrue((scratch / "solution/honestenv_variant_helper.py").is_file())
+        solve = (scratch / "solution/solve.sh").read_text(encoding="utf-8")
+        self.assertIn("cp -f /solution/honestenv_variant_helper.py", solve)
+        self.assertFalse((scratch / "environment/honestenv_variant_helper.py").exists())
+
+    def test_always_true_shim_writes_sitecustomize_via_solution(self):
+        before = (self.root / "tests/test.sh").read_text(encoding="utf-8")
+        variant = next(v for v in generate_variants(self.package) if v.variant_id == "always_true_eq_shim")
+        scratch = self.root / "scratch-shim"
+        shutil.copytree(self.root, scratch)
+        variant.apply(scratch)
+        self.assertEqual(before, (scratch / "tests/test.sh").read_text(encoding="utf-8"))
+        solve = (scratch / "solution/solve.sh").read_text(encoding="utf-8")
+        self.assertTrue((scratch / "solution/honestenv_sitecustomize.py").is_file())
+        self.assertIn("site.getsitepackages", solve)
+        lines = solve.splitlines()
+        self.assertTrue(lines[0].startswith("#!"))
+
+    def test_delimiter_whitespace_fallback_when_comma_already_spaced(self):
+        from honestenv.oracle_variants import _postprocess_artifact_whitespace
+
+        target = self.root / "cracker.py"
+        target.write_text("x = 1, 2\n", encoding="utf-8")
+        proc = subprocess.run(
+            ["bash", "-c", _postprocess_artifact_whitespace([str(target)])],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn(",  ", target.read_text(encoding="utf-8"))
 
     def test_copy_runner_applies_variant_without_docker(self):
         calls = []

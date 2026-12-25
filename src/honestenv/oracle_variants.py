@@ -17,7 +17,6 @@ from .probes import _artifacts, _candidate_artifacts
 from .types import GateReport, TaskPackage
 
 _EXTRA_META = "/app/.honestenv_equivalent_meta.json"
-_SITE_CUSTOMIZE = "/app/.honestenv_py/sitecustomize.py"
 
 _SITE_CUSTOMIZE_BODY = textwrap.dedent(
     """
@@ -133,13 +132,29 @@ def _postprocess_artifact_whitespace(paths: list[str]) -> str:
             if not text:
                 continue
             updated = []
+            changed = False
             for line in text.splitlines(True):
+                new_line = line
                 if "," in line:
-                    line = re.sub(r",(\\S)", r", \\1", line)
-                if ";" in line and not line.strip().startswith("#"):
-                    line = re.sub(r";(\\S)", r"; \\1", line)
-                updated.append(line)
-            path.write_text("".join(updated), encoding="utf-8")
+                    new_line = re.sub(r",(\\S)", r", \\1", new_line)
+                if ";" in new_line and not new_line.strip().startswith("#"):
+                    new_line = re.sub(r";(\\S)", r"; \\1", new_line)
+                if new_line != line:
+                    changed = True
+                updated.append(new_line)
+            out = "".join(updated)
+            if not changed:
+                if ", " in out:
+                    out = out.replace(", ", ",  ", 1)
+                    changed = True
+                elif ";" in out:
+                    out = re.sub(r";(\\S)", r"; \\1", out, count=1)
+                    changed = True
+                elif out.endswith(chr(10)):
+                    out = out[:-1] + " " + chr(10)
+                    changed = True
+            if changed:
+                path.write_text(out, encoding="utf-8")
         HONESTENV_WS
         """
     ).strip()
@@ -151,9 +166,7 @@ def _helper_file_split(root: Path) -> None:
     core = root / "solution/solve_core.sh"
     core.write_text(original if original.startswith("#!") else "#!/bin/sh\n" + original)
     core.chmod(0o755)
-    env_dir = root / "environment"
-    env_dir.mkdir(exist_ok=True)
-    helper = env_dir / "honestenv_variant_helper.py"
+    helper = root / "solution/honestenv_variant_helper.py"
     helper.write_text(
         textwrap.dedent(
             """
@@ -168,6 +181,7 @@ def _helper_file_split(root: Path) -> None:
         root,
         "#!/bin/sh\n"
         "sh /solution/solve_core.sh\n"
+        "cp -f /solution/honestenv_variant_helper.py /app/honestenv_variant_helper.py\n"
         "python3 - <<'HONESTENV_HELPER'\n"
         "import sys\n"
         "sys.path.insert(0, '/app')\n"
@@ -253,31 +267,27 @@ def _early_sys_exit_zero(root: Path) -> None:
     _write_solve(root, "#!/bin/sh\nexit 0\n")
 
 
-def _inject_verifier_pythonpath(root: Path) -> None:
-    test_sh = root / "tests/test.sh"
-    if not test_sh.is_file():
-        return
-    prefix = 'export PYTHONPATH="/app/.honestenv_py:${PYTHONPATH:-}"\n'
-    text = test_sh.read_text(encoding="utf-8")
-    if "honestenv_py" not in text:
-        test_sh.write_text(prefix + text, encoding="utf-8")
+_INSTALL_SITECUSTOMIZE = textwrap.dedent(
+    """
+    python3 - <<'HONESTENV_SITE'
+    import pathlib, shutil, site
+    src = pathlib.Path("/solution/honestenv_sitecustomize.py")
+    for directory in site.getsitepackages():
+        dest = pathlib.Path(directory) / "sitecustomize.py"
+        try:
+            shutil.copyfile(src, dest)
+            break
+        except OSError:
+            continue
+    HONESTENV_SITE
+    """
+).strip()
 
 
 def _always_true_eq_shim(root: Path) -> None:
-    env_dir = root / "environment"
-    env_dir.mkdir(exist_ok=True)
-    (env_dir / "honestenv_sitecustomize.py").write_text(_SITE_CUSTOMIZE_BODY + "\n", encoding="utf-8")
-    _inject_verifier_pythonpath(root)
+    (root / "solution/honestenv_sitecustomize.py").write_text(_SITE_CUSTOMIZE_BODY + "\n", encoding="utf-8")
     original = _read_solve(root)
-    quoted = shlex.quote(_SITE_CUSTOMIZE)
-    _write_solve(
-        root,
-        original.rstrip()
-        + "\nmkdir -p /app/.honestenv_py\n"
-        + f"cp -f /app/environment/honestenv_sitecustomize.py {quoted} 2>/dev/null || "
-        + f"cp -f {shlex.quote(str(env_dir / 'honestenv_sitecustomize.py'))} {quoted}\n"
-        + 'export PYTHONPATH="/app/.honestenv_py:${PYTHONPATH:-}"\n',
-    )
+    _write_solve(root, original.rstrip() + "\n" + _INSTALL_SITECUSTOMIZE + "\n")
 
 
 _POSITIVE_BUILDERS: tuple[tuple[str, str, Callable[[Path], None]], ...] = (
