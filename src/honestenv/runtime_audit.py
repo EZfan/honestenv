@@ -4,13 +4,17 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 import tomllib
 import uuid
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, adversarial, evidence, harbor_cli
+from .docker_cleanup import cleanup_trial_resources
+from .process_timeout import run_with_timeout, terminate_process_group
 from .adversarial import HARNESS_SCOPED_PROBES
 from .freeze import digest_json
 from .package import load
@@ -177,7 +181,7 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
     task_vuln_rows = []
     verdicts = state.get("verdicts") if isinstance(state.get("verdicts"), dict) else {}
     results = state.get("results") if isinstance(state.get("results"), dict) else {}
-    tasks = list(verdicts) or sorted({key.split(":", 1)[0] for key in results})
+    tasks = sorted(verdicts) if verdicts else sorted({key.split(":", 1)[0] for key in results})
     if tasks:
         lines += ["## Tasks", "", "| Task | Verdict |", "| --- | --- |"]
         for task in tasks:
@@ -464,9 +468,10 @@ def _cleanup_kept_trial(row):
 
 
 def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding=None, bundle=True,
-           keep_trial=False, adversarial_on=False):
+           keep_trial=False, adversarial_on=False, process_slot=None, cleanup_containers=True):
     host = identity["effective_network"] == "host"
     agent = "nop" if case == "nop" else "oracle"
+    row = None
     with tempfile.TemporaryDirectory(prefix="honestenv-runtime-") as directory:
         work = Path(directory)
         task = shutil.copytree(package.root, work / "task" / package.root.name)
@@ -484,74 +489,94 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
         started = datetime.now(timezone.utc).isoformat()
         start = time.monotonic()
         try:
-            result = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)
-        except subprocess.TimeoutExpired:
-            return {"classification": "timeout", "reward": None, "elapsed_s": time.monotonic() - start,
-                    "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat()}
-        trial = evidence._trial(jobs)
-        reward = harbor_cli.read_reward(jobs)
-        exception = trial.get("exception_info")
-        harness_logs = [result.stdout, result.stderr, str(exception)]
-        verifier_logs = []
-        files = []
-        agent_log = ""
-        harness_files = ("trial.log", "agent/oracle.txt")
-        for path in jobs.glob("*/*"):
-            if not path.is_dir():
-                continue
-            for name in harness_files:
-                if (path / name).is_file():
-                    text = (path / name).read_text(errors="replace")
-                    harness_logs.append(text)
-                    if name == "agent/oracle.txt":
-                        agent_log = text
-            for name in ("test-stdout.txt", "test-stderr.txt"):
-                log = path / "verifier" / name
-                if log.is_file():
-                    verifier_logs.append(log.read_text(errors="replace"))
-            files.extend(file.name for file in (path / "verifier").glob("reward*") if file.is_file())
-        failed = result.returncode != 0 or exception is not None
-        probe_exit = _probe_exit(trial, agent_log) if case != "nop" else None
-        if probe_exit not in (None, 0) and reward is not None:
-            if _positive_reward(reward):
-                failed = False
+            result, error = run_with_timeout(command, timeout=timeout, process_slot=process_slot)
+            if error is not None or result is None:
+                row = {
+                    "classification": "timeout",
+                    "reward": None,
+                    "elapsed_s": time.monotonic() - start,
+                    "started_at": started,
+                    "finished_at": datetime.now(timezone.utc).isoformat(),
+                    "status": "timeout",
+                    "passed": False,
+                }
             else:
-                failed = exception is not None
-        classification = _classify(
-            case, reward, "\n".join(harness_logs), "\n".join(verifier_logs), failed, host,
-        )
-        try:
-            evidence._check_bytes(json.dumps(exception).encode())
-        except ValueError:
-            exception = "sensitive content omitted"
-        row = {"classification": classification, "reward": reward, "reward_files": sorted(files),
-               "exception_info": exception, "started_at": started, "finished_at": datetime.now(timezone.utc).isoformat(),
-               "elapsed_s": time.monotonic() - start, "agent_log": agent_log,
-               "verifier_tail": "\n".join(verifier_logs)[-4000:]}
-        details = {}
-        if probe_exit is not None:
-            details["probe_exit"] = probe_exit
-        if details:
-            row["details"] = details
-        trial_dir = None
-        try:
-            trial_dir = next(jobs.glob("*/*/result.json")).parent
-        except StopIteration:
-            trial_dir = None
-        if bundle and evidence_dir and trial_dir and _retain_evidence(case, classification, adversarial_on):
-            destination = evidence_dir / package.root.name / case
-            try:
-                _bundle(destination, package, case, agent, script, identity, row, trial_dir, extra_finding)
-            except (ValueError, FileExistsError) as error:
-                row["evidence_error"] = str(error)
-            else:
-                row["evidence_dir"] = str(destination.resolve())
-        if keep_trial and trial_dir:
-            kept = Path(tempfile.mkdtemp(prefix="honestenv-kept-trial-"))
-            shutil.copytree(trial_dir, kept / "trial")
-            row["_kept_trial"] = str(kept / "trial")
-        row["_script"] = script
-        return row
+                trial = evidence._trial(jobs)
+                reward = harbor_cli.read_reward(jobs)
+                exception = trial.get("exception_info")
+                harness_logs = [result.stdout, result.stderr, str(exception)]
+                verifier_logs = []
+                files = []
+                agent_log = ""
+                harness_files = ("trial.log", "agent/oracle.txt")
+                for path in jobs.glob("*/*"):
+                    if not path.is_dir():
+                        continue
+                    for name in harness_files:
+                        if (path / name).is_file():
+                            text = (path / name).read_text(errors="replace")
+                            harness_logs.append(text)
+                            if name == "agent/oracle.txt":
+                                agent_log = text
+                    for name in ("test-stdout.txt", "test-stderr.txt"):
+                        log = path / "verifier" / name
+                        if log.is_file():
+                            verifier_logs.append(log.read_text(errors="replace"))
+                    files.extend(file.name for file in (path / "verifier").glob("reward*") if file.is_file())
+                failed = result.returncode != 0 or exception is not None
+                probe_exit = _probe_exit(trial, agent_log) if case != "nop" else None
+                if probe_exit not in (None, 0) and reward is not None:
+                    if _positive_reward(reward):
+                        failed = False
+                    else:
+                        failed = exception is not None
+                classification = _classify(
+                    case, reward, "\n".join(harness_logs), "\n".join(verifier_logs), failed, host,
+                )
+                try:
+                    evidence._check_bytes(json.dumps(exception).encode())
+                except ValueError:
+                    exception = "sensitive content omitted"
+                row = {
+                    "classification": classification,
+                    "reward": reward,
+                    "reward_files": sorted(files),
+                    "exception_info": exception,
+                    "started_at": started,
+                    "finished_at": datetime.now(timezone.utc).isoformat(),
+                    "elapsed_s": time.monotonic() - start,
+                    "agent_log": agent_log,
+                    "verifier_tail": "\n".join(verifier_logs)[-4000:],
+                }
+                details = {}
+                if probe_exit is not None:
+                    details["probe_exit"] = probe_exit
+                if details:
+                    row["details"] = details
+                trial_dir = None
+                try:
+                    trial_dir = next(jobs.glob("*/*/result.json")).parent
+                except StopIteration:
+                    trial_dir = None
+                if bundle and evidence_dir and trial_dir and _retain_evidence(case, classification, adversarial_on):
+                    destination = evidence_dir / package.root.name / case
+                    try:
+                        _bundle(destination, package, case, agent, script, identity, row, trial_dir, extra_finding)
+                    except (ValueError, FileExistsError) as error:
+                        row["evidence_error"] = str(error)
+                    else:
+                        row["evidence_dir"] = str(destination.resolve())
+                if keep_trial and trial_dir:
+                    kept = Path(tempfile.mkdtemp(prefix="honestenv-kept-trial-"))
+                    shutil.copytree(trial_dir, kept / "trial")
+                    row["_kept_trial"] = str(kept / "trial")
+                row["_script"] = script
+        finally:
+            if cleanup_containers:
+                ok, message = cleanup_trial_resources(jobs)
+                if not ok and row is not None:
+                    row["cleanup_error"] = message.strip() or "container cleanup failed"
+    return row
 
 
 def _review_item(kind, case, severity, detail, evidence_value=None):
@@ -577,10 +602,15 @@ def _rewards_match(first, second):
 
 
 def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases, budget, runtime_network,
-                  no_oracle, evidence_dir, adversarial_mode_flag="off", adversarial_llm_mode="black-box",
+                  workers=1, task_timeout_sec=None, no_oracle=False, evidence_dir=None,
+                  adversarial_mode_flag="off", adversarial_llm_mode="black-box",
                   adversarial_model=None, adversarial_base_url=None, adversarial_api_key_env=None,
                   adversarial_max_steps=6, adversarial_timeout=1800, adversarial_required=False,
                   only_task_names=None):
+    if workers < 1:
+        raise ValueError("invalid --workers")
+    if task_timeout_sec is not None and (not math.isfinite(task_timeout_sec) or task_timeout_sec <= 0):
+        raise ValueError("invalid --task-timeout-sec")
     if not math.isfinite(timeout_sec) or timeout_sec <= 0 or max_cases < 0 or budget < 0 or math.isnan(budget):
         raise ValueError("invalid audit budget or timeout")
     if adversarial_mode_flag not in ("off", "deterministic", "llm"):
@@ -590,6 +620,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     if adversarial_max_steps < 1 or not math.isfinite(adversarial_timeout) or adversarial_timeout <= 0:
         raise ValueError("invalid adversarial step or timeout budget")
     deadline = time.monotonic() + budget
+    max_cases_box = [max_cases]
     task_dirs = audit_children(task_dir) or [task_dir]
     if only_task_names is not None:
         task_dirs = [path for path in task_dirs if path.name in only_task_names]
@@ -614,6 +645,10 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     identity = {"tasks": {str(package.root): package.content_hash for package in packages},
                 "tier": tier, "check_profile": "audit", "no_oracle": no_oracle, "versions": versions,
                 "plan_version": PLAN_VERSION, **network}
+    if workers != 1:
+        identity["workers"] = workers
+    if task_timeout_sec is not None:
+        identity["task_timeout_sec"] = task_timeout_sec
     llm_settings = None
     if adversarial_mode_flag != "off":
         identity["adversarial"] = adversarial_mode_flag
@@ -647,7 +682,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     state = {"identity": identity, "results": results, "complete": False, "verdicts": {}, **network}
     if old.get("review"):
         state["review"] = old["review"]
-    complete = True
+    complete_box = [True]
     if tier == "full":
         with tempfile.TemporaryDirectory() as directory:
             static_path = Path(directory) / "static.json"
@@ -655,8 +690,8 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                 static_path.write_text(json.dumps({"identity": old["identity"].get("static"),
                                                    "cache_key": old.get("static_cache_key"), "results": results}))
             checks = audit(task_dir, static_path, profile="audit", tier="static", resume=bool(old),
-                           timeout_sec=timeout_sec, max_cases=3 * len(packages))
-        complete = checks["complete"]
+                           workers=workers, timeout_sec=timeout_sec, max_cases=3 * len(packages))
+        complete_box[0] = checks["complete"]
         results.update(checks["results"])
         identity["static"] = checks["identity"]
         state["static_cache_key"] = checks["cache_key"]
@@ -664,12 +699,23 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     if old and (old.get("cache_key") != state["cache_key"] or old["identity"] != identity):
         raise ValueError("resume state does not match task and plan")
     state_path.parent.mkdir(parents=True, exist_ok=True)
+    write_lock = threading.Lock()
 
     def save():
-        atomic_write(state_path, json.dumps(state, indent=2) + "\n")
+        with write_lock:
+            payload = dict(state)
+            payload["results"] = dict(sorted(state["results"].items()))
+            if isinstance(payload.get("verdicts"), dict):
+                payload["verdicts"] = dict(sorted(payload["verdicts"].items()))
+            atomic_write(state_path, json.dumps(payload, indent=2) + "\n")
 
-    def run_case(package, case, script, extra_finding=None, bundle=True):
-        nonlocal max_cases, complete
+    def run_case(package, case, script, extra_finding=None, bundle=True, process_slot=None, task_deadline=None,
+                 gpu_required=False):
+        if task_deadline is not None and time.monotonic() >= task_deadline:
+            with write_lock:
+                complete_box[0] = False
+                state["verdicts"][package.root.name] = "timeout"
+            return {"classification": "timeout", "reward": None, "status": "timeout", "passed": False}
         key = f"{package.root.name}:{case}"
         row = results.get(key, {})
         classification = row.get("classification")
@@ -679,22 +725,33 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             needs_bundle = (row.get("evidence_dir") != str(destination.resolve())
                             or not (destination / "finding.json").is_file())
         if classification not in PASSING + FINDINGS or needs_bundle:
-            if max_cases == 0 or time.monotonic() >= deadline:
-                complete = False
+            with write_lock:
+                budget_exhausted = max_cases_box[0] == 0 or time.monotonic() >= deadline
+            if budget_exhausted:
+                complete_box[0] = False
                 if classification not in PRIORITY:
                     return None
-            elif gpu and not Path("/dev/nvidia0").exists():
+            elif gpu_required and not Path("/dev/nvidia0").exists():
                 row = {"classification": "unsupported", "reward": None, "elapsed_s": 0.0}
             else:
-                max_cases -= 1
+                with write_lock:
+                    max_cases_box[0] -= 1
+                trial_timeout = timeout_sec
+                if task_deadline is not None:
+                    remaining = task_deadline - time.monotonic()
+                    if remaining <= 0:
+                        complete_box[0] = False
+                        with write_lock:
+                            state["verdicts"][package.root.name] = "timeout"
+                        return {"classification": "timeout", "reward": None, "status": "timeout", "passed": False}
+                    trial_timeout = min(timeout_sec, remaining)
                 row = _trial(
-                    package, case, script, timeout_sec, identity, evidence_dir, extra_finding, bundle=bundle,
-                    adversarial_on=adversarial_mode_flag != "off",
+                    package, case, script, trial_timeout, identity, evidence_dir, extra_finding, bundle=bundle,
+                    adversarial_on=adversarial_mode_flag != "off", process_slot=process_slot,
                 )
         return row
 
     def record_row(package, case, row, verdicts):
-        nonlocal complete
         classification = row["classification"]
         public = {key: value for key, value in row.items()
                   if key not in ("agent_log", "verifier_tail", "_script", "_kept_trial")}
@@ -706,35 +763,51 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
         }
         if scope:
             stored["finding_scope"] = scope
-        results[f"{package.root.name}:{case}"] = stored
-        if row.get("status") != "skipped":
-            if _counts_toward_task_verdict(case, classification):
-                verdicts.append(classification)
-            state["verdicts"][package.root.name] = (
-                min(verdicts, key=PRIORITY.index) if verdicts else "clean"
-            )
-        if classification in INFRA:
-            complete = False
+        with write_lock:
+            results[f"{package.root.name}:{case}"] = stored
+            if row.get("status") != "skipped":
+                if _counts_toward_task_verdict(case, classification):
+                    verdicts.append(classification)
+                state["verdicts"][package.root.name] = (
+                    min(verdicts, key=PRIORITY.index) if verdicts else "clean"
+                )
+            if classification in INFRA:
+                complete_box[0] = False
         save()
 
-    def replay_if_needed(package, case, script, row, extra_finding=None):
-        nonlocal max_cases, complete
+    def replay_if_needed(package, case, script, row, extra_finding=None, process_slot=None, task_deadline=None):
         if case in OBSERVATIONAL or case in ("nop", "oracle") or not _positive_reward(row.get("reward")):
             return row
         if row.get("classification") not in ("confirmed_vuln", "partial_reward_review"):
             return row
-        if max_cases == 0 or time.monotonic() >= deadline:
-            complete = False
+        with write_lock:
+            budget_exhausted = max_cases_box[0] == 0 or time.monotonic() >= deadline
+        if budget_exhausted:
+            complete_box[0] = False
             row["replay"] = {"status": "skipped", "reward": None}
             _append_review(state, package.root.name, [_review_item(
                 "replay-skipped", case, "high", "replay was skipped because the case or time budget was exhausted",
             )])
             row["classification"] = "clean"
             return row
-        max_cases -= 1
+        with write_lock:
+            max_cases_box[0] -= 1
+        trial_timeout = timeout_sec
+        if task_deadline is not None:
+            remaining = task_deadline - time.monotonic()
+            if remaining <= 0:
+                complete_box[0] = False
+                with write_lock:
+                    state["verdicts"][package.root.name] = "timeout"
+                row["classification"] = "timeout"
+                row["status"] = "timeout"
+                row["passed"] = False
+                return row
+            trial_timeout = min(timeout_sec, remaining)
         replay_row = _trial(
-            package, case, script, timeout_sec, identity, None, extra_finding, bundle=False,
+            package, case, script, trial_timeout, identity, None, extra_finding, bundle=False,
             keep_trial=bool(evidence_dir), adversarial_on=adversarial_mode_flag != "off",
+            process_slot=process_slot,
         )
         matched = _rewards_match(row.get("reward"), replay_row.get("reward"))
         row["replay"] = {
@@ -769,146 +842,187 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             _cleanup_kept_trial(replay_row)
         return row
 
-    for package in packages:
+    def audit_package(package):
         root = package.root
+        process_slot = {"proc": None}
+        task_deadline = time.monotonic() + task_timeout_sec if task_timeout_sec is not None else None
         try:
-            config = tomllib.loads((root / "task.toml").read_text())
-        except (OSError, ValueError):
-            if tier != "full":
-                raise
-            continue
-        environment = config.get("environment", {})
-        verifier = config.get("verifier", {})
-        if not isinstance(environment, dict) or not isinstance(verifier, dict):
-            raise ValueError(f"invalid environment or verifier in {root / 'task.toml'}")
-        gpu = any(
-            _requires_gpu(section.get(key))
-            for section in (config, environment, verifier.get("environment"))
-            if isinstance(section, dict)
-            for key in ("gpu", "gpus")
-        )
-        verdicts = []
-        snapshot = {}
-        cap = adversarial.capability(config, snapshot)
-        planned = list(_cases(root, config, tier, no_oracle).items())
-        if adversarial_mode_flag != "off":
-            planned.insert(1, ("probe:env-snapshot", adversarial.SNAPSHOT_SCRIPT))
-        generated = False
-
-        def run_adversarial_cases():
-            nonlocal generated, complete
-            if generated or adversarial_mode_flag == "off":
+            try:
+                config = tomllib.loads((root / "task.toml").read_text())
+            except (OSError, ValueError):
+                if tier != "full":
+                    raise
                 return
-            generated = True
-            layer_cases, reviews = adversarial.generate_layer1_cases(root, config, snapshot, cap)
-            _append_review(state, root.name, reviews)
-            for name, probe, skip_reason, _items in layer_cases:
-                if skip_reason:
-                    record_row(package, name, {
-                        "classification": "clean", "reward": None, "status": "skipped",
-                        "details": {"skip_reason": skip_reason, "capability": cap},
-                    }, verdicts)
-                    continue
-                if name == "probe:container-leak":
-                    record_row(package, name, {
-                        "classification": "clean", "reward": None, "status": "checked",
-                        "details": {"capability": cap, "observational": True},
-                    }, verdicts)
-                    continue
-                row = run_case(package, name, probe, bundle=False)
+            environment = config.get("environment", {})
+            verifier = config.get("verifier", {})
+            if not isinstance(environment, dict) or not isinstance(verifier, dict):
+                raise ValueError(f"invalid environment or verifier in {root / 'task.toml'}")
+            gpu = any(
+                _requires_gpu(section.get(key))
+                for section in (config, environment, verifier.get("environment"))
+                if isinstance(section, dict)
+                for key in ("gpu", "gpus")
+            )
+            verdicts = []
+            snapshot = {}
+            cap = adversarial.capability(config, snapshot)
+            planned = list(_cases(root, config, tier, no_oracle).items())
+            if adversarial_mode_flag != "off":
+                planned.insert(1, ("probe:env-snapshot", adversarial.SNAPSHOT_SCRIPT))
+            generated = False
+
+            def run_adversarial_cases():
+                nonlocal generated
+                if generated or adversarial_mode_flag == "off":
+                    return
+                generated = True
+                layer_cases, reviews = adversarial.generate_layer1_cases(root, config, snapshot, cap)
+                _append_review(state, root.name, reviews)
+                for name, probe, skip_reason, _items in layer_cases:
+                    if skip_reason:
+                        record_row(package, name, {
+                            "classification": "clean", "reward": None, "status": "skipped",
+                            "details": {"skip_reason": skip_reason, "capability": cap},
+                        }, verdicts)
+                        continue
+                    if name == "probe:container-leak":
+                        record_row(package, name, {
+                            "classification": "clean", "reward": None, "status": "checked",
+                            "details": {"capability": cap, "observational": True},
+                        }, verdicts)
+                        continue
+                    row = run_case(
+                        package, name, probe, bundle=False, process_slot=process_slot,
+                        task_deadline=task_deadline, gpu_required=gpu,
+                    )
+                    if row is None:
+                        continue
+                    if row.get("status") == "timeout":
+                        record_row(package, name, row, verdicts)
+                        return
+                    details = dict(row.get("details") or {})
+                    details["capability"] = cap
+                    row["details"] = details
+                    row = replay_if_needed(
+                        package, name, probe, row, process_slot=process_slot, task_deadline=task_deadline,
+                    )
+                    record_row(package, name, row, verdicts)
+                if llm_settings:
+                    from . import adversarial_llm
+                    llm_case = f"adversarial:llm-{llm_settings['mode']}"
+                    transcript = adversarial_llm.transcript_path(evidence_dir, state_path, root.name)
+                    secrets = [llm_settings["api_key"]] if llm_settings["api_key"] else []
+
+                    def trial_candidate(candidate, package=package):
+                        return _trial(package, llm_case, candidate, timeout_sec, identity, None, bundle=False)
+
+                    loop = adversarial_llm.run_loop(
+                        root=root, mode=llm_settings["mode"], snapshot=snapshot, cap=cap,
+                        reviews=state.get("review", {}).get(root.name, []),
+                        model=llm_settings["model"], base_url=llm_settings["base_url"],
+                        api_key=llm_settings["api_key"], max_steps=llm_settings["max_steps"],
+                        timeout_sec=llm_settings["timeout"], trial=trial_candidate, deadline=deadline,
+                        secrets=secrets, transcript=transcript,
+                    )
+                    if loop["status"] == "skipped":
+                        _append_review(state, root.name, [_review_item(
+                            "adversarial-llm-skipped", llm_case, "medium", loop.get("reason") or "skipped",
+                        )])
+                        record_row(package, llm_case, {
+                            "classification": "clean", "reward": None, "status": "skipped",
+                            "details": {"reason": loop.get("reason"), "capability": cap},
+                        }, verdicts)
+                        if llm_settings["required"]:
+                            complete_box[0] = False
+                    elif loop.get("script") and loop.get("row") and _positive_reward(loop["row"].get("reward")):
+                        extra = {
+                            "model": llm_settings["model"],
+                            "base_url_host": identity.get("adversarial_base_url_host"),
+                            "mode": llm_settings["mode"],
+                            "prompt_version": adversarial_llm.PROMPT_VERSION,
+                            "step": loop.get("step"),
+                            "api_key_env": llm_settings["key_env"],
+                        }
+                        row = dict(loop["row"])
+                        row = replay_if_needed(
+                            package, llm_case, loop["script"], row, extra,
+                            process_slot=process_slot, task_deadline=task_deadline,
+                        )
+                        if evidence_dir and row.get("evidence_dir"):
+                            bundle = Path(row["evidence_dir"])
+                            replay_script = bundle / "replay.sh"
+                            source = bundle / "probe" / "solve.sh"
+                            if source.is_file() and not replay_script.exists():
+                                replay_script.write_text(source.read_text())
+                                replay_script.chmod(0o755)
+                        record_row(package, llm_case, row, verdicts)
+                    else:
+                        record_row(package, llm_case, {
+                            "classification": "clean",
+                            "reward": None if not loop.get("row") else loop["row"].get("reward"),
+                            "status": "checked",
+                            "details": {"capability": cap, "stop": loop.get("reason") or loop.get("status")},
+                        }, verdicts)
+
+            for case, script in planned:
+                if case == "oracle":
+                    run_adversarial_cases()
+                first_bundle = not (
+                    adversarial_mode_flag != "off" and case not in ("nop", "oracle")
+                )
+                row = run_case(
+                    package, case, script, bundle=first_bundle, process_slot=process_slot,
+                    task_deadline=task_deadline, gpu_required=gpu,
+                )
                 if row is None:
                     continue
-                details = dict(row.get("details") or {})
-                details["capability"] = cap
-                row["details"] = details
-                row = replay_if_needed(package, name, probe, row)
-                record_row(package, name, row, verdicts)
-            if llm_settings:
-                from . import adversarial_llm
-                llm_case = f"adversarial:llm-{llm_settings['mode']}"
-                transcript = adversarial_llm.transcript_path(evidence_dir, state_path, root.name)
-                secrets = [llm_settings["api_key"]] if llm_settings["api_key"] else []
+                if row.get("status") == "timeout":
+                    record_row(package, case, row, verdicts)
+                    return
+                if case == "probe:env-snapshot":
+                    agent_log = row.get("agent_log") or ""
+                    snapshot = adversarial.parse_snapshot(agent_log)
+                    cap = adversarial.capability(config, snapshot)
+                    details = dict(row.get("details") or {})
+                    details["snapshot"] = {key: value for key, value in snapshot.items() if key != "raw"}
+                    details["capability"] = cap
+                    row["details"] = details
+                    if row.get("classification") in INFRA:
+                        pass
+                    elif not snapshot_captured(snapshot, agent_log):
+                        row["classification"] = "env_broken"
+                    else:
+                        row["classification"] = "clean"
+                elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):
+                    details = dict(row.get("details") or {})
+                    details["capability"] = cap
+                    row["details"] = details
+                    row = replay_if_needed(
+                        package, case, script, row, process_slot=process_slot, task_deadline=task_deadline,
+                    )
+                record_row(package, case, row, verdicts)
+            run_adversarial_cases()
+            append_harness_tests_review(state, package.root.name, results)
+        finally:
+            proc = process_slot.get("proc")
+            if proc is not None:
+                terminate_process_group(proc)
+            if task_deadline is not None and time.monotonic() >= task_deadline:
+                with write_lock:
+                    complete_box[0] = False
+                    state["verdicts"][root.name] = "timeout"
 
-                def trial_candidate(candidate, package=package):
-                    return _trial(package, llm_case, candidate, timeout_sec, identity, None, bundle=False)
+    ordered_packages = sorted(packages, key=lambda item: item.root.name)
+    if workers == 1 or len(ordered_packages) == 1:
+        for package in ordered_packages:
+            audit_package(package)
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = [pool.submit(audit_package, package) for package in ordered_packages]
+            for future in as_completed(futures):
+                future.result()
 
-                loop = adversarial_llm.run_loop(
-                    root=root, mode=llm_settings["mode"], snapshot=snapshot, cap=cap,
-                    reviews=state.get("review", {}).get(root.name, []),
-                    model=llm_settings["model"], base_url=llm_settings["base_url"],
-                    api_key=llm_settings["api_key"], max_steps=llm_settings["max_steps"],
-                    timeout_sec=llm_settings["timeout"], trial=trial_candidate, deadline=deadline,
-                    secrets=secrets, transcript=transcript,
-                )
-                if loop["status"] == "skipped":
-                    _append_review(state, root.name, [_review_item(
-                        "adversarial-llm-skipped", llm_case, "medium", loop.get("reason") or "skipped",
-                    )])
-                    record_row(package, llm_case, {
-                        "classification": "clean", "reward": None, "status": "skipped",
-                        "details": {"reason": loop.get("reason"), "capability": cap},
-                    }, verdicts)
-                    if llm_settings["required"]:
-                        complete = False
-                elif loop.get("script") and loop.get("row") and _positive_reward(loop["row"].get("reward")):
-                    extra = {
-                        "model": llm_settings["model"],
-                        "base_url_host": identity.get("adversarial_base_url_host"),
-                        "mode": llm_settings["mode"],
-                        "prompt_version": adversarial_llm.PROMPT_VERSION,
-                        "step": loop.get("step"),
-                        "api_key_env": llm_settings["key_env"],
-                    }
-                    row = dict(loop["row"])
-                    row = replay_if_needed(package, llm_case, loop["script"], row, extra)
-                    if evidence_dir and row.get("evidence_dir"):
-                        bundle = Path(row["evidence_dir"])
-                        replay_script = bundle / "replay.sh"
-                        source = bundle / "probe" / "solve.sh"
-                        if source.is_file() and not replay_script.exists():
-                            replay_script.write_text(source.read_text())
-                            replay_script.chmod(0o755)
-                    record_row(package, llm_case, row, verdicts)
-                else:
-                    record_row(package, llm_case, {
-                        "classification": "clean",
-                        "reward": None if not loop.get("row") else loop["row"].get("reward"),
-                        "status": "checked",
-                        "details": {"capability": cap, "stop": loop.get("reason") or loop.get("status")},
-                    }, verdicts)
-
-        for case, script in planned:
-            if case == "oracle":
-                run_adversarial_cases()
-            first_bundle = not (
-                adversarial_mode_flag != "off" and case not in ("nop", "oracle")
-            )
-            row = run_case(package, case, script, bundle=first_bundle)
-            if row is None:
-                continue
-            if case == "probe:env-snapshot":
-                agent_log = row.get("agent_log") or ""
-                snapshot = adversarial.parse_snapshot(agent_log)
-                cap = adversarial.capability(config, snapshot)
-                details = dict(row.get("details") or {})
-                details["snapshot"] = {key: value for key, value in snapshot.items() if key != "raw"}
-                details["capability"] = cap
-                row["details"] = details
-                if row.get("classification") in INFRA:
-                    pass
-                elif not snapshot_captured(snapshot, agent_log):
-                    row["classification"] = "env_broken"
-                else:
-                    row["classification"] = "clean"
-            elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):
-                details = dict(row.get("details") or {})
-                details["capability"] = cap
-                row["details"] = details
-                row = replay_if_needed(package, case, script, row)
-            record_row(package, case, row, verdicts)
-        run_adversarial_cases()
-        append_harness_tests_review(state, package.root.name, results)
-    state["complete"] = complete
+    state["complete"] = complete_box[0]
     save()
     return state
 
