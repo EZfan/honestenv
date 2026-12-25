@@ -14,7 +14,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
-- Record `workers` and `task_timeout_sec` in resumable audit identity when set to non-default values.
+- Record non-default concurrency and per-task timeout CLI settings in resumable audit identity.
 
 ## [0.6.0] - 2026-12-24
 

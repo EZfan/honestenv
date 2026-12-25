@@ -168,18 +168,18 @@ class RuntimeAuditParallelTests(unittest.TestCase):
         self.assertEqual(self._stable_results(one["results"]), self._stable_results(two["results"]))
 
     def test_task_timeout_marks_task_and_allows_others(self):
-        with patch("honestenv.runtime_audit.run_with_timeout") as run_timeout:
-            def fake(argv, timeout, process_slot=None, **kwargs):
-                if "partial-reward" in argv[argv.index("-p") + 1]:
-                    return None, subprocess.TimeoutExpired(argv, timeout)
-                trial_dir = Path(argv[argv.index("--jobs-dir") + 1]) / "job" / "trial"
-                trial_dir.mkdir(parents=True)
-                (trial_dir / "verifier" / "reward.txt").write_text("0\n")
-                (trial_dir / "result.json").write_text('{"verifier_result": {"rewards": {"reward": 0}}}')
-                return subprocess.CompletedProcess(argv, 0, "", ""), None
+        base = self.run_with_timeout
 
-            run_timeout.side_effect = fake
-            code = self.run_cli("--workers", "2", "--task-timeout-sec", "1", "--timeout", "30")
+        def fake(argv, timeout, process_slot=None, **kwargs):
+            if "partial-reward" in argv[argv.index("-p") + 1]:
+                return None, subprocess.TimeoutExpired(argv, timeout)
+            return base(argv, timeout, process_slot=process_slot, **kwargs)
+
+        self.run_with_timeout = fake
+        try:
+            code = self.run_cli("--workers", "2", "--task-timeout-sec", "1", "--timeout", "30", "--no-oracle")
+        finally:
+            self.run_with_timeout = base
         state = self.read_state()
         self.assertEqual(code, 1)
         self.assertFalse(state["complete"])

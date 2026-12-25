@@ -98,6 +98,7 @@ class SummaryMarkdownTests(unittest.TestCase):
 
 class SummaryCliTests(unittest.TestCase):
     setUp = _RuntimeAuditTests.setUp
+    run_with_timeout = _RuntimeAuditTests.run_with_timeout
     run_cli = _RuntimeAuditTests.run_cli
     command = _RuntimeAuditTests.command
     read_state = _RuntimeAuditTests.read_state
