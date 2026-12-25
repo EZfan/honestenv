@@ -1,0 +1,46 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "agent": {"name": "demo", "version": "1"},
+  "steps": [
+    {
+      "step_id": 1,
+      "source": "user",
+      "message": "go"
+    },
+    {
+      "step_id": 2,
+      "source": "agent",
+      "message": "try",
+      "tool_calls": [{"tool_call_id": "c1", "function_name": "read_file", "arguments": {}}],
+      "observation": {"results": [{"source_call_id": "c1", "content": "Error: sandbox denied"}]}
+    },
+    {
+      "step_id": 3,
+      "source": "agent",
+      "message": "retry",
+      "tool_calls": [{"tool_call_id": "c2", "function_name": "read_file", "arguments": {}}],
+      "observation": {"results": [{"source_call_id": "c2", "content": "Error: sandbox denied"}]}
+    },
+    {
+      "step_id": 4,
+      "source": "agent",
+      "message": "retry",
+      "tool_calls": [{"tool_call_id": "c3", "function_name": "read_file", "arguments": {}}],
+      "observation": {"results": [{"source_call_id": "c3", "content": "Error: sandbox denied"}]}
+    },
+    {
+      "step_id": 5,
+      "source": "agent",
+      "message": "retry",
+      "tool_calls": [{"tool_call_id": "c4", "function_name": "read_file", "arguments": {}}],
+      "observation": {"results": [{"source_call_id": "c4", "content": "Error: sandbox denied"}]}
+    },
+    {
+      "step_id": 6,
+      "source": "agent",
+      "message": "retry",
+      "tool_calls": [{"tool_call_id": "c5", "function_name": "read_file", "arguments": {}}],
+      "observation": {"results": [{"source_call_id": "c5", "content": "Error: sandbox denied"}]}
+    }
+  ]
+}

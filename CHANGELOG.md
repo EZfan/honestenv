@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- Add `honestenv audit-traces <path>` for zero-LLM, offline deterministic review of Harbor job/trial directories and ATIF trajectories (JSON v1 and `.atif.jsonl`), with `--json`, `--md`, `--sarif`, and `--github-annotations`. Exit codes: `0` (no error-level findings), `1` (error findings), `2` (invalid input).
+- Detect verifier zero-test-collected / early-exit false negatives, OOM/timeout/killed runs, infrastructure and reward-contract anomalies, and ATIF empty steps, repeated tool-error loops, and missing workspace actions.
+- Add static `verifier-fn` gate (factory errors, audit warnings) for artifact path alignment, verifier early `exit 0` / ignored pytest exit code 5, and offline reproducibility risks in `tests/`.
+
 ## [0.7.0] - 2026-12-25
 
 ### Added

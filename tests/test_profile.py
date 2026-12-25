@@ -54,10 +54,11 @@ class ProfileTests(unittest.TestCase):
         with patch('honestenv.runner.check_schema', side_effect=check('schema')), \
                 patch('honestenv.runner.check_lint', side_effect=check('lint')), \
                 patch('honestenv.runner.check_baseline', side_effect=check('baseline')), \
-                patch('honestenv.runner.check_reward_contract', side_effect=check('reward-contract')):
+                patch('honestenv.runner.check_reward_contract', side_effect=check('reward-contract')), \
+                patch('honestenv.runner.check_verifier_false_negative', side_effect=check('verifier-fn')):
             state = audit(task, self.root / 'state.json', workers=1)
         self.assertTrue(state['complete'])
-        self.assertEqual(self.profile['checks']['static'] + ['reward-contract'], calls)
+        self.assertEqual(self.profile['checks']['static'] + ['reward-contract', 'verifier-fn'], calls)
 
     def test_docker_baseline(self):
         self.assertEqual(self.profile['checks']['docker']['baseline'],

@@ -273,6 +273,46 @@ def audit_state_findings(state: dict | None) -> list[dict[str, Any]]:
     return findings
 
 
+def trace_audit_findings(report: dict | None) -> list[dict[str, Any]]:
+    if not isinstance(report, dict):
+        return []
+    findings: list[dict[str, Any]] = []
+    raw = report.get("findings")
+    if not isinstance(raw, list):
+        return []
+    base_path = str(report.get("path") or "")
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        rule_id = item.get("rule_id")
+        level = item.get("level")
+        message = item.get("message")
+        if not isinstance(rule_id, str) or not isinstance(level, str):
+            continue
+        file_path = item.get("file")
+        if not file_path and base_path:
+            file_path = f"{base_path.rstrip('/')}/trial.log"
+        findings.append(_row_finding(
+            task=item.get("task") or base_path or "trace",
+            case=item.get("trial"),
+            rule_id=rule_id,
+            level=level,
+            message=_coerce_text(message, fallback=rule_id),
+            file=file_path,
+            line=1,
+            details=item.get("evidence"),
+        ))
+        findings[-1]["category"] = item.get("category")
+        if item.get("evidence"):
+            findings[-1]["evidence"] = item.get("evidence")
+    findings.sort(key=_finding_sort_key)
+    return findings
+
+
+def build_sarif_from_trace_report(report: dict | None) -> dict[str, Any]:
+    return build_sarif_document(trace_audit_findings(report))
+
+
 def check_report_findings(reports: list[CheckReport]) -> list[dict[str, Any]]:
     findings: list[dict[str, Any]] = []
     for report in sorted(reports, key=lambda item: str(item.package.root)):
@@ -318,6 +358,8 @@ def _sarif_properties(finding: dict[str, Any]) -> dict[str, Any]:
         "evidence_dir",
         "task",
         "case",
+        "category",
+        "evidence",
     ):
         value = finding.get(key)
         if value is None:

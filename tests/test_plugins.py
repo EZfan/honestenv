@@ -95,7 +95,10 @@ class PluginTests(unittest.TestCase):
             check_baseline=lambda *a, **k: report,
             check_reward_contract=lambda *a, **k: report,
         ):
-            keys = [f'{self.task.resolve()}:static:{name}' for name in ('schema', 'lint', 'baseline', 'reward-contract')]
+            keys = [
+                f'{self.task.resolve()}:static:{name}'
+                for name in ('schema', 'lint', 'baseline', 'reward-contract', 'verifier-fn')
+            ]
             old = self.audit(tier='full')['results']
             spec = 'example_audit_plugin:static_collision'
             result = self.audit(spec, tier='full')

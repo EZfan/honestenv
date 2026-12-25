@@ -1,0 +1,13 @@
+{
+  "schema_version": "ATIF-v1.8",
+  "agent": {"name": "demo", "version": "1"},
+  "steps": [
+    {"step_id": 1, "source": "user", "message": "work"},
+    {
+      "step_id": 2,
+      "source": "agent",
+      "message": "done",
+      "tool_calls": [{"tool_call_id": "c1", "function_name": "read_file", "arguments": {}}]
+    }
+  ]
+}

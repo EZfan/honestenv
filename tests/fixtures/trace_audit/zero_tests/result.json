@@ -1,0 +1,8 @@
+{
+  "reward_valid": true,
+  "task_name": "demo-zero-tests",
+  "verifier_result": {
+    "rewards": {"reward": 1.0},
+    "exit_code": 0
+  }
+}

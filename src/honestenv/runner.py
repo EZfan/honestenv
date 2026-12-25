@@ -18,6 +18,7 @@ from pathlib import Path
 from . import __version__
 from .gates.audit_profile import check_audit_baseline, check_audit_lint
 from .gates.reward_contract import check_reward_contract
+from .gates.verifier_false_negative import check_verifier_false_negative
 from .gates.schema import check_audit_schema, check_schema
 from .gates.lint import check_lint
 from .gates.baseline import check_baseline
@@ -29,7 +30,7 @@ from .variants import variants
 from .labels import apply_labels
 from .types import GateReport, TaskPackage
 
-AUDIT_STATIC_GATE_NAMES = ("schema", "lint", "baseline", "reward-contract")
+AUDIT_STATIC_GATE_NAMES = ("schema", "lint", "baseline", "reward-contract", "verifier-fn")
 
 
 def audit_static_gate_count() -> int:
@@ -104,6 +105,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
             'lint': check_audit_lint,
             'baseline': check_audit_baseline,
             'reward-contract': lambda package: check_reward_contract(package, profile='audit'),
+            'verifier-fn': lambda package: check_verifier_false_negative(package, profile='audit'),
         }
     else:
         if (task_dir / 'task.toml').is_file():
@@ -122,6 +124,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
             'lint': check_lint,
             'baseline': check_baseline,
             'reward-contract': lambda package: check_reward_contract(package, profile='factory'),
+            'verifier-fn': lambda package: check_verifier_false_negative(package, profile='factory'),
         }
     if any(state_path.resolve().is_relative_to(package.root.resolve()) for package in packages):
         raise ValueError('output state must be outside audited packages')
@@ -581,6 +584,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
                 ('lint', check_lint),
                 ('baseline', check_baseline),
                 ('reward-contract', lambda package, _check=check_reward_contract: _check(package, profile='factory')),
+                ('verifier-fn', lambda package, _check=check_verifier_false_negative: _check(package, profile='factory')),
             ):
                 key = f'{package.root}:static:{name}'
                 planned.add(key)
@@ -606,7 +610,7 @@ def _docker_audit(task_dir, state_path, *, tier, workers, timeout_sec, resume, b
             package,
             plugins,
             reserved={case.name for case in built_ins}
-            | {'static:' + name for name in ('schema', 'lint', 'baseline', 'reward-contract')},
+            | {'static:' + name for name in ('schema', 'lint', 'baseline', 'reward-contract', 'verifier-fn')},
         )
         for row in failed:
             key = f"{package.root}:{row['name']}"

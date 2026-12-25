@@ -185,3 +185,4 @@ class StaticGateBudgetTests(unittest.TestCase):
     def test_static_gate_count_matches_audit_profile(self):
         self.assertEqual(audit_static_gate_count(), len(AUDIT_STATIC_GATE_NAMES))
         self.assertIn("reward-contract", AUDIT_STATIC_GATE_NAMES)
+        self.assertIn("verifier-fn", AUDIT_STATIC_GATE_NAMES)

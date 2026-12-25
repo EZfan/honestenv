@@ -11,6 +11,7 @@ from .sarif import (
     check_report_findings,
     format_annotation_message,
     location_uri,
+    trace_audit_findings,
 )
 
 ESCAPE = str.maketrans({"%": "%25", "\r": "%0D", "\n": "%0A", ":": "%3A", ",": "%2C"})
@@ -32,6 +33,15 @@ def _emit(level: str, *, file: str, line: int | None, title: str, message: str) 
 
 def emit_state_annotations(state: dict) -> None:
     for finding in audit_state_findings(state):
+        level = "error" if finding["level"] == "error" else "warning"
+        uri, start_line = location_uri(finding)
+        file_path = uri.removeprefix("file://") if uri.startswith("file://") else uri
+        message = format_annotation_message(finding)
+        _emit(level, file=file_path, line=start_line, title=finding["rule_id"], message=message)
+
+
+def emit_trace_annotations(report: dict) -> None:
+    for finding in trace_audit_findings(report):
         level = "error" if finding["level"] == "error" else "warning"
         uri, start_line = location_uri(finding)
         file_path = uri.removeprefix("file://") if uri.startswith("file://") else uri

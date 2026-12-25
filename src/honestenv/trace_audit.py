@@ -1,0 +1,739 @@
+"""Deterministic offline audit of Harbor trial logs and ATIF trajectories (no LLM, no Docker)."""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Iterable
+
+from . import __version__
+
+_RULE_PREFIX = "honestenv/trace/"
+
+_ZERO_TEST_RE = re.compile(
+    r"(?i)collected\s+0\s+items|no tests ran|\bpytest\b.*\bexit(?:\s+code)?\s*5\b|\bexit code 5\b",
+)
+_OOM_RE = re.compile(
+    r"(?i)oomkilled|\bcannot allocate memory\b|\bout of memory\b|\bkilled\b.*\b137\b|"
+    r"signal\s*:\s*9\b|\bexit(?:\s+code)?\s*137\b",
+)
+_TIMEOUT_RE = re.compile(
+    r"(?i)timeoutexpired|(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
+    r"(?:trial|agent|verifier)\s+timed\s+out)",
+)
+_INFRA_RE = re.compile(
+    r"(?i)temporary failure (?:resolving|in name resolution)|could not resolve host|"
+    r"name or service not known|connection timed out|network is unreachable|"
+    r"error response from daemon|cannot connect to the docker daemon|"
+    r"pull access denied|manifest unknown|failed to (?:pull|fetch|download)",
+)
+_POSITIVE_VERIFY_RE = re.compile(
+    r"(?i)\b(?:assert|passed|ok\b|reward\s*=\s*1|pytest.*passed)",
+)
+_WORKSPACE_TOOL_RE = re.compile(
+    r"(?i)(?:write|edit|patch|replace|create_?file|apply_?patch|str_?replace|"
+    r"bash|shell|execute|run_?terminal|command|notebook_?edit|file_?delete)",
+)
+_READ_ONLY_TOOL_RE = re.compile(
+    r"(?i)(?:^read|^view|^grep|^search|^list|^glob|^find|^cat$|^get_?file)",
+)
+_ATIF_V1_MARKERS = frozenset({"schema_version", "agent", "steps"})
+_ATIF_V2_RECORD_TYPES = frozenset({"meta", "event", "session", "trajectory", "step", "extension"})
+
+
+@dataclass(frozen=True)
+class TraceFinding:
+    rule_id: str
+    level: str
+    category: str
+    message: str
+    trial: str | None = None
+    task: str | None = None
+    evidence: str | None = None
+    file: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {key: value for key, value in asdict(self).items() if value is not None}
+
+
+@dataclass
+class TraceAuditReport:
+    path: str
+    findings: list[TraceFinding] = field(default_factory=list)
+
+    def as_dict(self) -> dict[str, Any]:
+        errors = sum(1 for item in self.findings if item.level == "error")
+        warnings = sum(1 for item in self.findings if item.level == "warning")
+        return {
+            "version": __version__,
+            "path": self.path,
+            "summary": {"errors": errors, "warnings": warnings, "total": len(self.findings)},
+            "findings": [item.as_dict() for item in self.findings],
+        }
+
+
+def _snippet(text: str, *, limit: int = 400) -> str:
+    cleaned = text.strip().replace("\r\n", "\n")
+    if len(cleaned) <= limit:
+        return cleaned
+    return cleaned[: limit - 3] + "..."
+
+
+def _read_text(path: Path, *, max_bytes: int = 2_000_000) -> str:
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return ""
+    if len(data) > max_bytes:
+        data = data[:max_bytes]
+    return data.decode("utf-8", errors="replace")
+
+
+def _trial_label(trial_dir: Path) -> str:
+    parts = trial_dir.parts
+    if len(parts) >= 2:
+        return "/".join(parts[-2:])
+    return trial_dir.name
+
+
+def _task_name(result: dict[str, Any], trial_dir: Path) -> str | None:
+    for key in ("task_name", "task_id", "package_name"):
+        value = result.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    config = result.get("config")
+    if isinstance(config, dict):
+        for key in ("task_name", "task_id"):
+            value = config.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    job = trial_dir.parent.name if trial_dir.parent else None
+    return job
+
+
+def _collect_log_text(trial_dir: Path) -> tuple[str, str, list[str]]:
+    harness_logs: list[str] = []
+    for name in ("trial.log",):
+        path = trial_dir / name
+        if path.is_file():
+            harness_logs.append(_read_text(path))
+    agent_dir = trial_dir / "agent"
+    if agent_dir.is_dir():
+        for path in sorted(agent_dir.glob("*.txt")):
+            harness_logs.append(_read_text(path))
+    verifier_logs: list[str] = []
+    verifier_dir = trial_dir / "verifier"
+    if verifier_dir.is_dir():
+        for path in sorted(verifier_dir.glob("*.txt")) + sorted(verifier_dir.glob("*.log")):
+            if path.is_file():
+                verifier_logs.append(_read_text(path))
+    return "\n".join(harness_logs), "\n".join(verifier_logs), verifier_logs
+
+
+def _reward_from_result(result: dict[str, Any]) -> tuple[float | None, bool]:
+    valid = result.get("reward_valid") is True
+    reward: float | int | None = None
+    verifier = result.get("verifier_result")
+    if isinstance(verifier, dict):
+        rewards = verifier.get("rewards")
+        if isinstance(rewards, dict) and "reward" in rewards:
+            raw = rewards["reward"]
+            if type(raw) is int or (type(raw) is float and math.isfinite(raw)):
+                reward = float(raw)
+        exit_code = verifier.get("exit_code")
+        if reward is None and type(exit_code) is int and exit_code == 0:
+            valid = valid or True
+    return reward, valid
+
+
+def _read_reward_files(trial_dir: Path) -> list[tuple[str, str]]:
+    found: list[tuple[str, str]] = []
+    verifier = trial_dir / "verifier"
+    if verifier.is_dir():
+        for path in sorted(verifier.glob("reward*")):
+            if path.is_file():
+                found.append((str(path.relative_to(trial_dir)), _read_text(path)[:2000]))
+    return found
+
+
+def _parse_reward_value(text: str) -> float | None:
+    stripped = text.strip()
+    if not stripped:
+        return None
+    try:
+        if stripped.startswith("{"):
+            payload = json.loads(stripped)
+            if isinstance(payload, dict):
+                raw = payload.get("reward", payload.get("score"))
+                if type(raw) is int or (type(raw) is float and math.isfinite(raw)):
+                    return float(raw)
+            return None
+        value = float(stripped.splitlines()[0].strip())
+        return value if math.isfinite(value) else None
+    except (ValueError, json.JSONDecodeError):
+        return None
+
+
+def _finding(
+    rule: str,
+    *,
+    level: str,
+    category: str,
+    message: str,
+    trial: str | None = None,
+    task: str | None = None,
+    evidence: str | None = None,
+    file: str | None = None,
+) -> TraceFinding:
+    rule_id = rule if rule.startswith(_RULE_PREFIX) else f"{_RULE_PREFIX}{rule}"
+    return TraceFinding(
+        rule_id=rule_id,
+        level=level,
+        category=category,
+        message=message,
+        trial=trial,
+        task=task,
+        evidence=_snippet(evidence) if evidence else None,
+        file=file,
+    )
+
+
+def _audit_verifier_zero_tests(
+    verifier_log: str,
+    reward: float | None,
+    *,
+    trial: str,
+    task: str | None,
+) -> list[TraceFinding]:
+    if not verifier_log or not _ZERO_TEST_RE.search(verifier_log):
+        return []
+    positive = bool(reward is not None and reward > 0)
+    if positive:
+        level = "error"
+        message = "Verifier collected zero tests but recorded a positive reward"
+    else:
+        level = "error"
+        message = "Verifier reports zero tests collected or pytest exit code 5"
+    if not _POSITIVE_VERIFY_RE.search(verifier_log) and reward in (None, 0.0):
+        if _ZERO_TEST_RE.search(verifier_log):
+            pass  # already flagged
+    return [
+        _finding(
+            "verifier-zero-tests",
+            level=level,
+            category="verifier",
+            message=message,
+            trial=trial,
+            task=task,
+            evidence=verifier_log,
+        )
+    ]
+
+
+def _audit_oom_timeout(
+    harness: str,
+    verifier: str,
+    result: dict[str, Any],
+    trial_dir: Path,
+    *,
+    trial: str,
+    task: str | None,
+) -> list[TraceFinding]:
+    findings: list[TraceFinding] = []
+    combined = f"{harness}\n{verifier}"
+    exception = result.get("exception_info")
+    if isinstance(exception, str) and exception.strip():
+        combined += f"\n{exception}"
+    if _OOM_RE.search(combined):
+        findings.append(
+            _finding(
+                "oom-killed",
+                level="error",
+                category="infrastructure",
+                message="Trial log indicates OOM or SIGKILL (exit 137)",
+                trial=trial,
+                task=task,
+                evidence=combined,
+                file=str(trial_dir / "trial.log"),
+            )
+        )
+    if _TIMEOUT_RE.search(combined):
+        findings.append(
+            _finding(
+                "timeout",
+                level="error",
+                category="infrastructure",
+                message="Trial or verifier hit a timeout boundary",
+                trial=trial,
+                task=task,
+                evidence=combined,
+            )
+        )
+    verifier_dir = trial_dir / "verifier"
+    if verifier_dir.is_dir() and not verifier.strip():
+        findings.append(
+            _finding(
+                "missing-log",
+                level="error",
+                category="infrastructure",
+                message="Verifier log files are missing or empty",
+                trial=trial,
+                task=task,
+            )
+        )
+    elif not harness.strip():
+        findings.append(
+            _finding(
+                "missing-log",
+                level="warning",
+                category="infrastructure",
+                message="Harness/agent log is missing or empty",
+                trial=trial,
+                task=task,
+            )
+        )
+    return findings
+
+
+def _audit_infra(combined: str, *, trial: str, task: str | None, trial_dir: Path) -> list[TraceFinding]:
+    if not _INFRA_RE.search(combined):
+        return []
+    return [
+        _finding(
+            "infra-network",
+            level="error",
+            category="infrastructure",
+            message="Setup or verifier logs show DNS, network, image, or Docker daemon failure",
+            trial=trial,
+            task=task,
+            evidence=combined,
+            file=str(trial_dir / "trial.log"),
+        )
+    ]
+
+
+def _audit_reward_contract(
+    result: dict[str, Any],
+    trial_dir: Path,
+    verifier_log: str,
+    *,
+    trial: str,
+    task: str | None,
+) -> list[TraceFinding]:
+    findings: list[TraceFinding] = []
+    reward, valid = _reward_from_result(result)
+    files = _read_reward_files(trial_dir)
+    if not files and reward is None and result.get("reward_valid") is not True:
+        findings.append(
+            _finding(
+                "reward-missing",
+                level="error",
+                category="reward",
+                message="No reward.txt/reward.json and result.json has no valid reward",
+                trial=trial,
+                task=task,
+            )
+        )
+    for relpath, content in files:
+        parsed = _parse_reward_value(content)
+        if parsed is None:
+            findings.append(
+                _finding(
+                    "reward-invalid",
+                    level="error",
+                    category="reward",
+                    message=f"Reward file {relpath} is empty, NaN, or not parseable",
+                    trial=trial,
+                    task=task,
+                    evidence=content,
+                    file=str(trial_dir / relpath),
+                )
+            )
+        elif parsed < 0 or parsed > 1:
+            findings.append(
+                _finding(
+                    "reward-out-of-range",
+                    level="error",
+                    category="reward",
+                    message=f"Reward value {parsed} outside [0, 1]",
+                    trial=trial,
+                    task=task,
+                    evidence=content,
+                    file=str(trial_dir / relpath),
+                )
+            )
+        reward = parsed if reward is None else reward
+    verifier = result.get("verifier_result")
+    exit_code = verifier.get("exit_code") if isinstance(verifier, dict) else None
+    if type(exit_code) is int and exit_code != 0 and reward is not None and reward > 0:
+        findings.append(
+            _finding(
+                "reward-exit-mismatch",
+                level="error",
+                category="reward",
+                message=f"Positive reward {reward} contradicts verifier exit code {exit_code}",
+                trial=trial,
+                task=task,
+                evidence=verifier_log,
+            )
+        )
+    if reward is not None and reward > 0 and _ZERO_TEST_RE.search(verifier_log):
+        findings.append(
+            _finding(
+                "reward-verifier-contradiction",
+                level="error",
+                category="reward",
+                message="Positive reward despite zero-test-collected verifier output",
+                trial=trial,
+                task=task,
+                evidence=verifier_log,
+            )
+        )
+    if not valid and reward is not None:
+        findings.append(
+            _finding(
+                "reward-not-validated",
+                level="warning",
+                category="reward",
+                message="Harbor marked reward_valid false but a reward value is present",
+                trial=trial,
+                task=task,
+            )
+        )
+    return findings
+
+
+def _content_to_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        parts = []
+        for part in value:
+            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str):
+                parts.append(part["text"])
+            elif isinstance(part, dict) and isinstance(part.get("content"), str):
+                parts.append(part["content"])
+        return "\n".join(parts)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _observation_errors(step: dict[str, Any]) -> list[str]:
+    observation = step.get("observation")
+    if not isinstance(observation, dict):
+        return []
+    results = observation.get("results")
+    if not isinstance(results, list):
+        return []
+    errors: list[str] = []
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        content = _content_to_text(item.get("content"))
+        extra = item.get("extra")
+        if isinstance(extra, dict) and extra.get("error"):
+            content = f"{content}\n{extra.get('error')}"
+        lowered = content.lower()
+        if any(token in lowered for token in ("error", "failed", "exception", "denied", "not found", "timeout")):
+            errors.append(content.strip())
+    return errors
+
+
+def _step_has_workspace_action(step: dict[str, Any]) -> bool:
+    tool_calls = step.get("tool_calls")
+    if not isinstance(tool_calls, list):
+        return False
+    for call in tool_calls:
+        if not isinstance(call, dict):
+            continue
+        name = str(call.get("function_name") or call.get("name") or "")
+        if not name:
+            continue
+        if _READ_ONLY_TOOL_RE.search(name):
+            continue
+        if _WORKSPACE_TOOL_RE.search(name):
+            return True
+    return False
+
+
+def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | None) -> list[TraceFinding]:
+    findings: list[TraceFinding] = []
+    steps = payload.get("steps")
+    if not isinstance(steps, list) or not steps:
+        findings.append(
+            _finding(
+                "atif-empty-steps",
+                level="error",
+                category="atif",
+                message="ATIF trajectory has no steps",
+                trial=trial,
+                file=source,
+            )
+        )
+        return findings
+    error_sigs: list[str] = []
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        for err in _observation_errors(step):
+            error_sigs.append(err)
+        if len(error_sigs) >= 5 and len(set(error_sigs[-5:])) == 1:
+            findings.append(
+                _finding(
+                    "atif-tool-error-loop",
+                    level="error",
+                    category="atif",
+                    message="Five consecutive steps share the same tool error",
+                    trial=trial,
+                    file=source,
+                    evidence=error_sigs[-1],
+                )
+            )
+            break
+    workspace_steps = [step for step in steps if isinstance(step, dict) and step.get("source") == "agent"]
+    if workspace_steps and not any(_step_has_workspace_action(step) for step in workspace_steps):
+        findings.append(
+            _finding(
+                "atif-no-workspace-action",
+                level="error",
+                category="atif",
+                message="Agent finished without any workspace-modifying tool calls",
+                trial=trial,
+                file=source,
+            )
+        )
+    return findings
+
+
+def _load_atif_document(path: Path) -> list[dict[str, Any]]:
+    text = _read_text(path)
+    if not text.strip():
+        return []
+    if path.suffix == ".json" or path.name.endswith(".json"):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            return []
+        if isinstance(data, dict) and _ATIF_V1_MARKERS <= set(data):
+            return [data]
+        return []
+    documents: list[dict[str, Any]] = []
+    steps: list[dict[str, Any]] = []
+    agent: dict[str, Any] | None = None
+    schema_version = None
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        rtype = record.get("type")
+        if rtype == "meta":
+            meta = record.get("meta")
+            if isinstance(meta, dict):
+                schema_version = meta.get("schema_version")
+        elif rtype == "step" and isinstance(record.get("step"), dict):
+            steps.append(record["step"])
+        elif rtype == "trajectory" and isinstance(record.get("trajectory"), dict):
+            traj = record["trajectory"]
+            nested_steps = traj.get("steps")
+            if isinstance(nested_steps, list):
+                steps.extend(item for item in nested_steps if isinstance(item, dict))
+        elif isinstance(record.get("steps"), list):
+            steps.extend(item for item in record["steps"] if isinstance(item, dict))
+        if isinstance(record.get("agent"), dict):
+            agent = record["agent"]
+    if steps or agent:
+        documents.append({"schema_version": schema_version, "agent": agent or {}, "steps": steps})
+    return documents
+
+
+def _is_atif_file(path: Path) -> bool:
+    name = path.name.lower()
+    if "trajectory" in name and path.suffix in {".json", ".jsonl"}:
+        return True
+    if name.endswith((".atif.jsonl", ".atif-e.jsonl")):
+        return True
+    if path.suffix == ".json":
+        try:
+            data = json.loads(_read_text(path, max_bytes=65536))
+        except (OSError, ValueError):
+            return False
+        return isinstance(data, dict) and _ATIF_V1_MARKERS <= set(data)
+    return False
+
+
+def discover_harbor_trials(path: Path) -> list[Path]:
+    path = path.resolve()
+    if not path.exists():
+        raise ValueError(f"path does not exist: {path}")
+    if path.is_file():
+        raise ValueError(f"expected a directory for Harbor trials, got file: {path}")
+    if (path / "result.json").is_file():
+        return [path]
+    trials = sorted({item.parent for item in path.glob("*/*/result.json")})
+    if trials:
+        return trials
+    trials_nested = sorted({item.parent for item in path.glob("**/result.json")})
+    if trials_nested:
+        return trials_nested
+    return []
+
+
+def discover_atif_paths(path: Path) -> list[Path]:
+    path = path.resolve()
+    if path.is_file():
+        return [path] if _is_atif_file(path) else []
+    if not path.is_dir():
+        return []
+    files = []
+    for pattern in ("**/trajectory.json", "**/trajectory.atif.jsonl", "**/*.atif.jsonl", "**/*.atif-e.jsonl"):
+        files.extend(path.glob(pattern))
+    extra = [item for item in path.glob("**/*.json") if _is_atif_file(item)]
+    return sorted({item.resolve() for item in files + extra})
+
+
+def audit_harbor_trial(trial_dir: Path) -> list[TraceFinding]:
+    trial_dir = trial_dir.resolve()
+    trial_label = _trial_label(trial_dir)
+    result_path = trial_dir / "result.json"
+    try:
+        result = json.loads(result_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return [
+            _finding(
+                "invalid-trial",
+                level="error",
+                category="infrastructure",
+                message="Trial directory missing or invalid result.json",
+                trial=trial_label,
+                file=str(result_path),
+            )
+        ]
+    if not isinstance(result, dict):
+        result = {}
+    task = _task_name(result, trial_dir)
+    harness, verifier, _ = _collect_log_text(trial_dir)
+    combined = f"{harness}\n{verifier}"
+    reward, _ = _reward_from_result(result)
+    findings: list[TraceFinding] = []
+    findings.extend(_audit_verifier_zero_tests(verifier, reward, trial=trial_label, task=task))
+    findings.extend(_audit_oom_timeout(harness, verifier, result, trial_dir, trial=trial_label, task=task))
+    findings.extend(_audit_infra(combined, trial=trial_label, task=task, trial_dir=trial_dir))
+    findings.extend(_audit_reward_contract(result, trial_dir, verifier, trial=trial_label, task=task))
+    agent_traj = trial_dir / "agent" / "trajectory.json"
+    if agent_traj.is_file():
+        for doc in _load_atif_document(agent_traj):
+            findings.extend(
+                _audit_atif_payload(doc, source=str(agent_traj.relative_to(trial_dir)), trial=trial_label)
+            )
+    return findings
+
+
+def audit_atif_path(path: Path) -> list[TraceFinding]:
+    documents = _load_atif_document(path)
+    if not documents:
+        return [
+            _finding(
+                "invalid-atif",
+                level="error",
+                category="atif",
+                message="File is not a recognizable ATIF trajectory",
+                file=str(path),
+            )
+        ]
+    findings: list[TraceFinding] = []
+    for doc in documents:
+        findings.extend(_audit_atif_payload(doc, source=str(path), trial=path.name))
+    return findings
+
+
+def audit_path(path: Path) -> TraceAuditReport:
+    path = path.resolve()
+    findings: list[TraceFinding] = []
+    harbor_input = False
+    try:
+        trials = discover_harbor_trials(path)
+        harbor_input = bool(trials) or (path.is_dir() and (path / "result.json").is_file())
+    except ValueError:
+        trials = []
+    if trials:
+        for trial in trials:
+            findings.extend(audit_harbor_trial(trial))
+    atif_paths = discover_atif_paths(path)
+    for atif_path in atif_paths:
+        if harbor_input and atif_path.is_relative_to(path) and "agent" in atif_path.parts:
+            continue
+        findings.extend(audit_atif_path(atif_path))
+    if not trials and not atif_paths:
+        raise ValueError(
+            f"no Harbor trials or ATIF trajectories found under {path}; "
+            "expected jobs dir, trial dir, or trajectory JSON"
+        )
+    deduped: list[TraceFinding] = []
+    seen: set[tuple] = set()
+    for item in sorted(findings, key=lambda f: (f.rule_id, f.trial or "", f.file or "", f.message)):
+        key = (item.rule_id, item.trial, item.task, item.file, item.message)
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(item)
+    return TraceAuditReport(path=str(path), findings=deduped)
+
+
+def trace_audit_exit_code(report: TraceAuditReport) -> int:
+    if any(item.level == "error" for item in report.findings):
+        return 1
+    return 0
+
+
+def render_trace_summary(report: TraceAuditReport) -> str:
+    lines = [
+        f"honestenv audit-traces: {report.path}",
+        f"findings: {len(report.findings)} "
+        f"({sum(1 for f in report.findings if f.level == 'error')} errors, "
+        f"{sum(1 for f in report.findings if f.level == 'warning')} warnings)",
+        "",
+    ]
+    for item in report.findings:
+        prefix = "ERROR" if item.level == "error" else "WARN"
+        label = item.trial or item.file or "-"
+        lines.append(f"[{prefix}] {item.rule_id} ({item.category}) trial={label}")
+        lines.append(f"  {item.message}")
+        if item.evidence:
+            excerpt = item.evidence.replace("\n", " | ")
+            lines.append(f"  evidence: {excerpt[:280]}")
+    if not report.findings:
+        lines.append("No findings.")
+    return "\n".join(lines) + "\n"
+
+
+def render_trace_markdown(report: TraceAuditReport) -> str:
+    payload = report.as_dict()["summary"]
+    lines = [
+        "# honestenv audit-traces",
+        "",
+        f"- Path: `{report.path}`",
+        f"- Findings: **{payload['total']}** ({payload['errors']} errors, {payload['warnings']} warnings)",
+        "",
+        "| Level | Rule | Category | Trial | Message |",
+        "|---|---|---|---|---|",
+    ]
+    for item in report.findings:
+        trial = item.trial or item.file or ""
+        message = item.message.replace("|", "\\|")
+        lines.append(f"| {item.level} | `{item.rule_id}` | {item.category} | `{trial}` | {message} |")
+    if not report.findings:
+        lines.append("| | | | | No findings |")
+    lines.append("")
+    return "\n".join(lines)
