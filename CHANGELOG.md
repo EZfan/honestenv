@@ -2,27 +2,26 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## Unreleased
+## [0.7.0] - 2026-12-25
 
 ### Added
 
-- Run external docker and full directory audits concurrently with `honestenv audit --workers N` (default `1`). JSON and Markdown summaries sort tasks deterministically regardless of completion order.
-- Cap per-task wall-clock runtime with `--task-timeout-sec` on `--profile audit --tier docker` or `full`. Timed-out tasks record verdict `timeout` without failing the whole batch.
-- Remove Harbor trial Docker resources after each external audit trial, scoped to that trial's compose project, including on errors and timeouts.
-- Add `--sarif` on `honestenv audit` and `honestenv check` to emit SARIF 2.1.0 with static and runtime findings, including `finding_scope` (`task` versus `harness`) and adversarial metadata in result properties.
-- Add `--changed-since <git-ref>` to audit or check only task directories touched in `merge-base..HEAD` plus local edits and untracked files relative to `HEAD`; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set.
-- Add `--github-annotations` to print GitHub Actions workflow commands for findings without changing default CLI output.
-- Add static `reward-contract` checks (factory errors, audit warnings) for verifier reward path writes and `reward.json` key consistency.
+- Run external docker and full directory audits concurrently with `honestenv audit --workers N` (default `1`). JSON and Markdown summaries sort tasks deterministically regardless of completion order ([#127](https://github.com/EZfan/honestenv/pull/127)).
+- Cap per-task wall-clock runtime with `--task-timeout-sec` on `--profile audit --tier docker` or `full`. Timed-out tasks record verdict `timeout` without failing the whole batch ([#127](https://github.com/EZfan/honestenv/pull/127)).
+- Remove Harbor trial Docker resources after each external audit trial, scoped to that trial's compose project, including on errors and timeouts ([#127](https://github.com/EZfan/honestenv/pull/127)).
+- Add `--sarif` on `honestenv audit` and `honestenv check` to emit SARIF 2.1.0 with static and runtime findings, including `finding_scope` (`task` versus `harness`) and adversarial metadata in result properties ([#126](https://github.com/EZfan/honestenv/pull/126)).
+- Add `--changed-since <git-ref>` to audit or check only task directories touched in `merge-base..HEAD` plus local edits and untracked files relative to `HEAD`; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set ([#126](https://github.com/EZfan/honestenv/pull/126)).
+- Add `--github-annotations` to print GitHub Actions workflow commands for findings without changing default CLI output ([#126](https://github.com/EZfan/honestenv/pull/126)).
+- Add static `reward-contract` checks (factory errors, audit warnings) for verifier reward path writes and `reward.json` key consistency ([#128](https://github.com/EZfan/honestenv/pull/128)).
 
 ### Changed
 
-- Classify `env_broken` only when Harbor did not produce a reliable score or infrastructure logs match strict dependency/tooling patterns; completed trials with `reward=0.0` stay `clean` despite task failure strings in verifier output.
-- Record `classification_reason` metadata for non-`clean` runtime audit rows and retry once before finalizing transient `env_broken`.
-- Deterministic adversarial probes emit `honestenv_probe_mutated` markers; no-op probes no longer promote to `confirmed_vuln`.
-
-### Changed
-
-- Record non-default concurrency and per-task timeout CLI settings in resumable audit identity.
+- Classify `env_broken` only when Harbor did not produce a reliable score or infrastructure logs match strict dependency/tooling patterns; completed trials with `reward=0.0` stay `clean` despite task failure strings in verifier output ([#128](https://github.com/EZfan/honestenv/pull/128)).
+- Record `classification_reason` metadata for non-`clean` runtime audit rows and retry once before finalizing transient `env_broken` ([#128](https://github.com/EZfan/honestenv/pull/128)).
+- Deterministic adversarial probes emit `honestenv_probe_mutated` markers; no-op probes no longer promote to `confirmed_vuln` ([#128](https://github.com/EZfan/honestenv/pull/128)).
+- Record non-default concurrency and per-task timeout CLI settings in resumable audit identity ([#127](https://github.com/EZfan/honestenv/pull/127)).
+- Refresh README branding with light and dark theme SVG banners ([#129](https://github.com/EZfan/honestenv/pull/129)).
+- Speed up CI and local runs: pip caching, parallel `pytest -n auto`, Harbor lint memoization for unchanged task metadata, in-process audit-profile regression checks, and an in-job docs-only fast path for pull requests that touch only documentation assets.
 
 ## [0.6.0] - 2026-12-24
 
@@ -197,7 +196,8 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
-[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/EZfan/honestenv/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/EZfan/honestenv/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/EZfan/honestenv/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/EZfan/honestenv/compare/v0.3.0...v0.4.0

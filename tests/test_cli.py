@@ -57,6 +57,14 @@ class CLITest(unittest.TestCase):
                 cli.main()
             return result.exception.code
 
+    def test_version_flag(self):
+        with patch("sys.argv", ["honestenv", "--version"]):
+            stdout = io.StringIO()
+            with redirect_stdout(stdout), self.assertRaises(SystemExit) as exited:
+                cli.main()
+            self.assertEqual(exited.exception.code, 0)
+            self.assertEqual(stdout.getvalue().strip(), f"honestenv {honestenv.__version__}")
+
     def test_trial_rejects_invalid_stop_after_identical(self):
         for value in (1, -1):
             out = self.root / 'out'

@@ -6,6 +6,7 @@ runs:
     - uses: actions/setup-python@v7
       with:
         python-version: '3.12'
+        cache: pip
     - shell: bash
       run: pip install "$GITHUB_ACTION_PATH/../../.."
     - id: gates

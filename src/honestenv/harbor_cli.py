@@ -1,3 +1,4 @@
+import hashlib
 import json
 import math
 import subprocess
@@ -7,7 +8,47 @@ from pathlib import Path
 from .types import CommandResult
 
 
+_LINT_CACHE: dict[tuple[str, str, bool], CommandResult] = {}
+
+
+def clear_lint_cache() -> None:
+    _LINT_CACHE.clear()
+
+
+def _lint_input_digest(root: Path) -> str:
+    """Digest of task files that affect `harbor lint`; excludes reward scripts under tests/."""
+    hasher = hashlib.sha256()
+    candidates: list[Path] = []
+    for name in ("task.toml", "instruction.md", "dataset.toml"):
+        path = root / name
+        if path.is_file():
+            candidates.append(path)
+    environment = root / "environment"
+    if environment.is_dir():
+        for path in sorted(environment.rglob("*")):
+            if path.is_file() and not path.is_symlink():
+                candidates.append(path)
+    for name in ("tests/Dockerfile", "tests/docker-compose.yaml"):
+        path = root / name
+        if path.is_file():
+            candidates.append(path)
+    candidates.extend(sorted(root.glob("steps/*/tests/docker-compose.yaml")))
+    for path in sorted(candidates, key=lambda item: str(item.relative_to(root))):
+        hasher.update(str(path.relative_to(root)).encode("utf-8"))
+        hasher.update(b"\0")
+        hasher.update(path.read_bytes())
+        hasher.update(b"\0")
+    return hasher.hexdigest()
+
+
 def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | None = None) -> CommandResult:
+    root = Path(task_dir).resolve()
+    digest = _lint_input_digest(root)
+    cache_key = (str(root), digest, extend_select_all)
+    cached = _LINT_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+
     argv = ["harbor", "lint"]
     if extend_select_all:
         argv.extend(["--extend-select", "ALL"])
@@ -15,12 +56,14 @@ def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | Non
 
     options = {} if timeout is None else {"timeout": timeout}
     result = subprocess.run(argv, capture_output=True, text=True, check=False, **options)
-    return CommandResult(
+    command = CommandResult(
         argv=argv,
         returncode=result.returncode,
         stdout=result.stdout,
         stderr=result.stderr,
     )
+    _LINT_CACHE[cache_key] = command
+    return command
 
 
 def read_reward(jobs_dir: Path) -> float | int | None:
