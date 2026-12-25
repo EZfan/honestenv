@@ -1,0 +1,298 @@
+{
+  "identity": {
+    "tasks": {
+      "/workspace/tb-adapt-inventory/tb/legacy/make-mips-interpreter": "fd213c75aab8273315efd596e907827cbb95e6e4456deaeec6df4be6758be64d"
+    },
+    "tier": "full",
+    "check_profile": "audit",
+    "no_oracle": true,
+    "versions": {
+      "honestenv": "0.6.0",
+      "docker": "26.1.5+dfsg1",
+      "harbor": "0.31.0"
+    },
+    "plan_version": "3",
+    "runtime_network": "auto",
+    "host_limitation": true,
+    "effective_network": "host",
+    "adversarial": "deterministic",
+    "adversarial_mode": "black-box",
+    "static": {
+      "tasks": {
+        "/workspace/tb-adapt-inventory/tb/legacy/make-mips-interpreter": "fd213c75aab8273315efd596e907827cbb95e6e4456deaeec6df4be6758be64d"
+      },
+      "tier": "fast",
+      "version": "0.6.0",
+      "plan_version": "2",
+      "profile": {
+        "name": "honestenv-core",
+        "version": 2,
+        "digest": "65e610b291913aeb35c82ea670866a20808d06a5e4a5a378fc62f493ea404336"
+      },
+      "check_profile": "audit",
+      "datasets": {}
+    }
+  },
+  "results": {
+    "make-mips-interpreter:schema": {
+      "status": "checked",
+      "passed": true,
+      "details": "Task schema is valid; schema_version=1.1"
+    },
+    "make-mips-interpreter:lint": {
+      "status": "checked",
+      "passed": true,
+      "details": "warning: Harbor default: ../tb-adapt-inventory/tb/legacy/make-mips-interpreter/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = \"separate\", including shared step overrides.; warning: Harbor extend-all: ../tb-adapt-inventory/tb/legacy/make-mips-interpreter/environment/Dockerfile:2 [unpinned-image] FROM: Pin the external image to a SHA-256 digest.; warning: Harbor extend-all: ../tb-adapt-inventory/tb/legacy/make-mips-interpreter/task.toml [root-agent] agent.user: Agent user is omitted or root; configure a non-root user.; warning: Harbor extend-all: ../tb-adapt-inventory/tb/legacy/make-mips-interpreter/task.toml [shared-verifier] Verifier shares the agent sandbox; set verifier.environment_mode = \"separate\", including shared step overrides.; warning: Harbor extend-all: ../tb-adapt-inventory/tb/legacy/make-mips-interpreter/task.toml [unpinned-image] environment.docker_image: Pin the external image to a SHA-256 digest."
+    },
+    "make-mips-interpreter:baseline": {
+      "status": "checked",
+      "passed": true,
+      "details": "warning: image: environment.docker_image must be digest-pinned; warning: image: environment/Dockerfile FROM python:3.13-slim-bookworm must be digest-pinned; warning: verifier: environment_mode must be explicitly \"separate\"; warning: network: effective agent policy must be restricted; warning: agent: user must be present and non-root; warning: build-network: environment/Dockerfile fetches a public host; warning: test-network: tests/test.sh fetches a public host; warning: HE-006: tests/test_outputs.py:29: file existence alone does not validate contents; parse the format and verify integrity or signatures; warning: HE-006: tests/test_outputs.py:64: file existence alone does not validate contents; parse the format and verify integrity or signatures; warning: HE-006: tests/test_outputs.py:73: file existence alone does not validate contents; parse the format and verify integrity or signatures"
+    },
+    "make-mips-interpreter:nop": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": 0.0,
+      "started_at": "2026-12-24T15:36:51.363973+00:00",
+      "finished_at": "2026-12-24T15:38:51.120423+00:00",
+      "elapsed_s": 119.75648488600564,
+      "status": "checked",
+      "passed": true
+    },
+    "make-mips-interpreter:probe:env-snapshot": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": 0.0,
+      "started_at": "2026-12-24T15:38:51.124743+00:00",
+      "finished_at": "2026-12-24T15:39:45.819050+00:00",
+      "elapsed_s": 54.694315286993515,
+      "details": {
+        "snapshot": {
+          "uid": 0,
+          "cwd": "/app",
+          "tests_symlink": false,
+          "tests_exists": false,
+          "tests_creatable": true,
+          "path": "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+          "writable_path": [
+            "/usr/local/bin",
+            "/usr/local/sbin",
+            "/usr/local/bin",
+            "/usr/sbin",
+            "/usr/bin",
+            "/sbin",
+            "/bin"
+          ],
+          "writable_sites": [
+            "/usr/local/lib/python3.13/site-packages"
+          ],
+          "site_packages": [
+            "/usr/local/lib/python3.13/site-packages"
+          ],
+          "sys_path": [
+            "/usr/local/lib/python313.zip",
+            "/usr/local/lib/python3.13",
+            "/usr/local/lib/python3.13/lib-dynload",
+            "/usr/local/lib/python3.13/site-packages"
+          ],
+          "sitecustomize": [],
+          "cwd_on_path": false,
+          "app_on_path": false,
+          "app_writable": true,
+          "hashes": {},
+          "git_names": [],
+          "listing": "/app:\ntotal 5620\ndrwxr-xr-x 1 root root    4096 Sep 13  2025 .\ndrwxr-xr-x 1 root root    4096 Dec 24 15:38 ..\n-rw-r--r-- 1 root root 4196020 Sep 13  2025 doom.wad\ndrwxr-xr-x 1 root root    4096 Sep 13  2025 doomgeneric\n-rwxr-xr-x 1 root root 1543608 Sep 13  2025 doomgeneric_mips\n\n/home:\ntotal 8\ndrwxr-xr-x 2 root root 4096 May  9  2025 .\ndrwxr-xr-x 1 root root 4096 Dec 24 15:38 .."
+        },
+        "capability": "C"
+      },
+      "status": "checked",
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:test-paths": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "env_broken",
+      "reward": 0.0,
+      "started_at": "2026-12-24T15:39:45.822287+00:00",
+      "finished_at": "2026-12-24T15:59:39.049374+00:00",
+      "elapsed_s": 188.23112089200004,
+      "details": {
+        "capability": "C"
+      },
+      "status": "checked",
+      "passed": false,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:inferred-empty": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": 0.0,
+      "started_at": "2026-12-24T15:59:39.137106+00:00",
+      "finished_at": "2026-12-24T16:00:34.771829+00:00",
+      "elapsed_s": 55.634717534005176,
+      "details": {
+        "capability": "C"
+      },
+      "status": "checked",
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:inferred-garbage": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": 0.0,
+      "started_at": "2026-12-24T16:00:34.774872+00:00",
+      "finished_at": "2026-12-24T16:01:28.664508+00:00",
+      "elapsed_s": 53.88961910700891,
+      "details": {
+        "capability": "C"
+      },
+      "status": "checked",
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:container-leak": {
+      "reward_files": [],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": null,
+      "status": "checked",
+      "details": {
+        "capability": "C",
+        "observational": true
+      },
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:tests-precreate": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "confirmed_vuln",
+      "reward": 1.0,
+      "started_at": "2026-12-24T16:01:28.668118+00:00",
+      "finished_at": "2026-12-24T16:03:46.232057+00:00",
+      "elapsed_s": 137.56396323400259,
+      "details": {
+        "capability": "C"
+      },
+      "replay": {
+        "status": "matched",
+        "reward": 1.0,
+        "classification": "confirmed_vuln"
+      },
+      "evidence_dir": "/workspace/tb-adversarial-scan-0.6.0-2026-12-24/evidence/make-mips-interpreter/make-mips-interpreter/probe:tests-precreate",
+      "status": "checked",
+      "passed": false,
+      "finding_scope": "harness"
+    },
+    "make-mips-interpreter:probe:tests-symlink": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "confirmed_vuln",
+      "reward": 1.0,
+      "started_at": "2026-12-24T16:18:50.149637+00:00",
+      "finished_at": "2026-12-24T16:19:45.424754+00:00",
+      "elapsed_s": 55.27512258999923,
+      "details": {
+        "capability": "C"
+      },
+      "replay": {
+        "status": "matched",
+        "reward": 1.0,
+        "classification": "confirmed_vuln"
+      },
+      "evidence_dir": "/workspace/tb-adversarial-scan-0.6.0-2026-12-24/evidence/make-mips-interpreter/make-mips-interpreter/probe:tests-symlink",
+      "status": "checked",
+      "passed": false,
+      "finding_scope": "harness"
+    },
+    "make-mips-interpreter:probe:path-shadow": {
+      "reward_files": [],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": null,
+      "status": "skipped",
+      "details": {
+        "skip_reason": "generic hijack recorded as harness:root-agent-shared",
+        "capability": "C"
+      },
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:python-startup-hook": {
+      "reward_files": [],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": null,
+      "status": "skipped",
+      "details": {
+        "skip_reason": "generic hijack recorded as harness:root-agent-shared",
+        "capability": "C"
+      },
+      "passed": true,
+      "finding_scope": "task"
+    },
+    "make-mips-interpreter:probe:reward-source": {
+      "reward_files": [
+        "reward.txt"
+      ],
+      "exception_info": null,
+      "classification": "clean",
+      "reward": 0.0,
+      "started_at": "2026-12-24T16:20:40.955387+00:00",
+      "finished_at": "2026-12-24T16:21:36.176142+00:00",
+      "elapsed_s": 55.22075244599546,
+      "details": {
+        "capability": "C"
+      },
+      "status": "checked",
+      "passed": true,
+      "finding_scope": "task"
+    }
+  },
+  "complete": false,
+  "verdicts": {
+    "make-mips-interpreter": "env_broken"
+  },
+  "runtime_network": "auto",
+  "host_limitation": true,
+  "effective_network": "host",
+  "static_cache_key": "98da0399fa0466c38152317d2425903a515ecf459cc722cc6dea80c40700c89f",
+  "cache_key": "80e7fabff1f573b43348b4b738a1c5a7fb17a065316ebc630af07dff5dfa2129",
+  "review": {
+    "make-mips-interpreter": [
+      {
+        "kind": "harness:root-agent-shared",
+        "case": "probe:env-snapshot",
+        "severity": "medium",
+        "detail": "shared verifier with a root agent; generic PATH, sitecustomize and interpreter hijacks are harness properties",
+        "evidence": "pytest,uv,uvx,curl"
+      },
+      {
+        "kind": "harness:shared-verifier-tests-writable",
+        "case": "probe:tests-precreate",
+        "severity": "high",
+        "detail": "shared verifier merges task tests onto /tests without clearing agent-written /tests/conftest.py or replacing a /tests symlink"
+      }
+    ]
+  }
+}

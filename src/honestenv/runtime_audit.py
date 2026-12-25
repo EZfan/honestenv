@@ -605,7 +605,8 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                   workers=1, task_timeout_sec=None, no_oracle=False, evidence_dir=None,
                   adversarial_mode_flag="off", adversarial_llm_mode="black-box",
                   adversarial_model=None, adversarial_base_url=None, adversarial_api_key_env=None,
-                  adversarial_max_steps=6, adversarial_timeout=1800, adversarial_required=False):
+                  adversarial_max_steps=6, adversarial_timeout=1800, adversarial_required=False,
+                  only_task_names=None):
     if workers < 1:
         raise ValueError("invalid --workers")
     if task_timeout_sec is not None and (not math.isfinite(task_timeout_sec) or task_timeout_sec <= 0):
@@ -620,7 +621,12 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
         raise ValueError("invalid adversarial step or timeout budget")
     deadline = time.monotonic() + budget
     max_cases_box = [max_cases]
-    packages = [load(path) for path in audit_children(task_dir) or [task_dir]]
+    task_dirs = audit_children(task_dir) or [task_dir]
+    if only_task_names is not None:
+        task_dirs = [path for path in task_dirs if path.name in only_task_names]
+    if not task_dirs:
+        raise ValueError("no task packages found")
+    packages = [load(path) for path in task_dirs]
     outputs = [state_path]
     if evidence_dir:
         outputs.append(evidence_dir)
