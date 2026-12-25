@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file. The format 
 
 - Stress: count `lingering_agent_procs` only from running containers after the trial; parse dict `exception_info` exit codes; ignore teardown SIGKILL on baseline passes; terminate blocked `docker events` children in `TrialResourceMonitor.stop()`.
 - Oracle variants: place helper and `sitecustomize` payloads under `solution/` (container-visible), install sitecustomize via `site-packages`, preserve verifier `test.sh` shebang, and add delimiter-whitespace fallback when commas are already spaced.
-- Oracle `always_true_eq_shim`: use `_AlwaysEqual` artifact stubs instead of patching immutable `object.__eq__`, so sitecustomize loads cleanly under `python3 -I`.
+- Oracle `always_true_eq_shim`: use `_AlwaysEqual` artifact stubs instead of patching immutable `object.__eq__`, so sitecustomize loads cleanly under `python3 -I`; omit the variant when the task declares no `.py` artifacts.
 
 ## [0.7.0] - 2026-12-25
 

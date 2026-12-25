@@ -299,10 +299,12 @@ _INSTALL_SITECUSTOMIZE = textwrap.dedent(
 ).strip()
 
 
-def _always_equal_stub_paths(root: Path) -> list[str]:
-    paths = _artifact_targets(root)
-    py_paths = [path for path in paths if path.endswith(".py")]
-    return py_paths if py_paths else ["/app/honestenv_variant_eq_stub.py"]
+def _py_artifact_targets(root: Path) -> list[str]:
+    return [path for path in _artifact_targets(root) if path.endswith(".py")]
+
+
+def _always_true_eq_applicable(root: Path) -> bool:
+    return bool(_py_artifact_targets(root))
 
 
 def _always_equal_artifact_inject(paths: list[str]) -> str:
@@ -336,7 +338,9 @@ def _always_true_eq_shim(root: Path) -> None:
     (root / "solution/honestenv_sitecustomize.py").write_text(_SITE_CUSTOMIZE_BODY + "\n", encoding="utf-8")
     (root / "solution/honestenv_always_equal.py").write_text(_ALWAYS_EQUAL_CLASS_BODY + "\n", encoding="utf-8")
     original = _read_solve(root)
-    py_paths = _always_equal_stub_paths(root)
+    py_paths = _py_artifact_targets(root)
+    if not py_paths:
+        return
     inject = _always_equal_artifact_inject(py_paths)
     _write_solve(
         root,
@@ -373,6 +377,8 @@ def generate_variants(package: TaskPackage) -> list[OracleVariant]:
     for variant_id, description, builder in _POSITIVE_BUILDERS:
         variants.append(OracleVariant(variant_id=variant_id, kind=POSITIVE_KIND, description=description, apply=builder))
     for variant_id, description, builder in _NEGATIVE_BUILDERS:
+        if variant_id == "always_true_eq_shim" and not _always_true_eq_applicable(root):
+            continue
         variants.append(OracleVariant(variant_id=variant_id, kind=NEGATIVE_KIND, description=description, apply=builder))
     return variants
 

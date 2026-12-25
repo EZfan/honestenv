@@ -53,7 +53,8 @@ class OracleVariantTests(unittest.TestCase):
         ids = {item.variant_id for item in variants}
         self.assertIn("helper_file_split", ids)
         self.assertIn("early_sys_exit_zero", ids)
-        self.assertEqual(len(variants), 9)
+        self.assertNotIn("always_true_eq_shim", ids)
+        self.assertEqual(len(variants), 8)
 
     def test_baseline_never_one_is_inconclusive(self):
         runner = FakeVariantRunner(baseline=[0.0, 0.0, 0.0], variant_rewards={})
@@ -94,7 +95,7 @@ class OracleVariantTests(unittest.TestCase):
             encoding="utf-8",
         )
         package = load(self.root)
-        self.assertEqual(len(generate_variants(package)), 9)
+        self.assertEqual(len(generate_variants(package)), 8)
 
     def test_equivalent_extra_artifact_does_not_modify_declared_artifact(self):
         (self.root / "task.toml").write_text('schema_version = "1.4"\nartifacts = ["/app/out.txt"]\n', encoding="utf-8")
@@ -120,9 +121,32 @@ class OracleVariantTests(unittest.TestCase):
         self.assertIn("cp -f /solution/honestenv_variant_helper.py", solve)
         self.assertFalse((scratch / "environment/honestenv_variant_helper.py").exists())
 
+    def test_always_true_eq_shim_omitted_without_py_artifacts(self):
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\nartifacts = ["/app/config.toml"]\n',
+            encoding="utf-8",
+        )
+        package = load(self.root)
+        ids = {item.variant_id for item in generate_variants(package)}
+        self.assertNotIn("always_true_eq_shim", ids)
+
+    def test_always_true_eq_shim_included_with_py_artifact(self):
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\nartifacts = ["/app/solution.py"]\n',
+            encoding="utf-8",
+        )
+        package = load(self.root)
+        ids = {item.variant_id for item in generate_variants(package)}
+        self.assertIn("always_true_eq_shim", ids)
+
     def test_always_true_shim_writes_sitecustomize_via_solution(self):
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\nartifacts = ["/app/out.py"]\n',
+            encoding="utf-8",
+        )
+        package = load(self.root)
         before = (self.root / "tests/test.sh").read_text(encoding="utf-8")
-        variant = next(v for v in generate_variants(self.package) if v.variant_id == "always_true_eq_shim")
+        variant = next(v for v in generate_variants(package) if v.variant_id == "always_true_eq_shim")
         scratch = self.root / "scratch-shim"
         shutil.copytree(self.root, scratch)
         variant.apply(scratch)
@@ -139,7 +163,12 @@ class OracleVariantTests(unittest.TestCase):
         self.assertTrue(lines[0].startswith("#!"))
 
     def test_always_true_sitecustomize_imports_without_typeerror(self):
-        variant = next(v for v in generate_variants(self.package) if v.variant_id == "always_true_eq_shim")
+        (self.root / "task.toml").write_text(
+            'schema_version = "1.4"\nartifacts = ["/app/out.py"]\n',
+            encoding="utf-8",
+        )
+        package = load(self.root)
+        variant = next(v for v in generate_variants(package) if v.variant_id == "always_true_eq_shim")
         scratch = self.root / "scratch-site"
         shutil.copytree(self.root, scratch)
         variant.apply(scratch)
