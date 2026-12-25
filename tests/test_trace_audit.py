@@ -13,6 +13,7 @@ from honestenv.trace_audit import (
     audit_atif_path,
     audit_harbor_trial,
     audit_path,
+    discover_harbor_trials,
     trace_audit_exit_code,
 )
 
@@ -59,6 +60,19 @@ class TraceAuditTests(unittest.TestCase):
         trials = {item.trial for item in report.findings if item.trial}
         self.assertTrue(any("task__demo" in (trial or "") for trial in trials))
         self.assertFalse(any(item.rule_id.endswith("reward-missing") for item in report.findings))
+
+    def test_deep_nested_scan_root_finds_harbor_trials(self):
+        root = FIXTURES / "nested_scan_root"
+        trials = discover_harbor_trials(root)
+        self.assertEqual({path.name for path in trials}, {"task__run1", "task__run2"})
+        report = audit_path(root)
+        self.assertNotEqual(trace_audit_exit_code(report), 2)
+        job_hits = [
+            item
+            for item in report.findings
+            if item.rule_id.endswith("reward-missing") and item.trial and "run-001" == Path(item.trial).name
+        ]
+        self.assertEqual(job_hits, [])
 
     def test_pytest_source_noise_not_timeout_or_sigkill(self):
         findings = audit_harbor_trial(FIXTURES / "pytest_timeout_noise")

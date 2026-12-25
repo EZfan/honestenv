@@ -701,6 +701,31 @@ def _collect_harbor_trials_under(root: Path) -> list[Path]:
     return found
 
 
+def _harbor_trial_dir_for_result_file(result_path: Path) -> Path | None:
+    parent = result_path.parent.resolve()
+    if _is_harbor_job_dir(parent):
+        return None
+    if not _looks_like_harbor_trial_dir(parent):
+        return None
+    return parent
+
+
+def _discover_harbor_trials_recursive(scan_root: Path) -> list[Path]:
+    ordered: list[Path] = []
+    known: set[Path] = set()
+    for result_path in sorted(scan_root.rglob("result.json")):
+        trial_dir = _harbor_trial_dir_for_result_file(result_path)
+        if trial_dir is None:
+            continue
+        if any(trial_dir != ancestor and trial_dir.is_relative_to(ancestor) for ancestor in known):
+            continue
+        if trial_dir in known:
+            continue
+        known.add(trial_dir)
+        ordered.append(trial_dir)
+    return ordered
+
+
 def discover_harbor_trials(path: Path) -> list[Path]:
     path = path.resolve()
     if not path.exists():
@@ -711,18 +736,7 @@ def discover_harbor_trials(path: Path) -> list[Path]:
         return [path]
     if _is_harbor_job_dir(path):
         return _collect_harbor_trials_under(path)
-    trials = sorted({
-        item.parent.resolve()
-        for item in path.glob("*/*/result.json")
-        if _looks_like_harbor_trial_dir(item.parent)
-    })
-    if trials:
-        return trials
-    collected: list[Path] = []
-    for job in sorted(path.iterdir()):
-        if job.is_dir() and _is_harbor_job_dir(job):
-            collected.extend(_collect_harbor_trials_under(job))
-    return sorted(dict.fromkeys(collected))
+    return _discover_harbor_trials_recursive(path)
 
 
 def discover_atif_paths(path: Path) -> list[Path]:
