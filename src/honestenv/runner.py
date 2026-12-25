@@ -54,7 +54,7 @@ def load_audit_task(path: Path) -> tuple[TaskPackage, GateReport]:
 
 
 def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int = 1, profile: str = 'factory',
-          max_cases: int = 100, timeout_sec: float = 60, resume: bool = False,
+          max_cases: int = 100, timeout_sec: float = 60, task_timeout_sec: float | None = None, resume: bool = False,
           budget: float = float('inf'), repeats: int = 1, seed: int = 0, allow_network: bool = False, plugins: tuple = (),
           runtime_network: str = 'default', no_oracle: bool = False, evidence_dir: Path | None = None,
           adversarial: str = 'off', adversarial_mode: str = 'black-box', adversarial_model: str | None = None,
@@ -69,8 +69,13 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
 
             if plugins:
                 raise ValueError('--plugin is unavailable for --profile audit')
+            if workers < 1:
+                raise ValueError('invalid --workers')
+            if task_timeout_sec is not None and (not math.isfinite(task_timeout_sec) or task_timeout_sec <= 0):
+                raise ValueError('invalid --task-timeout-sec')
             return audit_runtime(task_dir, state_path, tier=tier, timeout_sec=timeout_sec, resume=resume,
                                  max_cases=max_cases, budget=budget, runtime_network=runtime_network,
+                                 workers=workers, task_timeout_sec=task_timeout_sec,
                                  no_oracle=no_oracle, evidence_dir=evidence_dir,
                                  adversarial_mode_flag=adversarial, adversarial_llm_mode=adversarial_mode,
                                  adversarial_model=adversarial_model, adversarial_base_url=adversarial_base_url,

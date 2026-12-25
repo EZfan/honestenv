@@ -35,6 +35,17 @@ class RuntimeAuditTests(unittest.TestCase):
         self.responses = iter(())
         self._last_harbor_response = {}
 
+    def run_with_timeout(self, argv, timeout, process_slot=None, grace=5.0, cwd=None):
+        try:
+            result = self.command(list(argv), timeout=timeout, cwd=cwd)
+            if process_slot is not None:
+                process_slot["proc"] = None
+            return result, None
+        except subprocess.TimeoutExpired as error:
+            if process_slot is not None:
+                process_slot["proc"] = None
+            return None, error
+
     def run_cli(self, *flags, task=None, runtime=True):
         args = ["honestenv", "audit", str(task or self.task), "--out", str(self.state)]
         if runtime:
@@ -42,6 +53,7 @@ class RuntimeAuditTests(unittest.TestCase):
         with (
             patch.object(sys, "argv", args + list(flags)),
             patch("subprocess.run", side_effect=self.command),
+            patch("honestenv.runtime_audit.run_with_timeout", side_effect=self.run_with_timeout),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):
@@ -75,7 +87,7 @@ class RuntimeAuditTests(unittest.TestCase):
                 response = next(self.responses)
                 self._last_harbor_response = response
             except StopIteration:
-                response = dict(self._last_harbor_response)
+                response = {}
             if response.get("timeout"):
                 raise subprocess.TimeoutExpired(argv, options.get("timeout"))
             verifier = trial / "verifier"
@@ -206,7 +218,8 @@ class RuntimeAuditTests(unittest.TestCase):
         )
         for expected, response in cases:
             with self.subTest(expected=expected, response=response):
-                self.responses = iter([response])
+                mocked = [response, response] if response.get("reward") is None else [response]
+                self.responses = iter(mocked)
                 self.assertEqual(self.run_cli("--runtime-network", "host"), 1)
                 self.assertEqual(self.result()["classification"], expected)
                 self.assertIsNot(self.result()["passed"], True)
