@@ -31,6 +31,19 @@ class TraceAuditTests(unittest.TestCase):
         report = audit_path(FIXTURES / "oom")
         rules = {item.rule_id for item in report.findings}
         self.assertIn("honestenv/trace/oom-killed", rules)
+        self.assertNotIn("honestenv/trace/sigkill-or-timeout", rules)
+
+    def test_exit_137_without_oom_evidence_is_not_oom(self):
+        report = audit_path(FIXTURES / "exit137_only")
+        rules = {item.rule_id for item in report.findings}
+        self.assertIn("honestenv/trace/sigkill-or-timeout", rules)
+        self.assertNotIn("honestenv/trace/oom-killed", rules)
+
+    def test_oomkilled_metadata_is_confirmed_oom(self):
+        findings = audit_harbor_trial(FIXTURES / "oom" / "job" / "trial")
+        oom = [item for item in findings if item.rule_id.endswith("oom-killed")]
+        self.assertEqual(len(oom), 1)
+        self.assertIn("OOMKilled", oom[0].evidence or "")
 
     def test_atif_tool_error_loop(self):
         findings = audit_atif_path(FIXTURES / "atif_loop.json")

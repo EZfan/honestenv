@@ -16,9 +16,11 @@ _RULE_PREFIX = "honestenv/trace/"
 _ZERO_TEST_RE = re.compile(
     r"(?i)collected\s+0\s+items|no tests ran|\bpytest\b.*\bexit(?:\s+code)?\s*5\b|\bexit code 5\b",
 )
-_OOM_RE = re.compile(
-    r"(?i)oomkilled|\bcannot allocate memory\b|\bout of memory\b|\bkilled\b.*\b137\b|"
-    r"signal\s*:\s*9\b|\bexit(?:\s+code)?\s*137\b",
+_OOM_EVIDENCE_RE = re.compile(
+    r"(?i)oomkilled|\bcannot allocate memory\b|oom_kill",
+)
+_EXIT_137_RE = re.compile(
+    r"(?i)\bexit(?:\s+code)?\s*137\b|(?:\bsignal\s*:\s*9\b|\bsigkill\b)",
 )
 _TIMEOUT_RE = re.compile(
     r"(?i)timeoutexpired|(?:(?:agent|verifier|environmentstart|trial)timeouterror|"
@@ -247,13 +249,29 @@ def _audit_oom_timeout(
     exception = result.get("exception_info")
     if isinstance(exception, str) and exception.strip():
         combined += f"\n{exception}"
-    if _OOM_RE.search(combined):
+    if _OOM_EVIDENCE_RE.search(combined):
         findings.append(
             _finding(
                 "oom-killed",
                 level="error",
                 category="infrastructure",
-                message="Trial log indicates OOM or SIGKILL (exit 137)",
+                message="Trial log shows confirmed OOM (OOMKilled, memory failure, or cgroup oom_kill)",
+                trial=trial,
+                task=task,
+                evidence=combined,
+                file=str(trial_dir / "trial.log"),
+            )
+        )
+    elif _EXIT_137_RE.search(combined):
+        findings.append(
+            _finding(
+                "sigkill-or-timeout",
+                level="warning",
+                category="infrastructure",
+                message=(
+                    "Exit 137 or SIGKILL without OOM evidence; may be timeout, pkill -9, "
+                    "compose teardown, or external termination—not confirmed OOM"
+                ),
                 trial=trial,
                 task=task,
                 evidence=combined,
