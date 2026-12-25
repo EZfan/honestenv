@@ -145,7 +145,7 @@ Exit 0 requires a complete run and only `clean` or `partial_reward_review` verdi
 
 ## Verified Terminal-Bench audit
 
-Real-Docker `honestenv 0.6.0` audit of **87** public Terminal-Bench tasks (complete runs, **0** evidence errors):
+Real-Docker `honestenv 0.6.0` audit of **87** public Terminal-Bench tasks (all 87 tasks scanned, **0** evidence errors):
 
 | Metric | Count |
 | --- | ---: |
@@ -171,7 +171,7 @@ Real-Docker `honestenv 0.6.0` audit of **87** public Terminal-Bench tasks (compl
 | `largest-eigenval` | `cwd-shadow`, `agent-import-hook` |
 | `feal-differential-cryptanalysis` | `agent-import-hook` |
 
-Harness-scoped harness findings and observational env snapshots are separated from task verdicts; see [0.6.0 release notes](CHANGELOG.md#060---2026-12-24) and the [audit guide](docs/audit.md).
+Harness-scoped findings and observational env snapshots are separated from task verdicts; see [0.6.0 release notes](CHANGELOG.md#060---2026-12-24) and the [audit guide](docs/audit.md).
 
 ## Scope
 
