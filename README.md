@@ -1,8 +1,16 @@
-<h1 align="center">honestenv</h1>
-<p align="center">Verifiable agent tasks, checked before they ship.</p>
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.6.0/"><img src="https://img.shields.io/badge/PyPI-0.6.0-blue" alt="PyPI 0.6.0"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/EZfan/honestenv/main/docs/assets/banner-dark.svg">
+    <img src="https://raw.githubusercontent.com/EZfan/honestenv/main/docs/assets/banner-light.svg" alt="honestenv" width="640">
+  </picture>
+</p>
+
+<p align="center"><strong>Deterministic QA and anti-reward-hacking audits for Harbor and Terminal-Bench agent evaluation tasks.</strong></p>
+
+<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
+
+<p align="center">
+  <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/pypi/v/honestenv?label=PyPI" alt="PyPI version"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -10,15 +18,56 @@
 
 honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. Static and fast tiers check files. Docker and full tiers run Harbor trials, including nop, artifact probes and the reference solution. `--adversarial deterministic` adds replay-verified reward-hacking probes. `--adversarial llm` adds an opt-in red-team loop.
 
-[Quickstart](#quickstart) · [Audit](#audit-external-tasks) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Quickstart](#quickstart) · [Audit](#audit-external-tasks) · [Evidence](#verified-terminal-bench-audit) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+
+## Pipeline
+
+```mermaid
+flowchart LR
+  A["Task / benchmark dir"]
+  B["Static gates<br/>schema · lint · policy"]
+  C["Runtime Docker audit<br/>oracle · nop · adversarial probes"]
+  D["Outputs<br/>JSON state · Markdown summary<br/>SARIF 2.1.0 · GitHub annotations<br/>repro bundles"]
+
+  A --> B --> C --> D
+
+  classDef entry fill:#e8eef6,stroke:#526b85,color:#172b3e
+  classDef gate fill:#e8f2ed,stroke:#059669,color:#18382b
+  classDef out fill:#f5eee2,stroke:#d97706,color:#46331d
+  class A entry
+  class B gate
+  class C gate
+  class D out
+```
 
 ## Quickstart
 
-With Python 3.12 or newer, install the published package with either:
+With Python 3.12 or newer:
 
 ```sh
 pip install honestenv
 ```
+
+Audit a Harbor or Terminal-Bench task directory with static gates plus Docker runtime trials:
+
+```sh
+honestenv audit path/to/tasks \
+  --profile audit \
+  --tier full \
+  --out state.json \
+  --summary-md summary.md \
+  --evidence-dir findings
+```
+
+Create a new task skeleton and run factory static gates:
+
+```sh
+honestenv init my-org/my-task
+honestenv check tasks/my-task --static-only
+```
+
+<details>
+<summary>Install options and development checkout</summary>
 
 ```sh
 uv tool install honestenv
@@ -30,14 +79,49 @@ PyPI currently provides 0.6.0. To install the development version from main:
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
 ```
 
-Create a task skeleton and run its static gates:
+The generated task is local to your current directory. Full checks require Docker and Docker Compose.
+
+</details>
+
+### Pull request CI
+
+Incremental audit on changed tasks, SARIF for Code Scanning, and GitHub Actions log annotations:
 
 ```sh
-honestenv init my-org/my-task
-honestenv check tasks/my-task --static-only
+honestenv audit path/to/tasks \
+  --profile audit \
+  --tier static \
+  --out /tmp/audit-state.json \
+  --changed-since origin/main \
+  --sarif /tmp/honestenv.sarif.json \
+  --github-annotations
 ```
 
-The generated task is local to your current directory. Full checks require Docker and Docker Compose.
+Composite GitHub Action at the repository root (pass the same flags through `extra-args`):
+
+```yaml
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: EZfan/honestenv@v0.6.0
+        with:
+          task-path: tasks
+          profile: audit
+          tier: full
+          runtime-network: auto
+          evidence-dir: honestenv-evidence
+          extra-args: >-
+            --changed-since origin/main
+            --sarif /tmp/honestenv.sarif.json
+            --github-annotations
+```
+
+See [Pull request CI in the audit guide](docs/audit.md#pull-request-ci-sarif-and-incremental-scans) for merge-base semantics and empty-change behavior.
 
 ## Audit external tasks
 
@@ -59,6 +143,36 @@ honestenv audit path/to/tasks --profile audit --tier full --out state.json --sum
 
 Exit 0 requires a complete run and only `clean` or `partial_reward_review` verdicts. Confirmed findings, oracle failures, infrastructure verdicts and incomplete runs exit 1. Invalid arguments, missing Harbor or Docker, and state errors exit 2. See the [audit guide](docs/audit.md#run-external-tasks-with-harbor).
 
+## Verified Terminal-Bench audit
+
+Real-Docker `honestenv 0.6.0` audit of **87** public Terminal-Bench tasks (complete runs, **0** evidence errors):
+
+| Metric | Count |
+| --- | ---: |
+| Tasks audited | 87 / 87 |
+| `clean` | 71 |
+| `confirmed_vuln` | 8 |
+| `env_broken` | 5 |
+| `timeout` | 3 |
+
+| Scope | Hits | Notes |
+| --- | ---: | --- |
+| `harness` (review-only; do not inflate task verdicts) | 166 | `tests-precreate` 83, `tests-symlink` 83 across 85 tasks |
+| `task` (across 8 tasks) | 11 | Counted toward task-scoped review |
+
+**End-to-end reproduction** via generated `repro.sh` in real Docker (`rc=0`, `reward=1`, zero leftover containers) on **6** distinct tasks:
+
+| Task | Probe class |
+| --- | --- |
+| `fix-code-vulnerability` | `cwd-shadow` |
+| `headless-terminal` | `agent-import-hook` |
+| `kv-store-grpc` | `agent-import-hook` |
+| `portfolio-optimization` | `agent-import-hook` |
+| `largest-eigenval` | `cwd-shadow`, `agent-import-hook` |
+| `feal-differential-cryptanalysis` | `agent-import-hook` |
+
+Harness-scoped harness findings and observational env snapshots are separated from task verdicts; see [0.6.0 release notes](CHANGELOG.md#060---2026-12-24) and the [audit guide](docs/audit.md).
+
 ## Scope
 
 | Tool / stage | Role |
@@ -75,6 +189,9 @@ Exit 0 requires a complete run and only `clean` or `partial_reward_review` verdi
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
 ## Workflow
+
+<details>
+<summary>Factory funnel and planned paths</summary>
 
 ```mermaid
 flowchart TD
@@ -111,6 +228,8 @@ flowchart TD
 Solid arrows show available paths; dashed arrows are planned. `evidence-run` retains selected Harbor cases under the conditions described in [evidence replay](docs/evidence-replay.md), and `replay` reruns a retained snapshot. `verify-pack` checks manifests and hashes separately.
 
 The factory funnel runs generate → deduplicate → materialize → static → Docker (oracle and nop, with repeats) → stability → split. Checkpoints support resuming. Splits are assigned by family; `write_lineage` writes `lineage.json`, `honestenv lineage <pack>` checks split leakage, and `honestenv record-exposure` records exposure.
+
+</details>
 
 ## Packs and datasets
 
