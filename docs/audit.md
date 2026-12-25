@@ -38,7 +38,10 @@ honestenv audit path/to/task --profile audit --tier docker --out state.json --ev
 honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600
 honestenv audit path/to/tasks --profile audit --tier full --out full.json --timeout 600 --resume
 honestenv audit path/to/tasks --profile audit --tier full --out full.json --summary-md summary.md
+honestenv audit path/to/tasks --profile audit --tier full --out full.json --workers 4 --task-timeout-sec 3600
 ```
+
+`--workers` runs independent tasks concurrently during docker or full directory audits. The default is `1`, preserving sequential behavior. `--task-timeout-sec` caps wall-clock time per task; a timed-out task records verdict `timeout`, sets `complete` to false, and leaves other tasks running. Each Harbor trial still honors `--timeout-sec`. After every trial, honestenv removes Docker containers created during that trial.
 
 `--summary-md` writes a Markdown report of audited tasks, verdicts, per-case rewards and evidence paths. Keep that file outside every task package. The JSON state and exit code are unchanged.
 

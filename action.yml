@@ -23,6 +23,14 @@ inputs:
     description: Per-trial timeout in seconds. Empty uses the CLI default.
     required: false
     default: ""
+  workers:
+    description: Concurrent audit workers for multi-task docker or full runs. Empty keeps the CLI default (1).
+    required: false
+    default: ""
+  task-timeout-sec:
+    description: Per-task wall-clock timeout in seconds for docker or full runs. Empty disables the cap.
+    required: false
+    default: ""
   oracle:
     description: Run the reference solution when the task provides one.
     required: false
@@ -95,6 +103,8 @@ runs:
         TIER: ${{ inputs.tier }}
         RUNTIME_NETWORK: ${{ inputs.runtime-network }}
         TIMEOUT: ${{ inputs.timeout }}
+        WORKERS: ${{ inputs.workers }}
+        TASK_TIMEOUT_SEC: ${{ inputs.task-timeout-sec }}
         ORACLE: ${{ inputs.oracle }}
         NO_ORACLE: ${{ inputs.no-oracle }}
         EVIDENCE_DIR: ${{ inputs.evidence-dir }}

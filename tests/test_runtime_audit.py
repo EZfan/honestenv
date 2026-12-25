@@ -33,6 +33,17 @@ class RuntimeAuditTests(unittest.TestCase):
         self.bridge_works = True
         self.responses = iter(())
 
+    def run_with_timeout(self, argv, timeout, process_slot=None, grace=5.0, cwd=None):
+        try:
+            result = self.command(list(argv), timeout=timeout, cwd=cwd)
+            if process_slot is not None:
+                process_slot["proc"] = None
+            return result, None
+        except subprocess.TimeoutExpired as error:
+            if process_slot is not None:
+                process_slot["proc"] = None
+            return None, error
+
     def run_cli(self, *flags, task=None, runtime=True):
         args = ["honestenv", "audit", str(task or self.task), "--out", str(self.state)]
         if runtime:
@@ -40,6 +51,7 @@ class RuntimeAuditTests(unittest.TestCase):
         with (
             patch.object(sys, "argv", args + list(flags)),
             patch("subprocess.run", side_effect=self.command),
+            patch("honestenv.runtime_audit.run_with_timeout", side_effect=self.run_with_timeout),
             contextlib.redirect_stdout(io.StringIO()),
             contextlib.redirect_stderr(io.StringIO()),
         ):

@@ -6,9 +6,16 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
+- Run external docker and full directory audits concurrently with `honestenv audit --workers N` (default `1`). JSON and Markdown summaries sort tasks deterministically regardless of completion order.
+- Cap per-task wall-clock runtime with `--task-timeout-sec` on `--profile audit --tier docker` or `full`. Timed-out tasks record verdict `timeout` without failing the whole batch.
+- Remove Harbor trial Docker resources after each external audit trial, scoped to that trial's compose project, including on errors and timeouts.
 - Add `--sarif` on `honestenv audit` and `honestenv check` to emit SARIF 2.1.0 with static and runtime findings, including `finding_scope` (`task` versus `harness`) and adversarial metadata in result properties.
 - Add `--changed-since <git-ref>` to audit or check only task directories touched in `merge-base..HEAD` plus local edits and untracked files relative to `HEAD`; zero changed tasks exits 0 and still writes empty reports when `--out` or `--sarif` is set.
 - Add `--github-annotations` to print GitHub Actions workflow commands for findings without changing default CLI output.
+
+### Changed
+
+- Record non-default concurrency and per-task timeout CLI settings in resumable audit identity.
 
 ## [0.6.0] - 2026-12-24
 

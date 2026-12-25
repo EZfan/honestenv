@@ -82,6 +82,12 @@ def build_command(out_path: Path, summary_path: Path, evidence_dir: str) -> list
     timeout = env("TIMEOUT").strip()
     if timeout:
         command.extend(["--timeout", timeout])
+    workers = env("WORKERS").strip()
+    if workers:
+        command.extend(["--workers", workers])
+    task_timeout = env("TASK_TIMEOUT_SEC").strip()
+    if task_timeout:
+        command.extend(["--task-timeout-sec", task_timeout])
     if is_true(env("NO_ORACLE")) or not is_true(env("ORACLE", "true")):
         command.append("--no-oracle")
     if evidence_dir:
