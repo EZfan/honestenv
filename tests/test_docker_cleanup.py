@@ -10,6 +10,10 @@ from honestenv.docker_cleanup import (
 )
 
 
+def _project_from_filter_arg(filter_arg: str) -> str:
+    return filter_arg.rsplit("=", 1)[-1]
+
+
 class DockerCleanupTests(unittest.TestCase):
     def test_compose_project_matches_harbor_session(self):
         self.assertEqual(compose_project_name("trial-1"), "trial-1__env")
@@ -21,12 +25,15 @@ class DockerCleanupTests(unittest.TestCase):
         def side_effect(args, timeout):
             calls.append(args)
             if args[:3] == ["ps", "-aq", "--filter"]:
-                return subprocess.CompletedProcess(args, 0, "scoped-id\n", "")
+                return subprocess.CompletedProcess(args, 0, "scoped-id\n", ""), None
             if args[:3] == ["network", "ls", "-q"]:
-                return subprocess.CompletedProcess(args, 0, "", "")
-            if args[0] == "rm":
-                raise AssertionError(f"unexpected rm command: {args}")
-            return subprocess.CompletedProcess(args, 0, "", "")
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            if args[:2] == ["rm", "-f"]:
+                self.assertEqual(args[2:], ["scoped-id"])
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            if args[0] == "ps":
+                raise AssertionError(f"unscoped docker ps: {args}")
+            return subprocess.CompletedProcess(args, 0, "", ""), None
 
         run_docker.side_effect = side_effect
         jobs = Path("/tmp/honestenv-jobs")
@@ -38,7 +45,13 @@ class DockerCleanupTests(unittest.TestCase):
                 ok, message = cleanup_trial_resources(jobs)
         self.assertTrue(ok)
         self.assertEqual(message, "")
-        self.assertTrue(any("label=com.docker.compose.project=scoped-project" in " ".join(c) for c in calls))
+        self.assertTrue(
+            any(
+                args[:3] == ["ps", "-aq", "--filter"]
+                and "label=com.docker.compose.project=scoped-project" in args[3]
+                for args in calls
+            )
+        )
 
     @patch("honestenv.docker_cleanup._run_docker")
     def test_concurrent_workers_only_remove_matching_project(self, run_docker):
@@ -46,16 +59,16 @@ class DockerCleanupTests(unittest.TestCase):
 
         def side_effect(args, timeout):
             if args[:3] == ["ps", "-aq", "--filter"]:
-                project = args[3].split("=", 1)[1]
+                project = _project_from_filter_arg(args[3])
                 if project == "worker-a__env":
-                    return subprocess.CompletedProcess(args, 0, "cid-a\n", "")
-                return subprocess.CompletedProcess(args, 0, "", "")
+                    return subprocess.CompletedProcess(args, 0, "cid-a\n", ""), None
+                return subprocess.CompletedProcess(args, 0, "", ""), None
             if args[:3] == ["network", "ls", "-q"]:
-                return subprocess.CompletedProcess(args, 0, "", "")
-            if args[0] == "rm":
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            if args[:2] == ["rm", "-f"]:
                 removed.extend(args[2:])
-                return subprocess.CompletedProcess(args, 0, "", "")
-            return subprocess.CompletedProcess(args, 0, "", "")
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            return subprocess.CompletedProcess(args, 0, "", ""), None
 
         run_docker.side_effect = side_effect
         with patch("honestenv.docker_cleanup.trial_names_in_jobs", return_value=["worker-a"]):
@@ -83,12 +96,14 @@ class DockerCleanupTests(unittest.TestCase):
         def side_effect(args, timeout):
             calls.append(args)
             if args[:3] == ["ps", "-aq", "--filter"]:
-                return subprocess.CompletedProcess(args, 0, "", "")
+                return subprocess.CompletedProcess(args, 0, "", ""), None
             if args[:3] == ["network", "ls", "-q"]:
-                return subprocess.CompletedProcess(args, 0, "net1\n", "")
+                return subprocess.CompletedProcess(args, 0, "net1\n", ""), None
             if args[:2] == ["network", "rm"]:
-                return subprocess.CompletedProcess(args, 0, "", "")
-            return subprocess.CompletedProcess(args, 0, "", "")
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            if args[:2] == ["rm", "-f"]:
+                return subprocess.CompletedProcess(args, 0, "", ""), None
+            return subprocess.CompletedProcess(args, 0, "", ""), None
 
         run_docker.side_effect = side_effect
         ok, message = cleanup_compose_project("trial__env")
