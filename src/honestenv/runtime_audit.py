@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__, adversarial, evidence, harbor_cli
-from .docker_cleanup import cleanup_new_containers, list_container_ids
+from .docker_cleanup import cleanup_trial_resources
 from .process_timeout import run_with_timeout, terminate_process_group
 from .adversarial import HARNESS_SCOPED_PROBES
 from .freeze import digest_json
@@ -181,7 +181,7 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
     task_vuln_rows = []
     verdicts = state.get("verdicts") if isinstance(state.get("verdicts"), dict) else {}
     results = state.get("results") if isinstance(state.get("results"), dict) else {}
-    tasks = list(verdicts) or sorted({key.split(":", 1)[0] for key in results})
+    tasks = sorted(verdicts) if verdicts else sorted({key.split(":", 1)[0] for key in results})
     if tasks:
         lines += ["## Tasks", "", "| Task | Verdict |", "| --- | --- |"]
         for task in tasks:
@@ -471,7 +471,6 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
            keep_trial=False, adversarial_on=False, process_slot=None, cleanup_containers=True):
     host = identity["effective_network"] == "host"
     agent = "nop" if case == "nop" else "oracle"
-    containers_before = list_container_ids() if cleanup_containers else set()
     row = None
     with tempfile.TemporaryDirectory(prefix="honestenv-runtime-") as directory:
         work = Path(directory)
@@ -574,7 +573,7 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
                 row["_script"] = script
         finally:
             if cleanup_containers:
-                ok, message = cleanup_new_containers(containers_before)
+                ok, message = cleanup_trial_resources(jobs)
                 if not ok and row is not None:
                     row["cleanup_error"] = message.strip() or "container cleanup failed"
     return row
@@ -841,7 +840,6 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
         root = package.root
         process_slot = {"proc": None}
         task_deadline = time.monotonic() + task_timeout_sec if task_timeout_sec is not None else None
-        containers_before = list_container_ids()
         try:
             try:
                 config = tomllib.loads((root / "task.toml").read_text())
@@ -1003,7 +1001,6 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             proc = process_slot.get("proc")
             if proc is not None:
                 terminate_process_group(proc)
-            cleanup_new_containers(containers_before)
             if task_deadline is not None and time.monotonic() >= task_deadline:
                 with write_lock:
                     complete_box[0] = False

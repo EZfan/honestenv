@@ -11,25 +11,31 @@ TERM_GRACE_SEC = 5.0
 
 
 def terminate_process_group(proc: subprocess.Popen, grace: float = TERM_GRACE_SEC) -> None:
-    if proc.poll() is not None:
-        return
+    """Signal the whole process group; always follow TERM with KILL after grace."""
+    pgid = proc.pid
     try:
-        os.killpg(proc.pid, signal.SIGTERM)
+        os.killpg(pgid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
-        proc.terminate()
+        try:
+            proc.terminate()
+        except ProcessLookupError:
+            pass
     deadline = time.monotonic() + grace
     while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            return
         time.sleep(0.05)
     try:
-        os.killpg(proc.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
+        os.killpg(pgid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    except PermissionError:
         try:
             proc.kill()
         except ProcessLookupError:
             pass
-    proc.wait()
+    try:
+        proc.wait(timeout=grace)
+    except (subprocess.TimeoutExpired, ProcessLookupError):
+        pass
 
 
 def run_with_timeout(

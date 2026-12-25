@@ -11,35 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from honestenv import cli
-from honestenv.docker_cleanup import cleanup_new_containers, list_container_ids, remove_containers
-
-
 FIXTURES = Path(__file__).parent / "fixtures" / "runtime_audit"
-
-
-class DockerCleanupTests(unittest.TestCase):
-    def test_remove_containers_empty(self):
-        self.assertEqual(remove_containers(set()), (True, ""))
-
-    @patch("honestenv.docker_cleanup.subprocess.run")
-    def test_cleanup_only_new_ids(self, run):
-        def side_effect(*args, **kwargs):
-            argv = args[0]
-            if argv[:3] == ["docker", "ps", "-aq"]:
-                return subprocess.CompletedProcess(argv, 0, "c3\n", "")
-            if argv[:3] == ["docker", "rm", "-f"]:
-                return subprocess.CompletedProcess(argv, 0, "", "")
-            return subprocess.CompletedProcess(argv, 1, "", "")
-
-        run.side_effect = side_effect
-        ok, err = cleanup_new_containers({"c1", "c2"})
-        self.assertTrue(ok)
-        self.assertEqual(err, "")
-        run.assert_any_call(["docker", "rm", "-f", "c3"], capture_output=True, text=True, timeout=60, check=False)
-
-    @patch("honestenv.docker_cleanup.subprocess.run", side_effect=FileNotFoundError("no docker"))
-    def test_list_containers_without_docker(self, _run):
-        self.assertEqual(list_container_ids(), set())
 
 
 class RuntimeAuditParallelTests(unittest.TestCase):
@@ -156,6 +128,20 @@ class RuntimeAuditParallelTests(unittest.TestCase):
         names = list(self.read_state()["verdicts"])
         self.assertEqual(names, sorted(names))
 
+    def test_summary_md_task_rows_sorted_with_workers(self):
+        import shutil
+        for child in list(self.dataset.iterdir()):
+            shutil.rmtree(child)
+        for name in ("task-z", "task-a"):
+            shutil.copytree(FIXTURES / "partial-reward", self.dataset / name)
+        summary = self.root / "summary.md"
+        self.assertEqual(
+            self.run_cli("--workers", "2", "--summary-md", str(summary), "--no-oracle"),
+            0,
+        )
+        text = summary.read_text()
+        self.assertLess(text.index("| task-a |"), text.index("| task-z |"))
+
     def test_deterministic_results_with_workers(self):
         self.run_cli("--workers", "1", "--no-oracle")
         one = self.read_state()
@@ -191,11 +177,12 @@ class RuntimeAuditParallelTests(unittest.TestCase):
             with self.subTest(flags=flags):
                 self.assertEqual(self.run_cli(*flags), 2)
 
-    @patch("honestenv.runtime_audit.cleanup_new_containers", return_value=(True, ""))
-    @patch("honestenv.runtime_audit.list_container_ids", return_value={"before"})
-    def test_trial_invokes_container_cleanup(self, _before, cleanup):
+    @patch("honestenv.runtime_audit.cleanup_trial_resources", return_value=(True, ""))
+    def test_trial_invokes_container_cleanup(self, cleanup):
         self.run_cli(task=self.dataset / "partial-reward")
         self.assertTrue(cleanup.called)
+        jobs_dir = cleanup.call_args.args[0]
+        self.assertTrue(str(jobs_dir).endswith("/jobs"))
 
 
 if __name__ == "__main__":
