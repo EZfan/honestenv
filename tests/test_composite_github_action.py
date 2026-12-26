@@ -106,6 +106,6 @@ class CompositeGitHubActionTests(unittest.TestCase):
 
     def test_runner_mentions_action_path_install(self):
         text = RUNNER.read_text(encoding="utf-8")
-        self.assertIn("honestenv-version", text.lower())
+        self.assertIn("HONESTENV_VERSION", text)
         self.assertIn("local", text)
         self.assertIn("GITHUB_OUTPUT", text)
