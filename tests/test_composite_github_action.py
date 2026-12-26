@@ -2,9 +2,10 @@ import importlib.util
 import re
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTION = ROOT / "action.yml"
+ACTION = ROOT / "ci" / "action.yml"
 RUNNER = ROOT / "scripts" / "honestenv_composite_action.py"
 
 REQUIRED_INPUTS = (
@@ -27,7 +28,7 @@ def load_action():
         return text, None
     data = yaml.safe_load(text)
     if not isinstance(data, dict):
-        raise AssertionError("action.yml must parse as a mapping")
+        raise AssertionError("ci/action.yml must parse as a mapping")
     return text, data
 
 
@@ -44,6 +45,7 @@ class CompositeGitHubActionTests(unittest.TestCase):
         self.assertTrue(ACTION.is_file())
         text, data = load_action()
         self.assertIn("using: composite", text)
+        self.assertIn("../scripts/honestenv_composite_action.py", text)
         if data is not None:
             self.assertEqual(data["runs"]["using"], "composite")
             for name in REQUIRED_INPUTS:
@@ -57,10 +59,14 @@ class CompositeGitHubActionTests(unittest.TestCase):
             for name in REQUIRED_INPUTS + REQUIRED_OUTPUTS:
                 self.assertRegex(text, rf"(?m)^  {re.escape(name)}:")
 
+    def test_repo_root_resolves_ci_action_path(self):
+        module = load_runner()
+        fake_ci = ROOT / "ci"
+        self.assertEqual(module.repo_root(fake_ci), ROOT.resolve())
+
     def test_command_assembly(self):
         module = load_runner()
         import os
-        from unittest import mock
 
         with mock.patch.dict(
             os.environ,
@@ -104,8 +110,32 @@ class CompositeGitHubActionTests(unittest.TestCase):
         self.assertIn("--format", rl_cmd)
         self.assertIn("sarif", rl_cmd)
 
+    def test_install_from_repo_root_when_local_or_empty(self):
+        module = load_runner()
+        calls: list[list[str]] = []
+
+        def fake_check_call(cmd):
+            calls.append(list(cmd))
+
+        with mock.patch.object(module.subprocess, "check_call", side_effect=fake_check_call):
+            with mock.patch.dict(
+                module.os.environ,
+                {"ACTION_PATH": str(ROOT / "ci"), "HONESTENV_VERSION": ""},
+                clear=False,
+            ):
+                module.install_honestenv()
+            with mock.patch.dict(
+                module.os.environ,
+                {"ACTION_PATH": str(ROOT / "ci"), "HONESTENV_VERSION": "local"},
+                clear=False,
+            ):
+                module.install_honestenv()
+        self.assertEqual(len(calls), 2)
+        for cmd in calls:
+            self.assertEqual(cmd[-1], str(ROOT.resolve()))
+
     def test_runner_mentions_action_path_install(self):
         text = RUNNER.read_text(encoding="utf-8")
         self.assertIn("HONESTENV_VERSION", text)
-        self.assertIn("local", text)
+        self.assertIn("repo_root", text)
         self.assertIn("GITHUB_OUTPUT", text)

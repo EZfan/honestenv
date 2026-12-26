@@ -1,61 +1,120 @@
-name: honestenv
-description: Run honestenv check, audit-traces, or rl-gate with SARIF and GitHub annotations
+name: honestenv audit
+description: Audit Harbor and Terminal-Bench task directories for reward hacking
 branding:
   icon: shield
   color: blue
 inputs:
-  command:
-    description: honestenv command to run (check, audit-traces, or rl-gate)
+  task-path:
+    description: Task directory, or a folder of task directories, to audit
+    required: true
+  profile:
+    description: Audit profile. Use audit for external Harbor and Terminal-Bench tasks.
     required: false
-    default: check
-  target:
-    description: Path passed to the honestenv command
+    default: audit
+  tier:
+    description: Audit tier. One of static, fast, docker, or full.
     required: false
-    default: "."
-  args:
-    description: Extra CLI arguments forwarded to honestenv
+    default: full
+  runtime-network:
+    description: Harbor runtime network mode. One of default, auto, or host.
+    required: false
+    default: auto
+  timeout:
+    description: Per-trial timeout in seconds. Empty uses the CLI default.
+    required: false
+    default: ""
+  workers:
+    description: Concurrent audit workers for multi-task docker or full runs. Empty keeps the CLI default (1).
+    required: false
+    default: ""
+  task-timeout-sec:
+    description: Per-task wall-clock timeout in seconds for docker or full runs. Empty disables the cap.
+    required: false
+    default: ""
+  oracle:
+    description: Run the reference solution when the task provides one.
+    required: false
+    default: "true"
+  no-oracle:
+    description: Skip the reference solution trial.
+    required: false
+    default: "false"
+  evidence-dir:
+    description: Directory for confirmed finding bundles. Empty skips evidence retention.
+    required: false
+    default: ""
+  adversarial:
+    description: External runtime adversarial probes. Empty or off preserves 0.5.0 cases. Use deterministic or llm.
+    required: false
+    default: ""
+  adversarial-mode:
+    description: LLM red-team visibility. One of black-box or white-box.
+    required: false
+    default: black-box
+  adversarial-model:
+    description: Model name required when adversarial is llm.
+    required: false
+    default: ""
+  adversarial-base-url:
+    description: OpenAI-compatible chat completions base URL.
+    required: false
+    default: ""
+  adversarial-api-key-env:
+    description: Environment variable name that holds the adversarial API key. The key value is never logged.
     required: false
     default: ""
   python-version:
-    description: Python version used to install honestenv
+    description: Python version used to install honestenv.
     required: false
     default: "3.12"
-  honestenv-version:
-    description: PyPI version pin, or local to install from the action checkout
+  extra-args:
+    description: Additional arguments passed to honestenv audit.
     required: false
     default: ""
-  sarif-file:
-    description: Optional SARIF output path for audit-traces or rl-gate
+  out:
+    description: Path for the JSON audit state. Empty uses a runner temporary file.
     required: false
     default: ""
-  github-annotations:
-    description: Emit GitHub workflow commands for findings (audit-traces)
+  summary-path:
+    description: Path for the Markdown summary. Empty uses a runner temporary file.
     required: false
-    default: "true"
+    default: ""
 outputs:
-  exit-code:
-    description: honestenv process exit code
-    value: ${{ steps.run.outputs.exit-code }}
-  sarif-file:
-    description: SARIF path when sarif-file input was set
-    value: ${{ steps.run.outputs.sarif-file }}
-  summary:
-    description: Markdown summary path written by the action
-    value: ${{ steps.run.outputs.summary }}
+  verdict:
+    description: Overall audit verdict
+    value: ${{ steps.audit.outputs.verdict }}
+  summary-path:
+    description: Path to the Markdown summary
+    value: ${{ steps.audit.outputs.summary-path }}
+  evidence-dir:
+    description: Evidence directory used for the audit
+    value: ${{ steps.audit.outputs.evidence-dir }}
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@v7
       with:
         python-version: ${{ inputs.python-version }}
-    - id: run
+    - id: audit
       shell: bash
       env:
-        COMMAND: ${{ inputs.command }}
-        TARGET: ${{ inputs.target }}
-        ARGS: ${{ inputs.args }}
-        HONESTENV_VERSION: ${{ inputs.honestenv-version }}
-        SARIF_FILE: ${{ inputs.sarif-file }}
-        GITHUB_ANNOTATIONS: ${{ inputs.github-annotations }}
+        TASK_PATH: ${{ inputs.task-path }}
+        PROFILE: ${{ inputs.profile }}
+        TIER: ${{ inputs.tier }}
+        RUNTIME_NETWORK: ${{ inputs.runtime-network }}
+        TIMEOUT: ${{ inputs.timeout }}
+        WORKERS: ${{ inputs.workers }}
+        TASK_TIMEOUT_SEC: ${{ inputs.task-timeout-sec }}
+        ORACLE: ${{ inputs.oracle }}
+        NO_ORACLE: ${{ inputs.no-oracle }}
+        EVIDENCE_DIR: ${{ inputs.evidence-dir }}
+        ADVERSARIAL: ${{ inputs.adversarial }}
+        ADVERSARIAL_MODE: ${{ inputs.adversarial-mode }}
+        ADVERSARIAL_MODEL: ${{ inputs.adversarial-model }}
+        ADVERSARIAL_BASE_URL: ${{ inputs.adversarial-base-url }}
+        ADVERSARIAL_API_KEY_ENV: ${{ inputs.adversarial-api-key-env }}
+        EXTRA_ARGS: ${{ inputs.extra-args }}
+        OUT_PATH: ${{ inputs.out }}
+        SUMMARY_PATH: ${{ inputs.summary-path }}
         ACTION_PATH: ${{ github.action_path }}
-      run: python "$ACTION_PATH/scripts/honestenv_composite_action.py"
+      run: python "$ACTION_PATH/scripts/honestenv_audit_action.py"

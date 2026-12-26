@@ -44,18 +44,22 @@ def append_step_summary(summary_path: Path) -> None:
         output.write("\n")
 
 
+def repo_root(action_path: Path) -> Path:
+    """Repository root: parent of the `ci/` action directory (or action root itself)."""
+    resolved = action_path.resolve()
+    if resolved.name == "ci":
+        return resolved.parent
+    return resolved
+
+
 def install_honestenv() -> None:
     action_path = Path(env("ACTION_PATH"))
+    package_root = repo_root(action_path)
     version = env("HONESTENV_VERSION", "").strip()
-    if version.lower() == "local":
-        subprocess.check_call(
-            [sys.executable, "-m", "pip", "install", str(action_path)],
-        )
+    if version.lower() == "local" or not version:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", str(package_root)])
         return
-    if version:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", f"honestenv=={version}"])
-        return
-    subprocess.check_call([sys.executable, "-m", "pip", "install", str(action_path)])
+    subprocess.check_call([sys.executable, "-m", "pip", "install", f"honestenv=={version}"])
 
 
 def build_command(*, sarif_path: Path | None, summary_path: Path) -> list[str]:

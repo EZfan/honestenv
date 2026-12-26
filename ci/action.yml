@@ -1,0 +1,61 @@
+name: honestenv CI
+description: Run honestenv check, audit-traces, or rl-gate with SARIF and GitHub annotations
+branding:
+  icon: shield
+  color: blue
+inputs:
+  command:
+    description: honestenv command to run (check, audit-traces, or rl-gate)
+    required: false
+    default: check
+  target:
+    description: Path passed to the honestenv command
+    required: false
+    default: "."
+  args:
+    description: Extra CLI arguments forwarded to honestenv
+    required: false
+    default: ""
+  python-version:
+    description: Python version used to install honestenv
+    required: false
+    default: "3.12"
+  honestenv-version:
+    description: PyPI version pin, or local to install from the action checkout
+    required: false
+    default: ""
+  sarif-file:
+    description: Optional SARIF output path for audit-traces or rl-gate
+    required: false
+    default: ""
+  github-annotations:
+    description: Emit GitHub workflow commands for findings (audit-traces)
+    required: false
+    default: "true"
+outputs:
+  exit-code:
+    description: honestenv process exit code
+    value: ${{ steps.run.outputs.exit-code }}
+  sarif-file:
+    description: SARIF path when sarif-file input was set
+    value: ${{ steps.run.outputs.sarif-file }}
+  summary:
+    description: Markdown summary path written by the action
+    value: ${{ steps.run.outputs.summary }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+    - id: run
+      shell: bash
+      env:
+        COMMAND: ${{ inputs.command }}
+        TARGET: ${{ inputs.target }}
+        ARGS: ${{ inputs.args }}
+        HONESTENV_VERSION: ${{ inputs.honestenv-version }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+        GITHUB_ANNOTATIONS: ${{ inputs.github-annotations }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: python "$ACTION_PATH/../scripts/honestenv_composite_action.py"

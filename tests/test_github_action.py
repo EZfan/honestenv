@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ACTION = ROOT / "audit" / "action.yml"
+ACTION = ROOT / "action.yml"
 REQUIRED_INPUTS = (
     "task-path",
     "profile",
@@ -93,7 +93,6 @@ class GitHubActionTests(unittest.TestCase):
         text, _ = load_action()
         runner = (ROOT / "scripts" / "honestenv_audit_action.py").read_text(encoding="utf-8")
         self.assertIn("github.action_path", text)
-        self.assertIn("../scripts/honestenv_audit_action.py", text)
         self.assertIn("pip", runner)
         self.assertIn("install", runner)
         self.assertIn("GITHUB_STEP_SUMMARY", runner)

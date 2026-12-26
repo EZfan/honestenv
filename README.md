@@ -99,19 +99,6 @@ honestenv audit-traces path/to/rollouts.jsonl --format jsonl --md traces.md
 honestenv rl-gate path/to/rollouts.jsonl --adapter jsonl --format sarif --out rl-gate.sarif.json
 ```
 
-Reusable GitHub Action for `check`, `audit-traces`, or `rl-gate`:
-
-```yaml
-- uses: EZfan/honestenv@v1
-  with:
-    command: audit-traces
-    target: rollouts/training.jsonl
-    args: --format jsonl
-    sarif-file: honestenv-traces.sarif.json
-```
-
-Harbor task audit workflows should use `EZfan/honestenv/audit@v1` (see [CI](#ci)).
-
 Resource envelope and concurrency stress for one task:
 
 ```sh
@@ -478,7 +465,7 @@ Use a commit SHA or tag for each `<ref>`. The runtime action requires full Git
 history to compare the PR base. This repository uses these composite actions in
 its own `test` and `runtime` jobs.
 
-Harbor and Terminal-Bench task repositories can run the dedicated audit action (`audit/action.yml`). Docker and
+Harbor and Terminal-Bench task repositories can run the root action. Docker and
 full tiers need Docker on the runner:
 
 ```yaml
@@ -488,13 +475,24 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv/audit@v1.0.0
+      - uses: EZfan/honestenv@v1.0.0
         with:
           task-path: tasks
           profile: audit
           tier: full
           runtime-network: auto
           evidence-dir: honestenv-evidence
+```
+
+Trace audit and RL gate in CI (`check`, `audit-traces`, or `rl-gate`):
+
+```yaml
+- uses: EZfan/honestenv/ci@v1
+  with:
+    command: audit-traces
+    target: rollouts/training.jsonl
+    args: --format jsonl
+    sarif-file: honestenv-traces.sarif.json
 ```
 
 `@v0` follows the latest 0.x release after that tag exists. The action installs
