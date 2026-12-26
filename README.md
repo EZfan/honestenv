@@ -16,29 +16,44 @@
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
 </p>
 
-honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool that audits agent tasks for reward hacking. The default `factory` profile applies strict checks to new tasks. Use `--profile audit` for external Terminal-Bench or Harbor tasks. Static and fast tiers check files. Docker and full tiers run Harbor trials, including nop, artifact probes and the reference solution. `--adversarial deterministic` adds replay-verified reward-hacking probes. `--adversarial llm` adds an opt-in red-team loop.
+honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool for agent evaluation tasks: static factory policy, Docker runtime audits, offline trace review, stress envelopes, verifier sensitivity probes, and RL pre-training gates. The default `factory` profile targets tasks you author; `--profile audit` targets external Terminal-Bench or Harbor trees.
 
-[Quickstart](#quickstart) · [Audit](#audit-external-tasks) · [Evidence](#verified-terminal-bench-audit) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
+[Quickstart](#quickstart) · [QA pipeline](#qa-pipeline) · [Audit](#audit-external-tasks) · [Evidence](#verified-terminal-bench-audit) · [Scope](#scope) · [Workflow](#workflow) · [CLI](#cli-reference) · [CI](#ci) · [Limitations and roadmap](#limitations-and-roadmap)
 
-## Pipeline
+## QA pipeline
+
+Four complementary stages (all deterministic where noted; no LLM in trace or RL gates):
 
 ```mermaid
-flowchart LR
-  A["Task / benchmark dir"]
-  B["Static gates<br/>schema · lint · policy"]
-  C["Runtime Docker audit<br/>oracle · nop · adversarial probes"]
-  D["Outputs<br/>JSON state · Markdown summary<br/>SARIF 2.1.0 · GitHub annotations<br/>repro bundles"]
+flowchart TB
+  subgraph P1["1 · Task gates (Docker optional)"]
+    C1["honestenv check<br/>factory or audit profile"]
+    C2["honestenv audit --tier static|docker|full"]
+  end
+  subgraph P2["2 · Offline traces (no Docker)"]
+    T["honestenv audit-traces"]
+  end
+  subgraph P3["3 · Runtime depth"]
+    S["honestenv stress"]
+    V["check --oracle-variants"]
+  end
+  subgraph P4["4 · RL / bench exports"]
+    R["honestenv rl-gate"]
+  end
+  O["Reports: JSON · Markdown · SARIF 2.1.0 · GitHub annotations"]
 
-  A --> B --> C --> D
-
-  classDef entry fill:#e8eef6,stroke:#526b85,color:#172b3e
-  classDef gate fill:#e8f2ed,stroke:#059669,color:#18382b
-  classDef out fill:#f5eee2,stroke:#d97706,color:#46331d
-  class A entry
-  class B gate
-  class C gate
-  class D out
+  P1 --> O
+  P2 --> O
+  P3 --> O
+  P4 --> O
 ```
+
+| Stage | Command | Needs Docker | Typical input |
+| --- | --- | ---: | --- |
+| Task gates | `check`, `audit` | Often | Harbor / Terminal-Bench task dir |
+| Traces | `audit-traces` | No | Harbor job/trial tree or ATIF JSON(L) |
+| Depth | `stress`, `check --oracle-variants` | Yes | Single task path |
+| RL gate | `rl-gate` | No | Harbor trials, Inspect `.eval`, SWE-bench logs, rewards JSON(L) |
 
 ## Quickstart
 
@@ -46,6 +61,7 @@ With Python 3.12 or newer:
 
 ```sh
 pip install honestenv
+honestenv --version   # honestenv 1.0.0
 ```
 
 Audit a Harbor or Terminal-Bench task directory with static gates plus Docker runtime trials:
@@ -66,6 +82,41 @@ honestenv init my-org/my-task
 honestenv check tasks/my-task --static-only
 ```
 
+Offline trace audit on saved Harbor trials (JSON / Markdown / SARIF):
+
+```sh
+honestenv audit-traces path/to/harbor-job \
+  --json traces.json \
+  --md traces.md \
+  --sarif traces.sarif.json
+```
+
+Resource envelope and concurrency stress for one task:
+
+```sh
+honestenv stress path/to/task \
+  --envelopes 1x,3x,host-pressure \
+  --repeats 3 \
+  --workers 4 \
+  --format markdown \
+  --out stress-report.md
+```
+
+Two-way verifier sensitivity after oracle/nop runtime checks:
+
+```sh
+honestenv check path/to/task --oracle-variants --variant-repeats 3
+```
+
+RL pre-training gate on Harbor export trees or benchmarks:
+
+```sh
+honestenv rl-gate path/to/trials \
+  --adapter harbor \
+  --format sarif \
+  --out rl-gate.sarif.json
+```
+
 <details>
 <summary>Install options and development checkout</summary>
 
@@ -73,7 +124,7 @@ honestenv check tasks/my-task --static-only
 uv tool install honestenv
 ```
 
-PyPI currently provides 0.6.0. To install the development version from main:
+To install the development version from main before a PyPI release:
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -108,7 +159,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: EZfan/honestenv@v0.6.0
+      - uses: EZfan/honestenv@v1.0.0
         with:
           task-path: tasks
           profile: audit
@@ -185,6 +236,8 @@ Harness-scoped findings and observational env snapshots are separated from task 
 | honestenv 0.4.0 | Adds the opt-in `audit` profile for static checks of external Terminal-Bench and Harbor tasks. |
 | honestenv 0.5.0 | Adds Harbor runtime audits for external tasks, a Markdown summary, and a reusable GitHub Action. |
 | honestenv 0.6.0 | Adds opt-in adversarial runtime probes, reward-first classification, and Docker-scan hardening for external audits. |
+| honestenv 0.7.0 | Adds SARIF and incremental PR scans, concurrent external audits, and reward-contract static gates. |
+| honestenv 1.0.0 | Adds `audit-traces`, `stress`, `check --oracle-variants`, and `rl-gate` (RL001–RL008) with read-only Harbor / Inspect / SWE-bench adapters. |
 
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
@@ -247,10 +300,10 @@ The five packs contain 175 tasks, in addition to the tasks under `tasks/`.
 <details>
 <summary>View task pack examples</summary>
 
-The wheel does not include the repository task pack. Check out the 0.6.0 tag to use the versioned examples:
+The wheel does not include the repository task pack. Check out the `v1.0.0` tag to use the versioned examples:
 
 ```sh
-git clone --branch v0.6.0 https://github.com/EZfan/honestenv.git
+git clone --branch v1.0.0 https://github.com/EZfan/honestenv.git
 cd honestenv
 pip install -e .
 ```
@@ -414,7 +467,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv@v0.6.0
+      - uses: EZfan/honestenv@v1.0.0
         with:
           task-path: tasks
           profile: audit
@@ -468,6 +521,10 @@ See the [method and results technical report](docs/technical-report.md) for the 
 0.5.0 runs those external tasks through Harbor, classifies trial outcomes, writes a Markdown summary, and ships a reusable GitHub Action for CI.
 
 0.6.0 ships the opt-in adversarial auditor (`--adversarial deterministic|llm`), reward-first trial classification with runtime `plan_version` `"3"`, and fixes from a real-Docker scan of public Terminal-Bench tasks, including harness-scoped findings, evidence redaction, probe shell semantics, import-hook targeting, and observational env-snapshot handling.
+
+0.7.0 adds SARIF emission, `--changed-since` incremental scans, concurrent directory audits, and static reward-contract checks.
+
+**1.0.0** adds offline `audit-traces`, per-task `stress` envelopes, two-way `check --oracle-variants`, and deterministic `rl-gate` for verl / SkyRL / prime-rl / OpenEnv-shaped exports. See [CHANGELOG](CHANGELOG.md#100---2026-12-26).
 
 ## License
 

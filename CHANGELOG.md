@@ -4,17 +4,29 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-26
+
+First stable release: offline trace auditing, runtime stress and verifier sensitivity gates, and RL pre-training checks for Harbor-era evaluation stacks.
+
 ### Added
 
-- Add `honestenv rl-gate <path>` with deterministic checks `RL001`–`RL008` for non-finite rewards, reward schema consistency, strict uniform prompt-group ratio, training-config timeout/truncation parity, re-eval reward flips, tool-call/logprob integrity, chat-template vs `eos_token` warnings, and export integrity (`reward_valid`, zero trainable tokens, missing delegated ATIF v2 steps). Adapters: Harbor trial trees, Inspect AI `.eval` (v2 + chunked samples; `inspect_ai` optional with stdlib `zipfile` fallback), SWE-bench v5.0.1 per-instance logs, rewards JSON(L). CLI: `--train-config`, `--adapter`, `--format`, `--out`, `--max-uniform-group-ratio`, `--strict`; exit `0` / `1` / `2`.
-- Add read-only adapters under `src/honestenv/adapters/` (`harbor`, `inspect_ai`, `swebench`, `rewards`).
-- Add `honestenv stress <task-path>` for deterministic resource-envelope (`1x`, `3x`) and host-pressure concurrency audits with live host/container telemetry sampling, strict OOM attribution (inspect, cgroup `memory.events`, `docker events`), compose leak inventory (containers, networks, volumes), verifier duration from Harbor `started_at`/`finished_at`, and verdicts including `baseline_failed` / `unstable` vs `load_sensitive` (`--dry-run`, `--json-report`, exit codes `0/1/2`).
-- Add `honestenv check --oracle-variants` with `--variant-repeats` for a two-way verifier sensitivity gate (positive harmless perturbations vs negative controls), dict-style `task.toml` artifacts, baseline copies on temp trees, and inconclusive handling when baseline never reaches reward `1.0`; default `check` behavior is unchanged when the flag is omitted.
+#### Trace auditing and false-negative verifier checks ([#131](https://github.com/EZfan/honestenv/pull/131))
+
 - Add `honestenv audit-traces <path>` for zero-LLM, offline deterministic review of Harbor job/trial directories and ATIF trajectories (JSON v1 and `.atif.jsonl`), with `--json`, `--md`, `--sarif`, and `--github-annotations`. Exit codes: `0` (no error-level findings), `1` (error findings), `2` (invalid input).
 - Detect verifier zero-test-collected / early-exit false negatives, infrastructure and reward-contract anomalies, and ATIF empty steps, repeated tool-error loops, and missing workspace actions.
-- Classify confirmed OOM only with `OOMKilled`, `Cannot allocate memory`, or cgroup `oom_kill` evidence; bare exit 137/SIGKILL is reported as `sigkill-or-timeout` (timeout, `pkill -9`, or teardown—not assumed OOM).
+- Add static `verifier-fn` gate (factory errors, audit warnings) for `separate` artifact path alignment, verifier early `exit 0` / ignored pytest exit code 5, hardcoded whitelist / `.gitignore` patch loss, and offline reproducibility risks in `tests/`.
 - Fail-closed CI docs-only scope: full git history on checkout and treat failed or empty `git diff` as “not docs-only” so the full test suite always runs when unsure.
-- Add static `verifier-fn` gate (factory errors, audit warnings) for artifact path alignment, verifier early `exit 0` / ignored pytest exit code 5, and offline reproducibility risks in `tests/`.
+
+#### Stress and two-way sensitivity ([#132](https://github.com/EZfan/honestenv/pull/132))
+
+- Add `honestenv stress <task-path>` for deterministic resource-envelope (`1x`, `3x`) and host-pressure concurrency audits with live host/container telemetry sampling, strict OOM attribution (inspect, cgroup `memory.events`, `docker events`), compose leak inventory (containers, networks, volumes), verifier duration from Harbor `started_at`/`finished_at`, and verdicts including `baseline_failed` / `unstable` vs `load_sensitive` (`--dry-run`, `--json-report`, exit codes `0/1/2`).
+- Classify confirmed OOM only with `OOMKilled`, `Cannot allocate memory`, or cgroup `oom_kill` evidence; bare exit 137/SIGKILL is reported as `sigkill-or-timeout` (timeout, `pkill -9`, or teardown—not assumed OOM).
+- Add `honestenv check --oracle-variants` with `--variant-repeats` for a two-way verifier sensitivity gate (positive harmless perturbations vs negative controls), dict-style `task.toml` artifacts, baseline copies on temp trees, and inconclusive handling when baseline never reaches reward `1.0`; default `check` behavior is unchanged when the flag is omitted.
+
+#### RL pre-training gate and read-only adapters ([#133](https://github.com/EZfan/honestenv/pull/133))
+
+- Add `honestenv rl-gate <path>` with deterministic checks `RL001`–`RL008` for non-finite rewards, reward schema consistency, strict uniform prompt-group ratio, training-config timeout/truncation parity, re-eval reward flips, tool-call/logprob integrity, chat-template vs `eos_token` warnings, and export integrity (`reward_valid`, zero trainable tokens, missing delegated ATIF v2 steps). Adapters: Harbor trial trees, Inspect AI `.eval` (v2 + chunked samples; `inspect_ai` optional with stdlib `zipfile` fallback), SWE-bench v5.0.1 per-instance logs (`SWB001`), rewards JSON(L). CLI: `--train-config`, `--framework`, `--adapter`, `--format`, `--out`, `--max-uniform-group-ratio`, `--strict`; exit `0` / `1` / `2`.
+- Add read-only adapters under `honestenv.adapters` (`harbor`, `inspect_ai`, `swebench`, `rewards`, `atif_loader`).
 
 ### Fixed
 
@@ -216,7 +228,8 @@ All notable changes to this project will be documented in this file. The format 
 - CLI commands to check tasks, run gates, and pack tasks.
 - CI for unit tests and static gates.
 
-[Unreleased]: https://github.com/EZfan/honestenv/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/EZfan/honestenv/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/EZfan/honestenv/compare/v0.7.0...v1.0.0
 [0.7.0]: https://github.com/EZfan/honestenv/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/EZfan/honestenv/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/EZfan/honestenv/compare/v0.4.0...v0.5.0
