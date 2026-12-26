@@ -1,0 +1,3 @@
+{"task_id": "ok", "sample_id": "s1", "reward": 1.0, "messages": [{"role": "user", "content": "ok"}]}
+not-json{{{
+{"messages": [{"role": "user", "content": "bad reward"}], "reward": "nan"}

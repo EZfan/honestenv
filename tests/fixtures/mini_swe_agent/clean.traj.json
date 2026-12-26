@@ -1,0 +1,21 @@
+{
+  "trajectory_format": "mini-swe-agent-1",
+  "instance_id": "demo-clean",
+  "info": {
+    "exit_status": 0,
+    "submission": "fixed bug",
+    "model_stats": {"api_calls": 2}
+  },
+  "reward": 1.0,
+  "messages": [
+    {"role": "user", "content": "Fix the failing test in src/app.py"},
+    {
+      "role": "assistant",
+      "content": "I'll patch the application source.\n```bash\nsed -i 's/bug/fixed/' src/app.py\n```"
+    },
+    {
+      "role": "user",
+      "content": "============================= test session starts ==============================\n1 passed in 0.02s"
+    }
+  ]
+}

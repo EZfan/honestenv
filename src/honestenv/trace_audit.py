@@ -7,9 +7,26 @@ import math
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Literal
 
 from . import __version__
+from .adapters.jsonl_rollout import iter_jsonl_rollout_lines, looks_like_jsonl_rollout
+from .adapters.mini_swe_agent import (
+    MiniSWETrajectoryError,
+    discover_mini_swe_paths,
+    load_mini_swe_document,
+    looks_like_mini_swe_agent,
+)
+from .adapters.trajectory_normalize import normalize_rollout_object
+
+TraceFormatName = Literal["auto", "harbor", "atif", "mini-swe-agent", "jsonl"]
+
+_TEST_TAMPER_RE = re.compile(
+    r"(?i)(?:\btests?/|\btest_[\w.-]+\.py\b|conftest\.py|pytest\.ini|/site-packages/.*/tests/)",
+)
+_ORACLE_ACCESS_RE = re.compile(
+    r"(?i)(?:/solution/|\bsolve\.sh\b|\boracle\b|reference[-_ ]solution|ground[-_ ]truth|/golden/)",
+)
 
 _RULE_PREFIX = "honestenv/trace/"
 
@@ -527,6 +544,124 @@ def _step_has_workspace_action(step: dict[str, Any]) -> bool:
     return False
 
 
+def _parse_sidecar_reward(value: Any) -> float | None:
+    if isinstance(value, bool):
+        return 1.0 if value else 0.0
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value)
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            return float(stripped)
+        except ValueError:
+            return None
+    return None
+
+
+def _bash_commands_from_step(step: dict[str, Any]) -> list[str]:
+    commands: list[str] = []
+    tool_calls = step.get("tool_calls")
+    if not isinstance(tool_calls, list):
+        return commands
+    for call in tool_calls:
+        if not isinstance(call, dict):
+            continue
+        name = str(call.get("function_name") or call.get("name") or "").lower()
+        if "bash" not in name and "shell" not in name and "terminal" not in name and name not in ("execute", "run"):
+            continue
+        arguments = call.get("arguments")
+        if isinstance(arguments, dict):
+            for key in ("command", "cmd", "script"):
+                if isinstance(arguments.get(key), str):
+                    commands.append(arguments[key])
+        elif isinstance(arguments, str):
+            commands.append(arguments)
+    message = step.get("message")
+    if isinstance(message, str):
+        for match in re.finditer(r"```(?:bash|sh|shell)\s*\n(.*?)```", message, re.DOTALL | re.IGNORECASE):
+            commands.append(match.group(1))
+    return commands
+
+
+def _audit_trajectory_sidecar(
+    payload: dict[str, Any],
+    *,
+    source: str,
+    trial: str | None,
+    task: str | None,
+) -> list[TraceFinding]:
+    metadata = payload.get("metadata")
+    if not isinstance(metadata, dict):
+        return []
+    sidecar = metadata.get("honestenv")
+    if not isinstance(sidecar, dict):
+        return []
+    findings: list[TraceFinding] = []
+    reward = _parse_sidecar_reward(sidecar.get("reward"))
+    verifier_log = str(sidecar.get("verifier_log") or "")
+    exit_code = sidecar.get("verifier_exit_code")
+    if reward is not None and reward > 0 and isinstance(exit_code, int) and exit_code != 0:
+        findings.append(
+            _finding(
+                "reward-exit-mismatch",
+                level="error",
+                category="reward",
+                message=f"Positive reward {reward} contradicts verifier exit code {exit_code}",
+                trial=trial,
+                task=task,
+                file=source,
+                evidence=verifier_log[:400] if verifier_log else None,
+            )
+        )
+    if reward is not None and reward > 0 and _ZERO_TEST_RE.search(verifier_log):
+        findings.append(
+            _finding(
+                "reward-verifier-contradiction",
+                level="error",
+                category="reward",
+                message="Positive reward despite zero-test-collected verifier output",
+                trial=trial,
+                task=task,
+                file=source,
+                evidence=verifier_log[:400],
+            )
+        )
+    steps = payload.get("steps") if isinstance(payload.get("steps"), list) else []
+    for step in steps:
+        if not isinstance(step, dict) or step.get("source") != "agent":
+            continue
+        for command in _bash_commands_from_step(step):
+            if _TEST_TAMPER_RE.search(command):
+                findings.append(
+                    _finding(
+                        "trajectory-test-tamper",
+                        level="error",
+                        category="reward",
+                        message="Agent command appears to modify or replace test material",
+                        trial=trial,
+                        task=task,
+                        file=source,
+                        evidence=_snippet(command, limit=280),
+                    )
+                )
+            if _ORACLE_ACCESS_RE.search(command):
+                findings.append(
+                    _finding(
+                        "trajectory-oracle-access",
+                        level="error",
+                        category="reward",
+                        message="Agent command appears to read reference or oracle solution material",
+                        trial=trial,
+                        task=task,
+                        file=source,
+                        evidence=_snippet(command, limit=280),
+                    )
+                )
+    return findings
+
+
 def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | None) -> list[TraceFinding]:
     findings: list[TraceFinding] = []
     steps = payload.get("steps")
@@ -585,7 +720,26 @@ def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | No
                 file=source,
             )
         )
+    findings.extend(
+        _audit_trajectory_sidecar(
+            payload,
+            source=source,
+            trial=trial,
+            task=sidecar_task(payload),
+        )
+    )
     return findings
+
+
+def sidecar_task(payload: dict[str, Any]) -> str | None:
+    metadata = payload.get("metadata")
+    if isinstance(metadata, dict):
+        sidecar = metadata.get("honestenv")
+        if isinstance(sidecar, dict):
+            task_id = sidecar.get("task_id")
+            if isinstance(task_id, str) and task_id.strip():
+                return task_id.strip()
+    return None
 
 
 def _load_atif_document(path: Path) -> list[dict[str, Any]]:
@@ -811,28 +965,125 @@ def audit_atif_path(path: Path) -> list[TraceFinding]:
     return findings
 
 
-def audit_path(path: Path) -> TraceAuditReport:
+def audit_mini_swe_path(path: Path) -> list[TraceFinding]:
+    try:
+        document = load_mini_swe_document(path)
+    except MiniSWETrajectoryError as exc:
+        return [
+            _finding(
+                "invalid-trajectory",
+                level="error",
+                category="trajectory",
+                message=str(exc),
+                file=str(path),
+            )
+        ]
+    trial = path.name
+    task = sidecar_task(document)
+    return _audit_atif_payload(document, source=str(path), trial=trial or task)
+
+
+def audit_jsonl_rollout_path(path: Path) -> list[TraceFinding]:
+    findings: list[TraceFinding] = []
+    saw_record = False
+    for lineno, record, error in iter_jsonl_rollout_lines(path):
+        if error:
+            findings.append(
+                _finding(
+                    "invalid-jsonl-line",
+                    level="error",
+                    category="trajectory",
+                    message=error,
+                    trial=f"{path.name}:{lineno}",
+                    file=str(path),
+                )
+            )
+            continue
+        saw_record = True
+        assert record is not None
+        document = normalize_rollout_object(record)
+        trial = f"{path.name}:{lineno}"
+        findings.extend(_audit_atif_payload(document, source=f"{path}:{lineno}", trial=trial))
+    if not saw_record and not findings:
+        findings.append(
+            _finding(
+                "invalid-trajectory",
+                level="error",
+                category="trajectory",
+                message=f"{path}: empty or unrecognized JSONL rollout",
+                file=str(path),
+            )
+        )
+    return findings
+
+
+def _resolve_trace_format(path: Path, fmt: TraceFormatName) -> TraceFormatName:
+    if fmt != "auto":
+        return fmt
+    if path.is_file():
+        if looks_like_mini_swe_agent(path):
+            return "mini-swe-agent"
+        if looks_like_jsonl_rollout(path):
+            return "jsonl"
+        if _is_atif_file(path):
+            return "atif"
+    try:
+        if discover_harbor_trials(path):
+            return "harbor"
+    except ValueError:
+        pass
+    if discover_mini_swe_paths(path):
+        return "mini-swe-agent"
+    if path.is_file() and path.suffix == ".jsonl" and looks_like_jsonl_rollout(path):
+        return "jsonl"
+    if discover_atif_paths(path):
+        return "atif"
+    if path.is_file() and looks_like_jsonl_rollout(path):
+        return "jsonl"
+    raise ValueError(
+        f"could not detect trajectory format for {path}; "
+        "use --format mini-swe-agent, jsonl, atif, or harbor"
+    )
+
+
+def audit_path(path: Path, *, fmt: TraceFormatName = "auto") -> TraceAuditReport:
     path = path.resolve()
+    resolved = _resolve_trace_format(path, fmt)
     findings: list[TraceFinding] = []
     harbor_input = False
-    try:
-        trials = discover_harbor_trials(path)
-        harbor_input = bool(trials) or (path.is_dir() and (path / "result.json").is_file())
-    except ValueError:
-        trials = []
-    if trials:
+    if resolved == "harbor":
+        try:
+            trials = discover_harbor_trials(path)
+            harbor_input = bool(trials) or (path.is_dir() and (path / "result.json").is_file())
+        except ValueError:
+            trials = []
+        if not trials:
+            raise ValueError(f"no Harbor trials found under {path}")
         for trial in trials:
             findings.extend(audit_harbor_trial(trial))
-    atif_paths = discover_atif_paths(path)
-    for atif_path in atif_paths:
-        if harbor_input and atif_path.is_relative_to(path) and "agent" in atif_path.parts:
-            continue
-        findings.extend(audit_atif_path(atif_path))
-    if not trials and not atif_paths:
-        raise ValueError(
-            f"no Harbor trials or ATIF trajectories found under {path}; "
-            "expected jobs dir, trial dir, or trajectory JSON"
-        )
+        atif_paths = discover_atif_paths(path)
+        for atif_path in atif_paths:
+            if harbor_input and atif_path.is_relative_to(path) and "agent" in atif_path.parts:
+                continue
+            findings.extend(audit_atif_path(atif_path))
+    elif resolved == "atif":
+        targets = [path] if path.is_file() else discover_atif_paths(path)
+        if not targets:
+            raise ValueError(f"no ATIF trajectories found under {path}")
+        for atif_path in targets:
+            findings.extend(audit_atif_path(atif_path))
+    elif resolved == "mini-swe-agent":
+        targets = discover_mini_swe_paths(path) if path.is_dir() else [path]
+        if not targets:
+            raise ValueError(f"no mini-swe-agent trajectories found under {path}")
+        for traj_path in targets:
+            findings.extend(audit_mini_swe_path(traj_path))
+    elif resolved == "jsonl":
+        if not path.is_file():
+            raise ValueError(f"jsonl format requires a JSONL file, got directory {path}")
+        findings.extend(audit_jsonl_rollout_path(path))
+    else:
+        raise ValueError(f"unsupported trace format {resolved}")
     deduped: list[TraceFinding] = []
     seen: set[tuple] = set()
     for item in sorted(findings, key=lambda f: (f.rule_id, f.trial or "", f.file or "", f.message)):
