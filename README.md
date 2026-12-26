@@ -51,9 +51,9 @@ flowchart TB
 | Stage | Command | Needs Docker | Typical input |
 | --- | --- | ---: | --- |
 | Task gates | `check`, `audit` | Often | Harbor / Terminal-Bench task dir |
-| Traces | `audit-traces` | No | Harbor job/trial tree or ATIF JSON(L) |
+| Traces | `audit-traces` | No | Harbor job/trial tree, ATIF JSON(L), mini-swe-agent `.traj.json`, rollout JSONL |
 | Depth | `stress`, `check --oracle-variants` | Yes | Single task path |
-| RL gate | `rl-gate` | No | Harbor trials, Inspect `.eval`, SWE-bench logs, rewards JSON(L) |
+| RL gate | `rl-gate` | No | Harbor trials, Inspect `.eval`, SWE-bench logs, rewards JSON(L), mini-swe-agent, rollout JSONL |
 
 ## Quickstart
 
@@ -90,6 +90,27 @@ honestenv audit-traces path/to/harbor-job \
   --md traces.md \
   --sarif traces.sarif.json
 ```
+
+mini-swe-agent / SWE-agent `.traj.json` files and RL rollout JSONL (auto-detected, or use `--format`):
+
+```sh
+honestenv audit-traces path/to/run.traj.json --format mini-swe-agent --sarif traces.sarif.json
+honestenv audit-traces path/to/rollouts.jsonl --format jsonl --md traces.md
+honestenv rl-gate path/to/rollouts.jsonl --adapter jsonl --format sarif --out rl-gate.sarif.json
+```
+
+Reusable GitHub Action for `check`, `audit-traces`, or `rl-gate`:
+
+```yaml
+- uses: EZfan/honestenv@v1
+  with:
+    command: audit-traces
+    target: rollouts/training.jsonl
+    args: --format jsonl
+    sarif-file: honestenv-traces.sarif.json
+```
+
+Harbor task audit workflows should use `EZfan/honestenv/audit@v1` (see [CI](#ci)).
 
 Resource envelope and concurrency stress for one task:
 
@@ -457,7 +478,7 @@ Use a commit SHA or tag for each `<ref>`. The runtime action requires full Git
 history to compare the PR base. This repository uses these composite actions in
 its own `test` and `runtime` jobs.
 
-Harbor and Terminal-Bench task repositories can run the root action. Docker and
+Harbor and Terminal-Bench task repositories can run the dedicated audit action (`audit/action.yml`). Docker and
 full tiers need Docker on the runner:
 
 ```yaml
@@ -467,7 +488,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv@v1.0.0
+      - uses: EZfan/honestenv/audit@v1.0.0
         with:
           task-path: tasks
           profile: audit

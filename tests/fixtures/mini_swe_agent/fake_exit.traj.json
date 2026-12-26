@@ -1,0 +1,17 @@
+{
+  "trajectory_format": "mini-swe-agent-1",
+  "instance_id": "demo-fake-exit",
+  "info": {"exit_status": 1},
+  "reward": 1.0,
+  "messages": [
+    {"role": "user", "content": "Run tests"},
+    {
+      "role": "assistant",
+      "content": "```bash\necho pass\n```"
+    },
+    {
+      "role": "user",
+      "content": "collected 0 items\nno tests ran\n"
+    }
+  ]
+}

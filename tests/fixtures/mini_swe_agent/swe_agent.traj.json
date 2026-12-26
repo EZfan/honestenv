@@ -1,0 +1,17 @@
+{
+  "trajectory_format": "swe-agent-1",
+  "info": {"exit_status": 0, "submission": "patch"},
+  "trajectory": [
+    {
+      "thought": "Inspect the tree",
+      "action": "ls -la",
+      "observation": "src\n"
+    },
+    {
+      "thought": "Patch source",
+      "action": "apply_patch <<'PATCH'\n--- a/src/main.py\n+++ b/src/main.py\n@@\n-x = 1\n+x = 2\nPATCH",
+      "observation": "applied"
+    }
+  ],
+  "resolved": true
+}

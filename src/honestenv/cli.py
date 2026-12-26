@@ -388,7 +388,17 @@ def run() -> int:
         "audit-traces",
         help="Offline deterministic audit of Harbor trials or ATIF trajectories",
     )
-    trace_parser.add_argument("path", type=Path, help="Harbor jobs/trials directory, trial dir, or ATIF JSON path")
+    trace_parser.add_argument(
+        "path",
+        type=Path,
+        help="Harbor jobs/trials directory, ATIF JSON, mini-swe-agent .traj.json, or rollout JSONL",
+    )
+    trace_parser.add_argument(
+        "--format",
+        choices=("auto", "harbor", "atif", "mini-swe-agent", "jsonl"),
+        default="auto",
+        help="Trajectory input format (default: auto-detect)",
+    )
     trace_parser.add_argument("--json", type=Path, metavar="PATH", help="Write JSON report to PATH")
     trace_parser.add_argument("--md", type=Path, metavar="PATH", help="Write Markdown report to PATH")
     trace_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
@@ -405,7 +415,7 @@ def run() -> int:
     rl_gate_parser.add_argument(
         "path",
         type=Path,
-        help="Harbor trials scan root, Inspect .eval, SWE-bench logs dir, or rewards JSON(L)",
+        help="Harbor trials, Inspect .eval, SWE-bench logs, rewards JSON(L), mini-swe-agent, or rollout JSONL",
     )
     rl_gate_parser.add_argument("--train-config", type=Path, help="verl / SkyRL / prime-rl training YAML or JSON")
     rl_gate_parser.add_argument(
@@ -416,7 +426,7 @@ def run() -> int:
     )
     rl_gate_parser.add_argument(
         "--adapter",
-        choices=("auto", "harbor", "inspect", "swebench", "rewards"),
+        choices=("auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl"),
         default="auto",
     )
     rl_gate_parser.add_argument("--format", choices=("json", "markdown", "sarif"), default="markdown")
@@ -484,7 +494,7 @@ def run() -> int:
         if args.command == "audit-traces":
             from .trace_audit import audit_path, render_trace_markdown, render_trace_summary, trace_audit_exit_code
 
-            report = audit_path(args.path)
+            report = audit_path(args.path, fmt=args.format)
             print(render_trace_summary(report), end="")
             payload = report.as_dict()
             if args.json is not None:

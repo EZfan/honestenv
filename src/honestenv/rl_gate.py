@@ -15,12 +15,14 @@ from . import __version__
 from .adapters.harbor import iter_harbor_records, looks_like_harbor
 from .adapters.reward_values import canonical_reward_token, contains_non_finite
 from .adapters.inspect_ai import InspectEvalError, discover_inspect_evals, looks_like_inspect, read_inspect_eval
+from .adapters.jsonl_rollout import JsonlRolloutError, iter_jsonl_rollout_records, looks_like_jsonl_rollout
+from .adapters.mini_swe_agent import MiniSWETrajectoryError, iter_mini_swe_records, looks_like_mini_swe_agent
 from .adapters.rewards import iter_rewards_file, looks_like_rewards
 from .adapters.swebench import iter_swebench_records, looks_like_swebench
 from .adapters.types import RewardRecord, TrajectoryRecord
 from .train_config import TrainConfig, load_train_config
 
-AdapterName = Literal["auto", "harbor", "inspect", "swebench", "rewards"]
+AdapterName = Literal["auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl"]
 FormatName = Literal["json", "markdown", "sarif"]
 
 _RULE_PREFIX = "RL"
@@ -96,6 +98,10 @@ def _detect_adapter(path: Path, adapter: AdapterName) -> AdapterName:
         return "inspect"
     if looks_like_swebench(path):
         return "swebench"
+    if looks_like_mini_swe_agent(path):
+        return "mini-swe-agent"
+    if looks_like_jsonl_rollout(path):
+        return "jsonl"
     if looks_like_rewards(path):
         return "rewards"
     if looks_like_harbor(path):
@@ -154,6 +160,34 @@ def _load_inputs(
             rewards = iter_rewards_file(path)
         except ValueError as exc:
             raise RLGateInputError(str(exc)) from exc
+    elif resolved == "mini-swe-agent":
+        try:
+            rewards, trajectories, diagnostics = iter_mini_swe_records(path)
+        except MiniSWETrajectoryError as exc:
+            raise RLGateInputError(str(exc)) from exc
+        for item in diagnostics:
+            extra_findings.append(
+                _finding(
+                    "CORRUPT",
+                    severity="ERROR",
+                    source=item.path,
+                    message=item.message,
+                )
+            )
+    elif resolved == "jsonl":
+        try:
+            rewards, trajectories, line_errors = iter_jsonl_rollout_records(path)
+        except JsonlRolloutError as exc:
+            raise RLGateInputError(str(exc)) from exc
+        for item in line_errors:
+            extra_findings.append(
+                _finding(
+                    "CORRUPT",
+                    severity="ERROR",
+                    source=item.path,
+                    message=item.message,
+                )
+            )
     else:
         raise RLGateInputError(f"unsupported adapter {resolved}")
     if not rewards and not trajectories:
