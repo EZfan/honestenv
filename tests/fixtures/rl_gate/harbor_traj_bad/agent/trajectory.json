@@ -1,0 +1,1 @@
+{"schema_version": 1, "agent": {"name": "a"}, "metadata": {"requires_logprobs": true}, "steps": [{"source": "agent", "tool_calls": [{"id": "call_0", "function_name": "bash", "arguments": "{not-json"}]}, {"source": "agent", "tool_calls": [{"id": "call_0", "function_name": "bash", "arguments": "{}"}]}, {"source": "agent", "content": "x"}]}

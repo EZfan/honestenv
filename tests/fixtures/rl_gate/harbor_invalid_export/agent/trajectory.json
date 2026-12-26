@@ -1,0 +1,1 @@
+{"schema_version": "2", "agent": {"name": "a"}, "metadata": {"trainable_assistant_tokens": 0}, "steps": [{"source": "agent", "metadata": {"delegation": "sub-1"}, "content": "delegated"}]}

@@ -144,16 +144,20 @@ def _collect_log_text(trial_dir: Path) -> tuple[str, str, list[str]]:
     return "\n".join(harness_logs), "\n".join(verifier_logs), verifier_logs
 
 
-def _reward_from_result(result: dict[str, Any]) -> tuple[float | None, bool]:
+def _reward_from_result(result: dict[str, Any]) -> tuple[Any | None, bool]:
     valid = result.get("reward_valid") is True
-    reward: float | int | None = None
+    reward: Any | None = None
     verifier = result.get("verifier_result")
     if isinstance(verifier, dict):
         rewards = verifier.get("rewards")
         if isinstance(rewards, dict) and "reward" in rewards:
             raw = rewards["reward"]
+            if isinstance(raw, bool):
+                return raw, valid
             if type(raw) is int or (type(raw) is float and math.isfinite(raw)):
                 reward = float(raw)
+            elif raw is not None:
+                reward = raw
     return reward, valid
 
 
