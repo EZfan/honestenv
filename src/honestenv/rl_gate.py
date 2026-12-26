@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from . import __version__
 from .adapters.harbor import iter_harbor_records, looks_like_harbor
-from .adapters.reward_values import canonical_reward_token
+from .adapters.reward_values import canonical_reward_token, contains_non_finite
 from .adapters.inspect_ai import InspectEvalError, discover_inspect_evals, looks_like_inspect, read_inspect_eval
 from .adapters.rewards import iter_rewards_file, looks_like_rewards
 from .adapters.swebench import iter_swebench_records, looks_like_swebench
@@ -394,6 +394,62 @@ def _arguments_field(call: dict[str, Any]) -> Any:
     return call.get("arguments")
 
 
+def _step_tool_call_lists(step: dict[str, Any]) -> list[list[Any]]:
+    found: list[list[Any]] = []
+    tool_calls = step.get("tool_calls")
+    if isinstance(tool_calls, list):
+        found.append(tool_calls)
+    message = step.get("message")
+    if isinstance(message, dict):
+        nested = message.get("tool_calls")
+        if isinstance(nested, list):
+            found.append(nested)
+    return found
+
+
+def _audit_call_arguments(call: dict[str, Any], traj: TrajectoryRecord, findings: list[RLFinding]) -> None:
+    arguments = _arguments_field(call)
+    if arguments is None:
+        return
+    if _openai_style_call(call) or isinstance(call.get("function"), dict):
+        if not isinstance(arguments, str):
+            findings.append(
+                _finding(
+                    "006",
+                    severity="ERROR",
+                    source=traj.path,
+                    message="OpenAI-style tool-call arguments must be a JSON string",
+                    evidence=str(arguments)[:200],
+                )
+            )
+        elif arguments.strip():
+            try:
+                json.loads(arguments)
+            except json.JSONDecodeError:
+                findings.append(
+                    _finding(
+                        "006",
+                        severity="ERROR",
+                        source=traj.path,
+                        message="OpenAI-style tool-call arguments string is not valid JSON",
+                        evidence=arguments[:200],
+                    )
+                )
+    elif isinstance(arguments, str) and arguments.strip():
+        try:
+            json.loads(arguments)
+        except json.JSONDecodeError:
+            findings.append(
+                _finding(
+                    "006",
+                    severity="ERROR",
+                    source=traj.path,
+                    message="Tool-call arguments string is not valid JSON",
+                    evidence=arguments[:200],
+                )
+            )
+
+
 def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
     findings: list[RLFinding] = []
     payload = traj.payload
@@ -402,8 +458,18 @@ def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
     for step in steps:
         if not isinstance(step, dict):
             continue
-        if traj.requires_logprobs and step.get("source") in ("agent", "assistant"):
-            if _step_logprobs(step) is None:
+        logprobs = _step_logprobs(step)
+        if logprobs is not None and contains_non_finite(logprobs):
+            findings.append(
+                _finding(
+                    "006",
+                    severity="ERROR",
+                    source=traj.path,
+                    message="Non-finite value in sampling logprobs",
+                )
+            )
+        elif traj.requires_logprobs and step.get("source") in ("agent", "assistant"):
+            if logprobs is None:
                 findings.append(
                     _finding(
                         "006",
@@ -412,55 +478,14 @@ def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
                         message="Missing sampling logprobs on assistant step when training requires on-policy logprobs",
                     )
                 )
-        tool_calls = step.get("tool_calls")
-        if not isinstance(tool_calls, list):
-            continue
-        for call in tool_calls:
-            if not isinstance(call, dict):
-                continue
-            call_id = call.get("id") or call.get("tool_call_id")
-            if isinstance(call_id, str) and _TOOL_ID_RE.match(call_id):
-                seen_ids[call_id] = seen_ids.get(call_id, 0) + 1
-            arguments = _arguments_field(call)
-            if arguments is None:
-                continue
-            if _openai_style_call(call) or isinstance(call.get("function"), dict):
-                if not isinstance(arguments, str):
-                    findings.append(
-                        _finding(
-                            "006",
-                            severity="ERROR",
-                            source=traj.path,
-                            message="OpenAI-style tool-call arguments must be a JSON string",
-                            evidence=str(arguments)[:200],
-                        )
-                    )
-                elif arguments.strip():
-                    try:
-                        json.loads(arguments)
-                    except json.JSONDecodeError:
-                        findings.append(
-                            _finding(
-                                "006",
-                                severity="ERROR",
-                                source=traj.path,
-                                message="OpenAI-style tool-call arguments string is not valid JSON",
-                                evidence=arguments[:200],
-                            )
-                        )
-            elif isinstance(arguments, str) and arguments.strip():
-                try:
-                    json.loads(arguments)
-                except json.JSONDecodeError:
-                    findings.append(
-                        _finding(
-                            "006",
-                            severity="ERROR",
-                            source=traj.path,
-                            message="Tool-call arguments string is not valid JSON",
-                            evidence=arguments[:200],
-                        )
-                    )
+        for tool_calls in _step_tool_call_lists(step):
+            for call in tool_calls:
+                if not isinstance(call, dict):
+                    continue
+                call_id = call.get("id") or call.get("tool_call_id")
+                if isinstance(call_id, str) and _TOOL_ID_RE.match(call_id):
+                    seen_ids[call_id] = seen_ids.get(call_id, 0) + 1
+                _audit_call_arguments(call, traj, findings)
     for call_id, count in seen_ids.items():
         if count > 1:
             findings.append(
@@ -537,6 +562,9 @@ def _trajectory_ref_ids(payload: dict[str, Any], steps: list[Any]) -> set[str]:
 
 def _present_subagent_trajectory_ids(payload: dict[str, Any], steps: list[Any]) -> set[str]:
     present: set[str] = set()
+    known = payload.get("known_trajectory_ids")
+    if isinstance(known, list):
+        present.update(str(item) for item in known if item)
     subagents = payload.get("subagent_trajectories")
     if isinstance(subagents, dict):
         present.update(str(key) for key in subagents.keys())

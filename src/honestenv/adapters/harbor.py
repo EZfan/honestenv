@@ -8,8 +8,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ..trace_audit import _load_atif_document, _read_text, _reward_from_result, discover_harbor_trials
-from .reward_values import canonical_reward_token, reward_kind_and_numeric
+from ..trace_audit import _read_text, _reward_from_result, discover_harbor_trials
+from .atif_loader import load_atif_for_rl_gate
+from .reward_values import reward_kind_and_numeric, verifier_txt_json_equivalent
 from .types import RewardRecord, TrajectoryRecord
 
 _TIMEOUT_RE = re.compile(
@@ -136,15 +137,9 @@ def _load_trajectory_documents(trial_dir: Path, sample: str) -> tuple[list[dict[
         path = agent_dir / name
         if not path.is_file():
             continue
-        docs = _load_atif_document(path)
-        if not docs:
-            try:
-                body = path.read_text(encoding="utf-8").strip()
-            except OSError as exc:
-                errors.append(f"{path}: {exc}")
-                continue
-            if body:
-                errors.append(f"{path}: corrupt or unrecognized ATIF trajectory")
+        docs, load_errs = load_atif_for_rl_gate(path)
+        errors.extend(load_errs)
+        if load_errs:
             continue
         documents.extend(docs)
     return documents, errors
@@ -188,7 +183,7 @@ def iter_harbor_records(
             extra["reward_json_path"] = json_path
             extra["reward_json_raw"] = json_raw
         if txt_raw is not None and json_raw is not None:
-            if canonical_reward_token(txt_raw) != canonical_reward_token(json_raw):
+            if not verifier_txt_json_equivalent(txt_raw, json_raw):
                 extra["reward_txt_json_mismatch"] = True
         rewards.append(
             RewardRecord(

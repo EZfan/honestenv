@@ -170,25 +170,28 @@ class RlGateAdversarialTests(unittest.TestCase):
         self.assertTrue(any(f.rule_id == "RL001" for f in report.findings))
 
     def test_inspect_crc_corrupt_exit_2(self):
-        corrupt = FIXTURES / "inspect_crc_corrupt.eval"
-        with zipfile.ZipFile(corrupt, "w") as zf:
-            zf.writestr("header.json", json.dumps({"version": 2}))
-            zf.writestr(
-                "samples/x_epoch_1.json",
-                json.dumps({"id": "x", "epoch": 1, "target": "y", "input": "z", "scores": {"a": {"value": 1.0}}}),
-            )
-        data = bytearray(corrupt.read_bytes())
-        data[len(data) // 2] ^= 0xFF
-        corrupt.write_bytes(data)
-        with self.assertRaises(InspectEvalError):
-            read_inspect_eval(corrupt)
-        code = subprocess.run(
-            [sys.executable, "-m", "honestenv.cli", "rl-gate", str(corrupt), "--adapter", "inspect"],
-            cwd=Path(__file__).resolve().parents[1],
-            capture_output=True,
-            text=True,
-        ).returncode
-        self.assertEqual(code, 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            corrupt = Path(tmp) / "corrupt.eval"
+            with zipfile.ZipFile(corrupt, "w") as zf:
+                zf.writestr("header.json", json.dumps({"version": 2}))
+                zf.writestr(
+                    "samples/x_epoch_1.json",
+                    json.dumps(
+                        {"id": "x", "epoch": 1, "target": "y", "input": "z", "scores": {"a": {"value": 1.0}}}
+                    ),
+                )
+            data = bytearray(corrupt.read_bytes())
+            data[len(data) // 2] ^= 0xFF
+            corrupt.write_bytes(data)
+            with self.assertRaises(InspectEvalError):
+                read_inspect_eval(corrupt)
+            code = subprocess.run(
+                [sys.executable, "-m", "honestenv.cli", "rl-gate", str(corrupt), "--adapter", "inspect"],
+                cwd=Path(__file__).resolve().parents[1],
+                capture_output=True,
+                text=True,
+            ).returncode
+            self.assertEqual(code, 2)
 
     def test_swebench_normal_pytest_not_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -261,3 +264,133 @@ class RlGateAdversarialTests(unittest.TestCase):
             report = run_rl_gate(Path(tmp), adapter="harbor")
         rl002 = [f for f in report.findings if f.rule_id == "RL002" and "Inconsistent reward value types" in f.message]
         self.assertEqual(rl002, [])
+
+
+class RlGateRound2Tests(unittest.TestCase):
+    def test_rl001_bool_in_result_json_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": True}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertTrue(any(f.rule_id == "RL001" for f in report.findings))
+
+    def test_rl002_txt_json_numeric_equivalent(self):
+        from honestenv.adapters.reward_values import verifier_txt_json_equivalent
+
+        self.assertTrue(verifier_txt_json_equivalent("1", {"reward": 1.0}))
+        self.assertTrue(verifier_txt_json_equivalent("0.0\n", {"reward": 0.0}))
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "verifier").mkdir()
+            (trial / "verifier" / "reward.txt").write_text("1")
+            (trial / "verifier" / "reward.json").write_text(json.dumps({"reward": 1.0}))
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertFalse(any(f.rule_id == "RL002" and "reward.txt" in f.message for f in report.findings))
+
+    def test_rl006_message_tool_calls_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "agent").mkdir()
+            (trial / "agent" / "trajectory.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "agent": {"name": "a"},
+                        "steps": [
+                            {
+                                "source": "agent",
+                                "message": {
+                                    "tool_calls": [
+                                        {"type": "function", "function": {"name": "x", "arguments": "{bad"}},
+                                    ]
+                                },
+                            }
+                        ],
+                    }
+                )
+            )
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertTrue(any(f.rule_id == "RL006" and "OpenAI" in f.message for f in report.findings))
+
+    def test_rl006_logprobs_non_finite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "agent").mkdir()
+            (trial / "agent" / "trajectory.json").write_text(
+                json.dumps(
+                    {
+                        "schema_version": 1,
+                        "agent": {"name": "a"},
+                        "steps": [
+                            {"source": "agent", "metrics": {"logprobs": [0.1, float("nan")]}},
+                        ],
+                    }
+                )
+            )
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertTrue(any(f.rule_id == "RL006" and "logprob" in f.message.lower() for f in report.findings))
+
+    def test_rl008_trajectory_record_id_not_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "agent").mkdir()
+            (trial / "agent" / "trajectory.atif.jsonl").write_text(
+                json.dumps({"type": "meta", "meta": {"schema_version": "ATIF-v2.0"}})
+                + "\n"
+                + json.dumps({"type": "trajectory", "trajectory_id": "main-1#sub-aaa"})
+                + "\n"
+                + json.dumps(
+                    {
+                        "type": "step",
+                        "step": {
+                            "source": "agent",
+                            "observation": {
+                                "results": [
+                                    {"subagent_trajectory_ref": [{"trajectory_id": "main-1#sub-aaa"}]}
+                                ]
+                            },
+                        },
+                    }
+                )
+                + "\n"
+            )
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertFalse(any(f.rule_id == "RL008" and "subagent" in f.message.lower() for f in report.findings))
+
+    def test_corrupt_jsonl_line_rlcorrupt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            trial = Path(tmp)
+            (trial / "agent").mkdir()
+            (trial / "agent" / "trajectory.atif.jsonl").write_text(
+                json.dumps({"type": "meta", "meta": {"schema_version": "ATIF-v2.0"}}) + "\n{not json\n"
+            )
+            (trial / "result.json").write_text(
+                json.dumps({"reward_valid": True, "task_name": "t", "verifier_result": {"rewards": {"reward": 1.0}}})
+            )
+            report = run_rl_gate(trial, adapter="harbor")
+        self.assertTrue(any(f.rule_id == "RLCORRUPT" for f in report.findings))
+
+    def test_swebench_conflicting_pytest_summaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            inst = Path(tmp) / "model__x" / "inst__1"
+            inst.mkdir(parents=True)
+            (inst / "report.json").write_text(json.dumps({"inst__1": {"resolved": True}}))
+            (inst / "test_output.txt").write_text(
+                "=== 3 passed in 0.1s ===\n=== 1 failed, 2 passed in 0.2s ===\n"
+            )
+            report = run_rl_gate(Path(tmp), adapter="swebench")
+        self.assertTrue(any(f.rule_id == "SWB001" and "pytest" in f.message.lower() for f in report.findings))

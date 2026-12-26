@@ -11,9 +11,10 @@ from typing import Any
 from .types import RewardRecord
 
 _CRLF_HINT_RE = re.compile(r"(?i)(?:\r\n|\r(?!\n)|\\r\\n|\\\\r\\\\n|\bcrlf\b)")
-_NESTED_PYTEST_RE = re.compile(
-    r"(?is)(?:nested\s+pytest|pytest.*pytest.*===.*===)"
-    r"|(?:={3,}\s+\d+\s+passed[^\n]*\n.*={3,}\s+\d+\s+passed)"
+_NESTED_PYTEST_RE = re.compile(r"(?is)nested\s+pytest|pytest.*pytest.*===.*===")
+_PYTEST_SUMMARY_LINE = re.compile(
+    r"={3,}\s+(?:\d+\s+(?:passed|failed|error|skipped|xfailed|xpassed|deselected)(?:,\s*)?)+\s+in\s+[\d.]+\s*s\s*=+",
+    re.IGNORECASE,
 )
 _ZEROED_REPORT_RE = re.compile(r'"\s*resolved\s*"\s*:\s*null|"resolved"\s*:\s*false\s*,\s*"tests_status"\s*:\s*\{\s*\}')
 
@@ -121,16 +122,18 @@ def _hazards_for_instance(instance_dir: Path, instance_id: str) -> list[SWEBench
                         evidence=crlf.evidence,
                     )
                 )
-        if name == "test_output.txt" and _NESTED_PYTEST_RE.search(text):
-            hazards.append(
-                SWEBenchHazard(
-                    instance_id=instance_id,
-                    kind="nested_pytest",
-                    message="test output may have nested pytest summary mismatch",
-                    source=str(path),
-                    evidence=text[:500],
+        if name == "test_output.txt":
+            summary_lines = _PYTEST_SUMMARY_LINE.findall(text)
+            if _NESTED_PYTEST_RE.search(text) or len(summary_lines) >= 2:
+                hazards.append(
+                    SWEBenchHazard(
+                        instance_id=instance_id,
+                        kind="nested_pytest",
+                        message="test output may have nested or conflicting pytest summaries",
+                        source=str(path),
+                        evidence=text[:500],
+                    )
                 )
-            )
     report_path = instance_dir / "report.json"
     if report_path.is_file():
         try:

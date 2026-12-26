@@ -69,6 +69,35 @@ def _normalize_for_canonical(value: Any) -> Any:
     return str(value)
 
 
+def _txt_scalar_float(text: Any) -> float | None:
+    if not isinstance(text, str):
+        return None
+    stripped = text.strip()
+    if not stripped:
+        return None
+    try:
+        value = float(stripped)
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def verifier_txt_json_equivalent(txt_raw: Any, json_raw: Any) -> bool:
+    """True when Harbor reward.txt scalar matches a single-key reward.json score."""
+    if txt_raw == "UNPARSEABLE" or json_raw == "UNPARSEABLE":
+        return False
+    txt_num = _txt_scalar_float(txt_raw)
+    if txt_num is None:
+        return canonical_reward_token(txt_raw) == canonical_reward_token(json_raw)
+    if isinstance(json_raw, (int, float)) and not isinstance(json_raw, bool):
+        return float(json_raw) == txt_num
+    if isinstance(json_raw, dict) and len(json_raw) == 1:
+        key, value = next(iter(json_raw.items()))
+        if key in ("reward", "score") and isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value) == txt_num
+    return canonical_reward_token(txt_raw) == canonical_reward_token(json_raw)
+
+
 def canonical_reward_token(raw: Any) -> str:
     """Stable hashable token for strict equality (RL003 / RL005)."""
     if raw == "UNPARSEABLE":
