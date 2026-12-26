@@ -61,7 +61,7 @@ With Python 3.12 or newer:
 
 ```sh
 pip install honestenv
-honestenv --version   # honestenv 1.0.0
+honestenv --version   # honestenv 1.1.0
 ```
 
 Audit a Harbor or Terminal-Bench task directory with static gates plus Docker runtime trials:
@@ -246,6 +246,7 @@ Harness-scoped findings and observational env snapshots are separated from task 
 | honestenv 0.6.0 | Adds opt-in adversarial runtime probes, reward-first classification, and Docker-scan hardening for external audits. |
 | honestenv 0.7.0 | Adds SARIF and incremental PR scans, concurrent external audits, and reward-contract static gates. |
 | honestenv 1.0.0 | Adds `audit-traces`, `stress`, `check --oracle-variants`, and `rl-gate` (RL001–RL008) with read-only Harbor / Inspect / SWE-bench adapters. |
+| honestenv 1.1.0 | Adds `mini-swe-agent` `.traj.json` and rollout JSONL adapters for `audit-traces` / `rl-gate`, and the `ci/action.yml` composite Action (`check`, `audit-traces`, `rl-gate`) while keeping root `action.yml` for Harbor audit. |
 
 OpenEnv 0.15.0's Harbor dependency is 0.25.0, so it needs a separate environment from honestenv's Harbor requirement `harbor>=0.27.0,<1.0`. In a local Docker comparison on two 0.1.1 tasks, runtime and dependent semantic checks were skipped even after adding the required manifest because the verifier environment is separate; skipped checks should not be described as missed defects. OpenEnv 0.15.0's CLI does not load third-party `openenv.validation.graders` entry points: its `GraderRegistry.load_entry_points` has no caller. honestenv's graders are invoked directly in tests.
 
@@ -370,8 +371,8 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv check <task-dir> [--static-only] [--out report.json]` runs schema checks, factory policy checks, `harbor lint --extend-select ALL`, and official Docker-backed `harbor run` checks. The built-in solution agent (`-a oracle`) must return a valid reward of exactly 1.0, and the empty agent (`-a nop`) must return a valid reward of exactly 0.0. With `--static-only`, it skips the runtime checks. The command optionally writes a JSON report.
 - `honestenv check <task-dir> --oracle-variants [--variant-repeats N]` adds a deterministic verifier sensitivity gate after oracle/nop (minimum 3 repeats per variant). Harmless positive perturbations that drop reward to `0.0` emit `over_sensitive_candidate` warnings only; negative controls that still reward above `0` fail the gate (`under_sensitive`). If the baseline oracle flips across repeats, the audit is `inconclusive` and does not blame variants. Default `check` behavior is unchanged when the flag is omitted.
 - `honestenv stress <task-path> [--envelopes 1x,3x,host-pressure] [--repeats N] [--workers N] [--format markdown|json] [--out path] [--json-report path] [--dry-run]` runs resource-envelope and host-pressure oracle replays with structured telemetry (strict OOM attribution, compose leak checks, verifier timeout ratios). Exit `0` when verdict is `stable`, `1` when unstable (`load_sensitive`, `resource_sensitive`, `harness_conflict`, `leak`), `2` on invalid input or setup errors. `--dry-run` / `--plan-only` prints the deterministic plan without Docker.
-- `honestenv rl-gate <path> [--adapter auto|harbor|inspect|swebench|rewards] [--train-config path] [--framework auto|verl|skyrl|prime-rl] [--format markdown|json|sarif] [--out path] [--max-uniform-group-ratio 0.5] [--strict]` runs eight deterministic RL checks (`RL001`–`RL008`) on Harbor trial trees (recursive scan, skipping Harbor job `result.json`), Inspect AI `.eval` archives (v2 monolith and chunked sample dirs; uses `inspect_ai.log.read_eval_log` when installed, else stdlib `zipfile`), SWE-bench v5.0.1 per-instance logs under `logs/evaluation/…/report.json`, or grouped rewards JSON(L). Exit `0` when no `ERROR` findings, `1` when any `ERROR` (or any `WARNING` with `--strict`), `2` on invalid or empty input.
-- `honestenv audit-traces <path> [--json path] [--md path] [--sarif path] [--github-annotations]` audits Harbor trials or ATIF trajectories with exit codes `0` / `1` / `2` as above.
+- `honestenv rl-gate <path> [--adapter auto|harbor|inspect|swebench|rewards|mini-swe-agent|jsonl] [--train-config path] [--framework auto|verl|skyrl|prime-rl] [--format markdown|json|sarif] [--out path] [--max-uniform-group-ratio 0.5] [--strict]` runs eight deterministic RL checks (`RL001`–`RL008`) on Harbor trial trees (recursive scan, skipping Harbor job `result.json`), Inspect AI `.eval` archives (v2 monolith and chunked sample dirs; uses `inspect_ai.log.read_eval_log` when installed, else stdlib `zipfile`), SWE-bench v5.0.1 per-instance logs under `logs/evaluation/…/report.json`, grouped rewards JSON(L), mini-swe-agent `.traj.json`, or rollout JSONL. Exit `0` when no `ERROR` findings, `1` when any `ERROR` (or any `WARNING` with `--strict`), `2` on invalid or empty input.
+- `honestenv audit-traces <path> [--format auto|harbor|atif|mini-swe-agent|jsonl] [--json path] [--md path] [--sarif path] [--github-annotations]` audits Harbor trials, ATIF JSON(L), mini-swe-agent `.traj.json`, or rollout JSONL with exit codes `0` / `1` / `2` as above.
 - `honestenv check <task-or-folder> --profile audit --static-only --out audit.json` checks an external Harbor task or a folder of tasks. A folder produces one JSON report per task in an array. Audit records the schema version and warns about factory policy gaps. Broken task files, lint process errors and detected reward integrity failures cause a nonzero exit. The check follows common pytest, Python and RewardKit reward writes. Unsupported grading paths produce warnings. The default profile remains `factory`.
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
@@ -484,7 +485,7 @@ jobs:
           evidence-dir: honestenv-evidence
 ```
 
-Trace audit and RL gate in CI (`check`, `audit-traces`, or `rl-gate`):
+Trace audit, RL gate, or factory static `check` in CI via the composite under `ci/` (root `action.yml` remains the Harbor audit Action above):
 
 ```yaml
 - uses: EZfan/honestenv/ci@v1
@@ -493,16 +494,17 @@ Trace audit and RL gate in CI (`check`, `audit-traces`, or `rl-gate`):
     target: rollouts/training.jsonl
     args: --format jsonl
     sarif-file: honestenv-traces.sarif.json
+    github-annotations: "true"
 ```
 
-`@v0` follows the latest 0.x release after that tag exists. The action installs
-honestenv from the referenced revision, writes the Markdown summary to the job
-summary, and exits with the `honestenv audit` status. Inputs include `task-path`,
-`profile`, `tier`, `runtime-network`, `timeout`, `oracle`, `no-oracle`,
-`evidence-dir`, `adversarial`, `adversarial-mode`, `adversarial-model`,
-`adversarial-base-url`, `adversarial-api-key-env`, `python-version` and
-`extra-args`. Outputs are `verdict`, `summary-path` and `evidence-dir`. The
-adversarial API key stays in the caller workflow environment.
+The `ci` composite installs honestenv from the referenced revision (PyPI when
+`honestenv-version` is set, otherwise the checkout), runs `honestenv
+${command}`, appends the Markdown summary to the job summary, and exits with that
+command's status. Inputs: `command` (`check`, `audit-traces`, or `rl-gate`,
+default `check`), `target`, `args`, `python-version`, `honestenv-version`
+(empty or `local` installs from the action checkout), `sarif-file`, and
+`github-annotations` (for `audit-traces`). Outputs: `exit-code`, `sarif-file`,
+`summary`.
 
 ## Factory policy
 
@@ -544,6 +546,8 @@ See the [method and results technical report](docs/technical-report.md) for the 
 0.7.0 adds SARIF emission, `--changed-since` incremental scans, concurrent directory audits, and static reward-contract checks.
 
 **1.0.0** adds offline `audit-traces`, per-task `stress` envelopes, two-way `check --oracle-variants`, and deterministic `rl-gate` for verl / SkyRL / prime-rl / OpenEnv-shaped exports. See [CHANGELOG](CHANGELOG.md#100---2026-12-26).
+
+**1.1.0** adds mini-swe-agent and rollout JSONL adapters plus `EZfan/honestenv/ci@v1` for trace and RL checks in CI. See [CHANGELOG](CHANGELOG.md#110---2026-12-26).
 
 ## License
 
