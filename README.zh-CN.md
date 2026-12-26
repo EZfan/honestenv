@@ -2,7 +2,7 @@
 <p align="center">可验证的智能体任务，在交付前完成检查。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
-  <a href="https://pypi.org/project/honestenv/0.6.0/"><img src="https://img.shields.io/badge/PyPI-0.6.0-blue" alt="PyPI 0.6.0"></a>
+  <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/pypi/v/honestenv?label=PyPI" alt="PyPI version"></a>
   <a href="https://pypi.org/project/honestenv/"><img src="https://img.shields.io/badge/python-%3E%3D3.12-blue" alt="Python 3.12 or newer"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache 2.0 license"></a>
   <a href="https://github.com/EZfan/honestenv/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/EZfan/honestenv/ci.yml?branch=main&amp;label=CI" alt="CI status"></a>
@@ -24,7 +24,11 @@ pip install honestenv
 uv tool install honestenv
 ```
 
-PyPI 当前提供 0.6.0。如需从 main 安装开发版本：
+```sh
+honestenv --version   # honestenv 1.1.0
+```
+
+PyPI 当前提供 1.1.0。如需从 main 安装开发版本：
 
 ```sh
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
@@ -39,6 +43,16 @@ honestenv check tasks/my-task --static-only
 
 生成的任务位于当前目录中。完整检查需要 Docker 和 Docker Compose。
 
+离线轨迹与 RL 导出门禁（无 Docker，无 LLM）：
+
+```sh
+honestenv audit-traces path/to/run.traj.json --format mini-swe-agent --sarif traces.sarif.json
+honestenv audit-traces path/to/rollouts.jsonl --format jsonl --md traces.md
+honestenv rl-gate path/to/rollouts.jsonl --adapter jsonl --format sarif --out rl-gate.sarif.json
+```
+
+`audit-traces` 与 `rl-gate` 支持 `--format` / `--adapter auto`，可自动识别 Harbor 试验树、ATIF、mini-swe-agent `.traj.json` 与 rollout JSONL。
+
 ## 分工与范围
 
 | 工具 / 阶段 | 作用 |
@@ -51,6 +65,9 @@ honestenv check tasks/my-task --static-only
 | honestenv 0.4.0 | 新增可选的 `audit` 模式，用于静态审计外部 Terminal-Bench 和 Harbor 任务。 |
 | honestenv 0.5.0 | 新增外部任务的 Harbor 运行时审计、Markdown 摘要和可复用的 GitHub Action。 |
 | honestenv 0.6.0 | 新增可选对抗运行时探针、按正向 reward 优先分类，以及基于真实 Docker 扫描的外部审计加固。 |
+| honestenv 0.7.0 | SARIF、增量 PR 扫描、并发外部审计与 reward-contract 静态检查。 |
+| honestenv 1.0.0 | `audit-traces`、`stress`、`check --oracle-variants` 与 `rl-gate`（RL001–RL008）及 Harbor / Inspect / SWE-bench 只读适配器。 |
+| honestenv 1.1.0 | mini-swe-agent `.traj.json` 与 rollout JSONL 适配器，以及 `ci/action.yml` 复合 Action（`check` / `audit-traces` / `rl-gate`）；根目录 `action.yml` 仍为 Harbor 审计 Action。 |
 
 OpenEnv 0.15.0 的 Harbor 依赖为 0.25.0，与 honestenv 的 Harbor 依赖范围 `harbor>=0.27.0,<1.0` 需要分环境使用。对两道 0.1.1 任务的本地 Docker 对标中，补充所需清单后仍因独立 verifier 环境而跳过运行时及依赖它的语义检查；这不应被解释为这些检查的漏检。
 
@@ -157,6 +174,9 @@ honestenv verify-pack dataset
 | `record-exposure` | 记录题包切分的暴露。 |
 | `evidence-run` | 运行选定的 Harbor 案例并按条件保留证据。 |
 | `replay` | 重放已保留的证据包。 |
+| `stress` | 单题资源包络与主机并发压力审计。 |
+| `audit-traces` | 离线 Harbor / ATIF / mini-swe-agent / JSONL 轨迹审计（无 Docker）。 |
+| `rl-gate` | RL 预训练 reward 与轨迹门禁。 |
 
 ## CLI 参考
 
@@ -235,7 +255,20 @@ jobs:
       - uses: EZfan/honestenv/.github/actions/runtime@<ref>
 ```
 
-每个 `<ref>` 都应使用提交 SHA 或标签。runtime action 需要完整的 Git 历史记录来比较拉取请求的基础版本。本仓库在自己的 `test` 和 `runtime` 作业中使用这些复合 action。未来可能会提供独立的 action 仓库。
+每个 `<ref>` 都应使用提交 SHA 或标签。runtime action 需要完整的 Git 历史记录来比较拉取请求的基础版本。本仓库在自己的 `test` 和 `runtime` 作业中使用这些复合 action。
+
+Harbor 任务仓库使用根目录 `action.yml`（`uses: EZfan/honestenv@v1`）运行 `honestenv audit`。轨迹、RL 或工厂静态检查使用 `ci/action.yml`：
+
+```yaml
+- uses: EZfan/honestenv/ci@v1
+  with:
+    command: audit-traces
+    target: rollouts/training.jsonl
+    args: --format jsonl
+    sarif-file: honestenv-traces.sarif.json
+```
+
+输入包括 `command`（`check`、`audit-traces` 或 `rl-gate`）、`target`、`args`、`python-version`、`honestenv-version`（留空或 `local` 则从检出安装）、`sarif-file`、`github-annotations`。输出：`exit-code`、`sarif-file`、`summary`。
 
 ## 工厂策略
 
@@ -273,6 +306,12 @@ Headroom Policy 要求显式设置有限的 `verifier.timeout_sec`，且至少�
 0.5.0 通过 Harbor 运行这些外部任务，分类试验结果，写出 Markdown 摘要，并提供可在 CI 中复用的 GitHub Action。
 
 0.6.0 发布可选对抗审计（`--adversarial deterministic|llm`）、按正向 reward 优先分类的运行时 `plan_version` `"3"`，以及对公开 Terminal-Bench 任务真实 Docker 扫描所暴露问题的修复，包括 harness 作用域、证据脱敏、探针 shell 语义、import-hook 目标筛选与观测型 env-snapshot 处理。
+
+0.7.0 增加 SARIF、`--changed-since` 增量扫描、并发目录审计与 reward-contract 静态检查。
+
+**1.0.0** 增加离线 `audit-traces`、单题 `stress`、`check --oracle-variants` 与确定性 `rl-gate`。见 [CHANGELOG](CHANGELOG.md#100---2026-12-26)。
+
+**1.1.0** 增加 mini-swe-agent 与 rollout JSONL 适配器及 `EZfan/honestenv/ci@v1`。见 [CHANGELOG](CHANGELOG.md#110---2026-12-26)。
 
 ## 许可证
 

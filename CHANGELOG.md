@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
+Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.
+
+### Added
+
+- Add read-only `mini-swe-agent` adapter for SWE-agent-style `.traj.json` files and `jsonl` adapter for generic RL rollout JSONL, with shared `trajectory_normalize` into ATIF-shaped step documents ([#135](https://github.com/EZfan/honestenv/pull/135)).
+- Extend `honestenv audit-traces` with `--format auto|harbor|atif|mini-swe-agent|jsonl` (auto-detect files and directory trees); directory scans discover `**/*.traj.json` for mini-swe-agent ([#135](https://github.com/EZfan/honestenv/pull/135)).
+- Extend `honestenv rl-gate` with `--adapter auto|…|mini-swe-agent|jsonl` for the same inputs ([#135](https://github.com/EZfan/honestenv/pull/135)).
+- Add composite GitHub Action `ci/action.yml` for `check`, `audit-traces`, or `rl-gate` via `scripts/honestenv_composite_action.py` (inputs: `command`, `target`, `args`, `python-version`, `honestenv-version`, `sarif-file`, `github-annotations`; outputs: `exit-code`, `sarif-file`, `summary`) ([#135](https://github.com/EZfan/honestenv/pull/135)).
+
+### Changed
+
+- Keep root `action.yml` as the Harbor `honestenv audit` composite Action for `uses: EZfan/honestenv@v1` callers; place the multi-command CI composite under `ci/action.yml` ([#135](https://github.com/EZfan/honestenv/pull/135)).
+
 ## [1.0.0] - 2026-12-26
 
 First stable release: offline trace auditing, runtime stress and verifier sensitivity gates, and RL pre-training checks for Harbor-era evaluation stacks.
