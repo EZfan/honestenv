@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from . import __version__
 from .adapters.harbor import iter_harbor_records, looks_like_harbor
+from .adapters.reward_values import canonical_reward_token
 from .adapters.inspect_ai import InspectEvalError, discover_inspect_evals, looks_like_inspect, read_inspect_eval
 from .adapters.rewards import iter_rewards_file, looks_like_rewards
 from .adapters.swebench import iter_swebench_records, looks_like_swebench
@@ -72,7 +73,12 @@ def _finding(
     message: str,
     evidence: str | None = None,
 ) -> RLFinding:
-    rule_id = rule if rule.startswith(_RULE_PREFIX) else f"{_RULE_PREFIX}{rule}"
+    if rule.startswith("SWB"):
+        rule_id = rule
+    elif rule.startswith(_RULE_PREFIX):
+        rule_id = rule
+    else:
+        rule_id = f"{_RULE_PREFIX}{rule}"
     return RLFinding(rule_id=rule_id, severity=severity, source=source, message=message, evidence=evidence)
 
 
@@ -108,7 +114,16 @@ def _load_inputs(
     rewards: list[RewardRecord] = []
     trajectories: list[TrajectoryRecord] = []
     if resolved == "harbor":
-        rewards, trajectories = iter_harbor_records(path)
+        rewards, trajectories, harbor_errors = iter_harbor_records(path)
+        for _trial_id, file_path, message in harbor_errors:
+            extra_findings.append(
+                _finding(
+                    "CORRUPT",
+                    severity="ERROR",
+                    source=file_path,
+                    message=message,
+                )
+            )
     elif resolved == "inspect":
         evals = discover_inspect_evals(path)
         if not evals:
@@ -129,8 +144,8 @@ def _load_inputs(
                 _finding(
                     "SWB001",
                     severity="WARNING",
-                    source=path.as_posix(),
-                    message=hazard.message,
+                    source=hazard.source,
+                    message=f"[{hazard.instance_id}] {hazard.message}",
                     evidence=hazard.evidence,
                 )
             )
@@ -149,7 +164,17 @@ def _load_inputs(
 def _check_rl001(records: list[RewardRecord]) -> list[RLFinding]:
     findings: list[RLFinding] = []
     for rec in records:
-        if rec.reward_kind == "non_finite":
+        if rec.reward_kind == "invalid_bool":
+            findings.append(
+                _finding(
+                    "001",
+                    severity="ERROR",
+                    source=rec.source,
+                    message="Boolean reward is not a valid numeric reward",
+                    evidence=str(rec.reward_raw),
+                )
+            )
+        elif rec.reward_kind == "non_finite":
             findings.append(
                 _finding(
                     "001",
@@ -185,14 +210,30 @@ def _check_rl001(records: list[RewardRecord]) -> list[RLFinding]:
 
 
 def _check_rl002(records: list[RewardRecord]) -> list[RLFinding]:
+    skip_kinds = frozenset({"non_finite", "unparseable", "invalid_bool", "none"})
     kinds: set[str] = set()
     key_sets: set[tuple[str, ...]] = set()
+    findings: list[RLFinding] = []
     for rec in records:
+        if rec.extra.get("reward_txt_json_mismatch"):
+            findings.append(
+                _finding(
+                    "002",
+                    severity="ERROR",
+                    source=rec.source,
+                    message="reward.txt and reward.json disagree for the same trial",
+                    evidence=(
+                        f"txt={rec.extra.get('reward_txt_raw')!r} "
+                        f"json={rec.extra.get('reward_json_raw')!r}"
+                    ),
+                )
+            )
+        if rec.reward_kind in skip_kinds:
+            continue
         kinds.add(rec.reward_kind)
         if rec.reward_keys:
             key_sets.add(rec.reward_keys)
-    findings: list[RLFinding] = []
-    if len(kinds) > 1 and kinds - {"none"}:
+    if len(kinds) > 1:
         findings.append(
             _finding(
                 "002",
@@ -214,19 +255,12 @@ def _check_rl002(records: list[RewardRecord]) -> list[RLFinding]:
     return findings
 
 
-def _strict_group_values(records: list[RewardRecord]) -> dict[str, list[Any]]:
-    groups: dict[str, list[Any]] = defaultdict(list)
+def _strict_group_values(records: list[RewardRecord]) -> dict[str, list[str]]:
+    groups: dict[str, list[str]] = defaultdict(list)
     for rec in records:
-        if rec.reward_kind in ("non_finite", "unparseable"):
+        if rec.reward_kind in ("non_finite", "unparseable", "invalid_bool"):
             continue
-        value: Any
-        if rec.reward_kind == "dict":
-            value = rec.reward_keys
-        elif rec.reward_numeric is not None:
-            value = rec.reward_numeric
-        else:
-            value = rec.reward_raw
-        groups[rec.prompt_id].append(value)
+        groups[rec.prompt_id].append(canonical_reward_token(rec.reward_raw))
     return groups
 
 
@@ -312,12 +346,12 @@ def _check_rl004(records: list[RewardRecord], train: TrainConfig | None) -> list
 
 
 def _check_rl005(records: list[RewardRecord]) -> list[RLFinding]:
-    seen: dict[tuple[str, str], list[tuple[str, Any]]] = defaultdict(list)
+    seen: dict[tuple[str, str], list[tuple[str, str]]] = defaultdict(list)
     for rec in records:
         if not rec.output_hash:
             continue
         key = (rec.prompt_id, rec.output_hash)
-        seen[key].append((rec.sample_id, rec.reward_raw))
+        seen[key].append((rec.sample_id, canonical_reward_token(rec.reward_raw)))
     findings: list[RLFinding] = []
     for (prompt, ohash), entries in seen.items():
         rewards = {entry[1] for entry in entries}
@@ -337,6 +371,29 @@ def _check_rl005(records: list[RewardRecord]) -> list[RLFinding]:
 _TOOL_ID_RE = re.compile(r"^call_\d+$", re.IGNORECASE)
 
 
+def _step_logprobs(step: dict[str, Any]) -> Any:
+    metrics = step.get("metrics")
+    if isinstance(metrics, dict) and metrics.get("logprobs") is not None:
+        return metrics.get("logprobs")
+    if step.get("logprobs") is not None:
+        return step.get("logprobs")
+    return step.get("sampling_logprobs")
+
+
+def _openai_style_call(call: dict[str, Any]) -> bool:
+    if isinstance(call.get("function"), dict):
+        return True
+    if call.get("type") == "function" and isinstance(call.get("function"), dict):
+        return True
+    return False
+
+
+def _arguments_field(call: dict[str, Any]) -> Any:
+    if isinstance(call.get("function"), dict) and "arguments" in call["function"]:
+        return call["function"].get("arguments")
+    return call.get("arguments")
+
+
 def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
     findings: list[RLFinding] = []
     payload = traj.payload
@@ -345,6 +402,16 @@ def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
     for step in steps:
         if not isinstance(step, dict):
             continue
+        if traj.requires_logprobs and step.get("source") in ("agent", "assistant"):
+            if _step_logprobs(step) is None:
+                findings.append(
+                    _finding(
+                        "006",
+                        severity="WARNING",
+                        source=traj.path,
+                        message="Missing sampling logprobs on assistant step when training requires on-policy logprobs",
+                    )
+                )
         tool_calls = step.get("tool_calls")
         if not isinstance(tool_calls, list):
             continue
@@ -354,17 +421,33 @@ def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
             call_id = call.get("id") or call.get("tool_call_id")
             if isinstance(call_id, str) and _TOOL_ID_RE.match(call_id):
                 seen_ids[call_id] = seen_ids.get(call_id, 0) + 1
-            arguments = call.get("arguments")
-            if arguments is not None and not isinstance(arguments, str):
-                findings.append(
-                    _finding(
-                        "006",
-                        severity="ERROR",
-                        source=traj.path,
-                        message="Tool-call arguments must be a JSON string when present",
-                        evidence=str(arguments)[:200],
+            arguments = _arguments_field(call)
+            if arguments is None:
+                continue
+            if _openai_style_call(call) or isinstance(call.get("function"), dict):
+                if not isinstance(arguments, str):
+                    findings.append(
+                        _finding(
+                            "006",
+                            severity="ERROR",
+                            source=traj.path,
+                            message="OpenAI-style tool-call arguments must be a JSON string",
+                            evidence=str(arguments)[:200],
+                        )
                     )
-                )
+                elif arguments.strip():
+                    try:
+                        json.loads(arguments)
+                    except json.JSONDecodeError:
+                        findings.append(
+                            _finding(
+                                "006",
+                                severity="ERROR",
+                                source=traj.path,
+                                message="OpenAI-style tool-call arguments string is not valid JSON",
+                                evidence=arguments[:200],
+                            )
+                        )
             elif isinstance(arguments, str) and arguments.strip():
                 try:
                     json.loads(arguments)
@@ -378,16 +461,6 @@ def _audit_trajectory_rl006(traj: TrajectoryRecord) -> list[RLFinding]:
                             evidence=arguments[:200],
                         )
                     )
-        if traj.requires_logprobs and step.get("source") in ("agent", "assistant"):
-            if step.get("logprobs") is None and not step.get("sampling_logprobs"):
-                findings.append(
-                    _finding(
-                        "006",
-                        severity="WARNING",
-                        source=traj.path,
-                        message="Missing sampling logprobs on assistant step when training requires on-policy logprobs",
-                    )
-                )
     for call_id, count in seen_ids.items():
         if count > 1:
             findings.append(
@@ -418,11 +491,40 @@ def _check_rl007(trajectories: list[TrajectoryRecord]) -> list[RLFinding]:
     return findings
 
 
-def _subagent_ids_from_steps(steps: list[Any]) -> set[str]:
+def _is_atif_v2_schema(schema_version: Any) -> bool:
+    text = str(schema_version or "")
+    upper = text.upper()
+    if upper.startswith("ATIF-V2"):
+        return True
+    return text.startswith("2")
+
+
+def _trajectory_ref_ids(payload: dict[str, Any], steps: list[Any]) -> set[str]:
     refs: set[str] = set()
     for step in steps:
         if not isinstance(step, dict):
             continue
+        canonical = step.get("canonical")
+        if isinstance(canonical, dict):
+            subagent = canonical.get("subagent")
+            if isinstance(subagent, dict):
+                tid = subagent.get("trajectory_id")
+                if tid:
+                    refs.add(str(tid))
+        observation = step.get("observation")
+        if isinstance(observation, dict):
+            results = observation.get("results")
+            if isinstance(results, list):
+                for result in results:
+                    if not isinstance(result, dict):
+                        continue
+                    sub_refs = result.get("subagent_trajectory_ref")
+                    if isinstance(sub_refs, list):
+                        for item in sub_refs:
+                            if isinstance(item, dict) and item.get("trajectory_id"):
+                                refs.add(str(item["trajectory_id"]))
+                    elif isinstance(sub_refs, dict) and sub_refs.get("trajectory_id"):
+                        refs.add(str(sub_refs["trajectory_id"]))
         for key in ("subagent_id", "delegate_id", "subtask_id"):
             value = step.get(key)
             if value:
@@ -431,6 +533,29 @@ def _subagent_ids_from_steps(steps: list[Any]) -> set[str]:
         if isinstance(meta, dict) and meta.get("delegation"):
             refs.add(str(meta["delegation"]))
     return refs
+
+
+def _present_subagent_trajectory_ids(payload: dict[str, Any], steps: list[Any]) -> set[str]:
+    present: set[str] = set()
+    subagents = payload.get("subagent_trajectories")
+    if isinstance(subagents, dict):
+        present.update(str(key) for key in subagents.keys())
+    elif isinstance(subagents, list):
+        for item in subagents:
+            if isinstance(item, dict):
+                for key in ("trajectory_id", "id"):
+                    if item.get(key):
+                        present.add(str(item[key]))
+            elif item:
+                present.add(str(item))
+    for step in steps:
+        if not isinstance(step, dict):
+            continue
+        if step.get("source") == "subagent":
+            for key in ("trajectory_id", "subagent_id", "agent_id"):
+                if step.get(key):
+                    present.add(str(step[key]))
+    return present
 
 
 def _check_rl008(trajectories: list[TrajectoryRecord], records: list[RewardRecord]) -> list[RLFinding]:
@@ -465,15 +590,13 @@ def _check_rl008(trajectories: list[TrajectoryRecord], records: list[RewardRecor
                 )
             )
         steps = traj.payload.get("steps") if isinstance(traj.payload.get("steps"), list) else []
-        referenced = _subagent_ids_from_steps(steps)
-        present_subagents = {
-            str(step.get("subagent_id") or step.get("agent_id") or "")
-            for step in steps
-            if isinstance(step, dict) and step.get("source") == "subagent"
-        }
-        present_subagents.discard("")
+        referenced = _trajectory_ref_ids(traj.payload, steps)
+        present_subagents = _present_subagent_trajectory_ids(traj.payload, steps)
         missing = referenced - present_subagents
-        if missing and str(traj.payload.get("schema_version", "")).startswith("2"):
+        if missing and (
+            _is_atif_v2_schema(traj.payload.get("schema_version"))
+            or referenced
+        ):
             findings.append(
                 _finding(
                     "008",

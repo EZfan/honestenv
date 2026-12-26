@@ -78,7 +78,7 @@ class RlGateTests(unittest.TestCase):
     def test_swebench_adapter(self):
         report = run_rl_gate(FIXTURES / "swebench", adapter="swebench")
         self.assertGreater(report.sample_count, 0)
-        self.assertTrue(any("SWB" in f.rule_id for f in report.findings))
+        self.assertTrue(any(f.rule_id == "SWB001" for f in report.findings))
 
     def test_rewards_rl002_schema_mismatch(self):
         report = run_rl_gate(FIXTURES / "rewards.jsonl", adapter="rewards")

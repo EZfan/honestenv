@@ -4,24 +4,24 @@ from __future__ import annotations
 
 import hashlib
 import json
-import math
 import re
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
-from ..trace_audit import (
-    _load_atif_document,
-    _read_text,
-    _reward_from_result,
-    discover_harbor_trials,
-)
-
+from ..trace_audit import _load_atif_document, _read_text, _reward_from_result, discover_harbor_trials
+from .reward_values import canonical_reward_token, reward_kind_and_numeric
 from .types import RewardRecord, TrajectoryRecord
 
 _TIMEOUT_RE = re.compile(
     r"(?i)(?:agent|verifier|environmentstart|trial)timeouterror|"
     r"(?:trial|agent|verifier)\s+timed\s+out\b|truncat",
 )
+
+_TRAJECTORY_NAMES = ("trajectory.json", "trajectory.atif.jsonl")
+
+
+class HarborTrialLoadError(ValueError):
+    """Corrupt or unreadable Harbor trial artifact."""
 
 
 def _trial_sample_id(trial_dir: Path) -> str:
@@ -43,65 +43,60 @@ def _prompt_id(result: dict[str, Any], trial_dir: Path) -> str:
 
 
 def _output_hash_from_trial(trial_dir: Path) -> str | None:
-    traj = trial_dir / "agent" / "trajectory.json"
-    if not traj.is_file():
+    parts: list[bytes] = []
+    agent_dir = trial_dir / "agent"
+    if not agent_dir.is_dir():
         return None
-    try:
-        raw = traj.read_bytes()
-    except OSError:
+    for name in _TRAJECTORY_NAMES:
+        path = agent_dir / name
+        if path.is_file():
+            try:
+                parts.append(path.read_bytes())
+            except OSError:
+                continue
+    if not parts:
         return None
-    return hashlib.sha256(raw).hexdigest()
+    digest = hashlib.sha256()
+    for blob in sorted(parts, key=len):
+        digest.update(blob)
+    return digest.hexdigest()
 
 
-def _reward_kind_and_numeric(raw: Any) -> tuple[str, float | None, tuple[str, ...] | None]:
-    if raw is None:
-        return "none", None, None
-    if isinstance(raw, bool):
-        return "bool", None, None
-    if type(raw) is int:
-        if not math.isfinite(float(raw)):
-            return "non_finite", None, None
-        return "int", float(raw), None
-    if type(raw) is float:
-        if not math.isfinite(raw):
-            return "non_finite", None, None
-        return "float", raw, None
-    if isinstance(raw, str):
-        stripped = raw.strip().lower()
-        if stripped in ("nan", "+inf", "-inf", "inf", "infinity"):
-            return "non_finite", None, None
-        try:
-            value = float(stripped)
-        except ValueError:
-            return "unparseable", None, None
-        if not math.isfinite(value):
-            return "non_finite", None, None
-        return "float", value, None
-    if isinstance(raw, dict):
-        keys = tuple(sorted(str(k) for k in raw.keys()))
-        numeric: float | None = None
-        if "reward" in raw:
-            _, numeric, _ = _reward_kind_and_numeric(raw.get("reward"))
-        elif "score" in raw:
-            _, numeric, _ = _reward_kind_and_numeric(raw.get("score"))
-        return "dict", numeric, keys
-    return "other", None, None
-
-
-def _read_verifier_reward_struct(trial_dir: Path) -> tuple[Any, str | None]:
+def _read_verifier_reward_both(trial_dir: Path) -> tuple[Any | None, Any | None, str | None, str | None]:
     verifier = trial_dir / "verifier"
     if not verifier.is_dir():
-        return None, None
-    json_path = verifier / "reward.json"
-    if json_path.is_file():
+        return None, None, None, None
+    txt_raw: Any | None = None
+    json_raw: Any | None = None
+    txt_path: str | None = None
+    json_path: str | None = None
+    json_file = verifier / "reward.json"
+    if json_file.is_file():
+        json_path = str(json_file)
         try:
-            return json.loads(json_path.read_text(encoding="utf-8")), str(json_path)
+            json_raw = json.loads(json_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
-            return "UNPARSEABLE", str(json_path)
-    txt_path = verifier / "reward.txt"
-    if txt_path.is_file():
-        return txt_path.read_text(encoding="utf-8"), str(txt_path)
-    return None, None
+            json_raw = "UNPARSEABLE"
+    txt_file = verifier / "reward.txt"
+    if txt_file.is_file():
+        txt_path = str(txt_file)
+        try:
+            txt_raw = txt_file.read_text(encoding="utf-8")
+        except OSError:
+            txt_raw = "UNPARSEABLE"
+    return txt_raw, json_raw, txt_path, json_path
+
+
+def _pick_primary_reward(
+    txt_raw: Any | None,
+    json_raw: Any | None,
+    harbor_reward: float | None,
+) -> Any:
+    if json_raw is not None:
+        return json_raw
+    if txt_raw is not None:
+        return txt_raw
+    return harbor_reward
 
 
 def _signals_from_logs(trial_dir: Path, result: dict[str, Any]) -> tuple[bool, bool, bool]:
@@ -131,30 +126,70 @@ def _signals_from_logs(trial_dir: Path, result: dict[str, Any]) -> tuple[bool, b
     return truncated, timed_out, unsubmitted
 
 
-def iter_harbor_records(path: Path) -> tuple[list[RewardRecord], list[TrajectoryRecord]]:
+def _load_trajectory_documents(trial_dir: Path, sample: str) -> tuple[list[dict[str, Any]], list[str]]:
+    documents: list[dict[str, Any]] = []
+    errors: list[str] = []
+    agent_dir = trial_dir / "agent"
+    if not agent_dir.is_dir():
+        return documents, errors
+    for name in _TRAJECTORY_NAMES:
+        path = agent_dir / name
+        if not path.is_file():
+            continue
+        docs = _load_atif_document(path)
+        if not docs:
+            try:
+                body = path.read_text(encoding="utf-8").strip()
+            except OSError as exc:
+                errors.append(f"{path}: {exc}")
+                continue
+            if body:
+                errors.append(f"{path}: corrupt or unrecognized ATIF trajectory")
+            continue
+        documents.extend(docs)
+    return documents, errors
+
+
+def iter_harbor_records(
+    path: Path,
+) -> tuple[list[RewardRecord], list[TrajectoryRecord], list[tuple[str, str, str]]]:
+    """Return rewards, trajectories, and load errors as (trial_id, path, message)."""
     trials = discover_harbor_trials(path)
     rewards: list[RewardRecord] = []
     trajectories: list[TrajectoryRecord] = []
+    load_errors: list[tuple[str, str, str]] = []
     for trial_dir in trials:
-        result_path = trial_dir / "result.json"
-        try:
-            result = json.loads(result_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if not isinstance(result, dict):
-            result = {}
-        prompt = _prompt_id(result, trial_dir)
+        trial_dir = trial_dir.resolve()
         sample = _trial_sample_id(trial_dir)
+        result_path = trial_dir / "result.json"
+        result: dict[str, Any] = {}
+        if result_path.is_file():
+            try:
+                parsed = json.loads(result_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as exc:
+                load_errors.append((sample, str(result_path), f"corrupt result.json: {exc}"))
+            else:
+                if isinstance(parsed, dict):
+                    result = parsed
+                else:
+                    load_errors.append((sample, str(result_path), "result.json must be a JSON object"))
+        prompt = _prompt_id(result, trial_dir)
         harbor_reward, reward_valid = _reward_from_result(result)
-        verifier_raw, verifier_path = _read_verifier_reward_struct(trial_dir)
-        raw: Any = verifier_raw if verifier_raw is not None else harbor_reward
-        if verifier_raw is None and harbor_reward is not None:
-            raw = harbor_reward
-        kind, numeric, keys = _reward_kind_and_numeric(raw)
-        if kind == "unparseable" or raw == "UNPARSEABLE":
-            kind = "unparseable"
+        txt_raw, json_raw, txt_path, json_path = _read_verifier_reward_both(trial_dir)
+        raw = _pick_primary_reward(txt_raw, json_raw, harbor_reward)
+        kind, numeric, keys = reward_kind_and_numeric(raw)
         truncated, timed_out, unsubmitted = _signals_from_logs(trial_dir, result)
         source = str(trial_dir)
+        extra: dict[str, Any] = {}
+        if txt_path:
+            extra["reward_txt_path"] = txt_path
+            extra["reward_txt_raw"] = txt_raw
+        if json_path:
+            extra["reward_json_path"] = json_path
+            extra["reward_json_raw"] = json_raw
+        if txt_raw is not None and json_raw is not None:
+            if canonical_reward_token(txt_raw) != canonical_reward_token(json_raw):
+                extra["reward_txt_json_mismatch"] = True
         rewards.append(
             RewardRecord(
                 source=source,
@@ -162,7 +197,7 @@ def iter_harbor_records(path: Path) -> tuple[list[RewardRecord], list[Trajectory
                 prompt_id=prompt,
                 sample_id=sample,
                 reward_raw=raw,
-                reward_numeric=numeric if kind != "non_finite" else numeric,
+                reward_numeric=numeric,
                 reward_keys=keys,
                 reward_kind=kind,
                 truncated=truncated,
@@ -170,34 +205,35 @@ def iter_harbor_records(path: Path) -> tuple[list[RewardRecord], list[Trajectory
                 unsubmitted=unsubmitted,
                 reward_valid=result.get("reward_valid") if isinstance(result.get("reward_valid"), bool) else reward_valid,
                 output_hash=_output_hash_from_trial(trial_dir),
-                extra={"verifier_path": verifier_path} if verifier_path else {},
+                extra=extra,
             )
         )
-        traj_path = trial_dir / "agent" / "trajectory.json"
-        if traj_path.is_file():
-            for doc in _load_atif_document(traj_path):
-                meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
-                agent = doc.get("agent") if isinstance(doc.get("agent"), dict) else {}
-                eos = meta.get("eos_token") or agent.get("eos_token")
-                turn_end = meta.get("chat_template_turn_end") or meta.get("turn_end_token")
-                trainable = meta.get("trainable_assistant_tokens")
-                if trainable is None and isinstance(meta.get("training"), dict):
-                    trainable = meta["training"].get("trainable_assistant_tokens")
-                trajectories.append(
-                    TrajectoryRecord(
-                        source=source,
-                        adapter="harbor",
-                        trial_id=sample,
-                        path=str(traj_path),
-                        payload=doc,
-                        tokenizer_eos=str(eos) if eos else None,
-                        chat_turn_end=str(turn_end) if turn_end else None,
-                        requires_logprobs=bool(meta.get("requires_logprobs") or meta.get("on_policy_logprobs")),
-                        trainable_assistant_tokens=int(trainable) if trainable is not None else None,
-                        reward_valid=result.get("reward_valid") if isinstance(result.get("reward_valid"), bool) else None,
-                    )
+        docs, traj_errors = _load_trajectory_documents(trial_dir, sample)
+        for message in traj_errors:
+            load_errors.append((sample, str(trial_dir / "agent"), message))
+        for doc in docs:
+            meta = doc.get("metadata") if isinstance(doc.get("metadata"), dict) else {}
+            agent = doc.get("agent") if isinstance(doc.get("agent"), dict) else {}
+            eos = meta.get("eos_token") or agent.get("eos_token")
+            turn_end = meta.get("chat_template_turn_end") or meta.get("turn_end_token")
+            trainable = meta.get("trainable_assistant_tokens")
+            if trainable is None and isinstance(meta.get("training"), dict):
+                trainable = meta["training"].get("trainable_assistant_tokens")
+            trajectories.append(
+                TrajectoryRecord(
+                    source=source,
+                    adapter="harbor",
+                    trial_id=sample,
+                    path=str(trial_dir / "agent"),
+                    payload=doc,
+                    tokenizer_eos=str(eos) if eos else None,
+                    chat_turn_end=str(turn_end) if turn_end else None,
+                    requires_logprobs=bool(meta.get("requires_logprobs") or meta.get("on_policy_logprobs")),
+                    trainable_assistant_tokens=int(trainable) if trainable is not None else None,
+                    reward_valid=result.get("reward_valid") if isinstance(result.get("reward_valid"), bool) else None,
                 )
-    return rewards, trajectories
+            )
+    return rewards, trajectories, load_errors
 
 
 def looks_like_harbor(path: Path) -> bool:

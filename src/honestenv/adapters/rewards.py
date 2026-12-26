@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Iterator
 
-from .harbor import _reward_kind_and_numeric
+from .reward_values import reward_kind_and_numeric
 from .types import RewardRecord
 
 
@@ -16,7 +16,7 @@ def _record_from_obj(obj: dict[str, Any], *, source: str, line: int | None) -> R
     if not prompt or not sample:
         return None
     raw = obj.get("reward", obj.get("score", obj.get("rewards")))
-    kind, numeric, keys = _reward_kind_and_numeric(raw)
+    kind, numeric, keys = reward_kind_and_numeric(raw)
     return RewardRecord(
         source=f"{source}:{line}" if line is not None else source,
         adapter="rewards",

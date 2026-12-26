@@ -525,15 +525,17 @@ def run() -> int:
             except ValueError as exc:
                 print(f"honestenv rl-gate: {exc}", file=sys.stderr)
                 return 2
-            print(render_rl_gate_summary(report), end="")
+            if args.format == "markdown":
+                rendered = render_rl_gate_markdown(report)
+            elif args.format == "json":
+                rendered = json.dumps(report.as_dict(), indent=2) + "\n"
+            else:
+                rendered = json.dumps(build_rl_gate_sarif(report), indent=2) + "\n"
             if args.out is not None:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
-                if args.format == "markdown":
-                    args.out.write_text(render_rl_gate_markdown(report), encoding="utf-8")
-                elif args.format == "json":
-                    args.out.write_text(json.dumps(report.as_dict(), indent=2) + "\n", encoding="utf-8")
-                else:
-                    args.out.write_text(json.dumps(build_rl_gate_sarif(report), indent=2) + "\n", encoding="utf-8")
+                args.out.write_text(rendered, encoding="utf-8")
+            else:
+                print(rendered, end="")
             return rl_gate_exit_code(report, strict=args.strict)
 
         if args.command == "stress":

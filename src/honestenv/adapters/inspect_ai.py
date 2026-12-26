@@ -8,7 +8,9 @@ import zipfile
 from pathlib import Path
 from typing import Any, Iterator
 
-from .harbor import _reward_kind_and_numeric
+import zlib
+
+from .reward_values import reward_kind_and_numeric
 from .types import RewardRecord
 
 LOG_SCHEMA_VERSION = 2
@@ -29,6 +31,8 @@ def _read_zip_json(zf: zipfile.ZipFile, name: str) -> Any:
             raw = handle.read()
     except KeyError as exc:
         raise InspectEvalError(f"missing required zip member {name}") from exc
+    except (zipfile.BadZipFile, zlib.error, EOFError, OSError) as exc:
+        raise InspectEvalError(f"corrupt zip member {name}: {exc}") from exc
     try:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -52,7 +56,7 @@ def _sample_from_dict(data: dict[str, Any], *, source: str) -> RewardRecord:
     prompt_id = str(data.get("metadata", {}).get("prompt_id") or sample_id)
     scores = data.get("scores")
     raw = _score_value(scores)
-    kind, numeric, keys = _reward_kind_and_numeric(raw)
+    kind, numeric, keys = reward_kind_and_numeric(raw)
     limits = data.get("limits") or []
     truncated = any(
         isinstance(item, dict) and str(item.get("type", "")).lower() in ("max_tokens", "truncation")
