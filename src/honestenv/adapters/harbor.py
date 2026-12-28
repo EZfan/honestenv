@@ -185,6 +185,33 @@ def iter_harbor_records(
         if txt_raw is not None and json_raw is not None:
             if not verifier_txt_json_equivalent(txt_raw, json_raw):
                 extra["reward_txt_json_mismatch"] = True
+        verifier_dir = trial_dir / "verifier"
+        if verifier_dir.is_dir() and verifier_dir.is_symlink():
+            extra["reward_path_is_directory"] = True
+        for reward_path in (verifier_dir / "reward.txt", verifier_dir / "reward.json"):
+            if reward_path.exists() and reward_path.is_dir():
+                extra["reward_path_is_directory"] = True
+        agent_result = result.get("agent_result")
+        if isinstance(agent_result, dict) and isinstance(agent_result.get("trace_ok"), bool):
+            extra["trace_ok"] = agent_result["trace_ok"]
+        verifier_result = result.get("verifier_result")
+        if isinstance(verifier_result, dict):
+            if verifier_result.get("coerced_reward_zero") is True:
+                extra["coerced_reward_zero"] = True
+            if verifier_result.get("mask_sample") is True:
+                extra["mask_sample"] = True
+            if verifier_result.get("dropped") is True:
+                extra["dropped"] = True
+            if verifier_result.get("verifier_timeout_exclusion") is True:
+                extra["verifier_timeout_exclusion"] = True
+        log_parts: list[str] = [_read_text(trial_dir / "trial.log")]
+        if verifier_dir.is_dir():
+            for path in sorted(verifier_dir.glob("*.txt")) + sorted(verifier_dir.glob("*.log")):
+                if path.is_file():
+                    log_parts.append(_read_text(path))
+        combined_log = "\n".join(part for part in log_parts if part)
+        if combined_log.strip():
+            extra["log_snippet"] = combined_log[:2000]
         rewards.append(
             RewardRecord(
                 source=source,

@@ -140,6 +140,29 @@ def iter_jsonl_rollout_records(
         reward_valid = sidecar.get("reward_valid")
         if not isinstance(reward_valid, bool) and raw_reward is not None:
             reward_valid = True
+        extra: dict[str, Any] = {"line": lineno}
+        for key in (
+            "mask_sample",
+            "dropped",
+            "coerced_reward_zero",
+            "verifier_timeout_exclusion",
+            "reward_path_is_directory",
+        ):
+            if key in record:
+                extra[key] = bool(record.get(key))
+        trace_ok = record.get("trace_ok")
+        trace = record.get("trace")
+        if isinstance(trace, dict) and isinstance(trace.get("ok"), bool):
+            trace_ok = trace.get("ok")
+        if isinstance(trace_ok, bool):
+            extra["trace_ok"] = trace_ok
+        log_snippet = record.get("log") or record.get("verifier_log") or record.get("stderr")
+        if isinstance(log_snippet, str) and log_snippet.strip():
+            extra["log_snippet"] = log_snippet[:2000]
+        if record.get("coerced_reward_zero") and numeric not in (None, 0.0):
+            numeric = 0.0
+            kind = "float"
+            raw_reward = 0.0
         rewards.append(
             RewardRecord(
                 source=f"{path}:{lineno}",
@@ -153,7 +176,7 @@ def iter_jsonl_rollout_records(
                 reward_valid=reward_valid if isinstance(reward_valid, bool) else None,
                 truncated=bool(record.get("truncated")),
                 timed_out=bool(record.get("timed_out") or record.get("timeout")),
-                extra={"line": lineno},
+                extra=extra,
             )
         )
         trajectories.append(

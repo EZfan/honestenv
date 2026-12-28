@@ -20,9 +20,16 @@ from .adapters.mini_swe_agent import MiniSWETrajectoryError, iter_mini_swe_recor
 from .adapters.rewards import iter_rewards_file, looks_like_rewards
 from .adapters.swebench import iter_swebench_records, looks_like_swebench
 from .adapters.types import RewardRecord, TrajectoryRecord
+from .adapters.verifiers import iter_verifiers_records, looks_like_verifiers
+from .reward_validity import (
+    agent_inducible_exclusion_inflation,
+    build_ledger,
+    compute_denominator_drift,
+    ledger_as_dict,
+)
 from .train_config import TrainConfig, load_train_config
 
-AdapterName = Literal["auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl"]
+AdapterName = Literal["auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl", "verifiers"]
 FormatName = Literal["json", "markdown", "sarif"]
 
 _RULE_PREFIX = "RL"
@@ -46,6 +53,8 @@ class RLGateReport:
     adapter: str
     findings: list[RLFinding] = field(default_factory=list)
     sample_count: int = 0
+    reward_validity_ledger: dict[str, Any] = field(default_factory=dict)
+    denominator_drift: dict[str, Any] = field(default_factory=dict)
 
     def summary(self) -> dict[str, int]:
         errors = sum(1 for f in self.findings if f.severity == "ERROR")
@@ -53,7 +62,7 @@ class RLGateReport:
         return {"errors": errors, "warnings": warnings, "total": len(self.findings)}
 
     def as_dict(self) -> dict[str, Any]:
-        return {
+        payload: dict[str, Any] = {
             "version": __version__,
             "path": self.path,
             "adapter": self.adapter,
@@ -61,6 +70,11 @@ class RLGateReport:
             "summary": self.summary(),
             "findings": [item.as_dict() for item in self.findings],
         }
+        if self.reward_validity_ledger:
+            payload["reward_validity_ledger"] = self.reward_validity_ledger
+        if self.denominator_drift:
+            payload["denominator_drift"] = self.denominator_drift
+        return payload
 
 
 class RLGateInputError(ValueError):
@@ -100,6 +114,8 @@ def _detect_adapter(path: Path, adapter: AdapterName) -> AdapterName:
         return "swebench"
     if looks_like_mini_swe_agent(path):
         return "mini-swe-agent"
+    if looks_like_verifiers(path):
+        return "verifiers"
     if looks_like_jsonl_rollout(path):
         return "jsonl"
     if looks_like_rewards(path):
@@ -177,6 +193,20 @@ def _load_inputs(
     elif resolved == "jsonl":
         try:
             rewards, trajectories, line_errors = iter_jsonl_rollout_records(path)
+        except JsonlRolloutError as exc:
+            raise RLGateInputError(str(exc)) from exc
+        for item in line_errors:
+            extra_findings.append(
+                _finding(
+                    "CORRUPT",
+                    severity="ERROR",
+                    source=item.path,
+                    message=item.message,
+                )
+            )
+    elif resolved == "verifiers":
+        try:
+            rewards, trajectories, line_errors = iter_verifiers_records(path)
         except JsonlRolloutError as exc:
             raise RLGateInputError(str(exc)) from exc
         for item in line_errors:
@@ -671,6 +701,58 @@ def _check_rl008(trajectories: list[TrajectoryRecord], records: list[RewardRecor
     return findings
 
 
+_DRIFT_WARN_THRESHOLD = 0.05
+_DRIFT_ERROR_THRESHOLD = 0.15
+
+
+def _check_rl009(
+    entries: list,
+    drift: dict[str, Any],
+    *,
+    strict: bool,
+) -> list[RLFinding]:
+    findings: list[RLFinding] = []
+    denominator = drift.get("denominator_drift")
+    if isinstance(denominator, (int, float)) and math.isfinite(denominator):
+        magnitude = abs(float(denominator))
+        if magnitude >= _DRIFT_ERROR_THRESHOLD:
+            severity = "ERROR"
+        elif magnitude >= _DRIFT_WARN_THRESHOLD:
+            severity = "WARNING" if not strict else "ERROR"
+        else:
+            severity = None
+        if severity:
+            findings.append(
+                _finding(
+                    "009",
+                    severity=severity,
+                    source="aggregate",
+                    message=(
+                        f"Reward mean denominator drift {denominator:.4f} "
+                        f"(framework={drift.get('framework_reported_mean')}, "
+                        f"full={drift.get('full_denominator_mean')})"
+                    ),
+                    evidence=json.dumps(drift.get("counts") or {}),
+                )
+            )
+    inflated, stats = agent_inducible_exclusion_inflation(entries)
+    if inflated:
+        severity = "ERROR" if strict else "WARNING"
+        findings.append(
+            _finding(
+                "009",
+                severity=severity,
+                source="aggregate",
+                message=(
+                    "Agent-inducible exclusions inflate the training denominator "
+                    f"({stats['agent_inducible']}/{stats['total']} samples, ratio={stats['ratio']:.3f})"
+                ),
+                evidence=json.dumps(stats),
+            )
+        )
+    return findings
+
+
 def run_rl_gate(
     path: Path,
     *,
@@ -709,6 +791,9 @@ def run_rl_gate(
         findings.extend(_audit_trajectory_rl006(traj))
     findings.extend(_check_rl007(trajectories))
     findings.extend(_check_rl008(trajectories, rewards))
+    ledger_entries, ledger_counts = build_ledger(rewards)
+    drift_payload = compute_denominator_drift(ledger_entries, rewards)
+    findings.extend(_check_rl009(ledger_entries, drift_payload, strict=strict))
     # dedupe
     deduped: list[RLFinding] = []
     seen: set[tuple] = set()
@@ -718,7 +803,14 @@ def run_rl_gate(
             continue
         seen.add(key)
         deduped.append(item)
-    return RLGateReport(path=str(path), adapter=resolved, findings=deduped, sample_count=len(rewards))
+    return RLGateReport(
+        path=str(path),
+        adapter=resolved,
+        findings=deduped,
+        sample_count=len(rewards),
+        reward_validity_ledger=ledger_as_dict(ledger_entries, ledger_counts),
+        denominator_drift=drift_payload,
+    )
 
 
 def rl_gate_exit_code(report: RLGateReport, *, strict: bool = False) -> int:
@@ -732,6 +824,23 @@ def rl_gate_exit_code(report: RLGateReport, *, strict: bool = False) -> int:
     return 0
 
 
+def _drift_markdown_lines(drift: dict[str, Any]) -> list[str]:
+    if not drift:
+        return []
+    lines = [
+        "",
+        "## Denominator drift",
+        "",
+        f"- Framework mean: **{drift.get('framework_reported_mean')}**",
+        f"- Full denominator mean: **{drift.get('full_denominator_mean')}**",
+        f"- Drift: **{drift.get('denominator_drift')}**",
+    ]
+    counts = drift.get("counts")
+    if isinstance(counts, dict):
+        lines.append(f"- Counts: `{counts}`")
+    return lines
+
+
 def render_rl_gate_markdown(report: RLGateReport) -> str:
     summary = report.summary()
     lines = [
@@ -741,10 +850,18 @@ def render_rl_gate_markdown(report: RLGateReport) -> str:
         f"- Adapter: `{report.adapter}`",
         f"- Samples: **{report.sample_count}**",
         f"- Findings: **{summary['total']}** ({summary['errors']} errors, {summary['warnings']} warnings)",
+    ]
+    if report.reward_validity_ledger:
+        counts = report.reward_validity_ledger.get("counts") or {}
+        lines.append(f"- Reward validity counts: `{counts}`")
+    lines.extend(_drift_markdown_lines(report.denominator_drift))
+    lines.extend(
+        [
         "",
         "| Severity | Rule | Source | Message |",
         "|---|---|---|---|",
     ]
+    )
     for item in report.findings:
         message = item.message.replace("|", "\\|")
         lines.append(f"| {item.severity} | `{item.rule_id}` | `{item.source}` | {message} |")
@@ -760,8 +877,18 @@ def render_rl_gate_summary(report: RLGateReport) -> str:
         f"honestenv rl-gate: {report.path}",
         f"adapter={report.adapter} samples={report.sample_count} "
         f"findings={summary['total']} ({summary['errors']} errors, {summary['warnings']} warnings)",
-        "",
     ]
+    if report.reward_validity_ledger:
+        lines.append(f"reward_validity_counts={report.reward_validity_ledger.get('counts')}")
+    drift = report.denominator_drift
+    if drift:
+        lines.append(
+            "denominator_drift="
+            f"{drift.get('denominator_drift')} "
+            f"(framework_mean={drift.get('framework_reported_mean')}, "
+            f"full_mean={drift.get('full_denominator_mean')})"
+        )
+    lines.append("")
     for item in report.findings:
         lines.append(f"[{item.severity}] {item.rule_id} source={item.source}")
         lines.append(f"  {item.message}")
@@ -790,7 +917,12 @@ def build_rl_gate_sarif(report: RLGateReport) -> dict[str, Any]:
                 "evidence": item.evidence,
             }
         )
-    return build_sarif_document(rows)
+    document = build_sarif_document(rows)
+    if report.denominator_drift:
+        document.setdefault("properties", {})["denominator_drift"] = report.denominator_drift
+    if report.reward_validity_ledger:
+        document.setdefault("properties", {})["reward_validity_ledger"] = report.reward_validity_ledger
+    return document
 
 
 def parse_and_load_train_config(

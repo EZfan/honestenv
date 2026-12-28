@@ -64,6 +64,22 @@ def _sample_from_dict(data: dict[str, Any], *, source: str) -> RewardRecord:
     )
     status = str(data.get("status") or "").lower()
     timed_out = "timeout" in status or truncated
+    extra: dict[str, Any] = {}
+    if scores is not None:
+        extra["scores"] = scores
+    error = data.get("error")
+    error_text = ""
+    if isinstance(error, dict):
+        error_text = str(error.get("message") or error.get("type") or error)
+    elif isinstance(error, str):
+        error_text = error
+    infra_markers = ("sampleerror", "model api", "rate limit", "connection", "max_tokens")
+    if any(marker in status for marker in infra_markers) or any(
+        marker in error_text.lower() for marker in infra_markers
+    ):
+        extra["inspect_infra_timeout"] = True
+        if error_text:
+            extra["log_snippet"] = error_text[:2000]
     return RewardRecord(
         source=source,
         adapter="inspect",
@@ -75,7 +91,7 @@ def _sample_from_dict(data: dict[str, Any], *, source: str) -> RewardRecord:
         reward_kind=kind,
         truncated=truncated,
         timed_out=timed_out,
-        extra={"scores": scores} if scores is not None else {},
+        extra=extra,
     )
 
 

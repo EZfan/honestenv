@@ -49,6 +49,30 @@ def emit_trace_annotations(report: dict) -> None:
         _emit(level, file=file_path, line=start_line, title=finding["rule_id"], message=message)
 
 
+def emit_rl_gate_annotations(report: dict) -> None:
+    findings = report.get("findings")
+    if not isinstance(findings, list):
+        return
+    base_path = str(report.get("path") or "rl-gate")
+    for item in findings:
+        if not isinstance(item, dict):
+            continue
+        severity = str(item.get("severity") or "").upper()
+        level = "error" if severity == "ERROR" else "warning"
+        rule_id = str(item.get("rule_id") or "RL")
+        source = str(item.get("source") or base_path)
+        message = format_annotation_message(
+            {
+                "rule_id": rule_id,
+                "message": item.get("message"),
+                "details": item.get("evidence"),
+                "evidence": item.get("evidence"),
+            }
+        )
+        file_path = source if "/" in source or source.endswith((".jsonl", ".eval", ".json")) else base_path
+        _emit(level, file=file_path, line=1, title=rule_id, message=message)
+
+
 def emit_check_annotations(reports: list[CheckReport]) -> None:
     for finding in check_report_findings(reports):
         level = "error" if finding["level"] == "error" else "warning"
