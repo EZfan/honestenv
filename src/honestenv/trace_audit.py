@@ -276,6 +276,19 @@ def _reward_from_result(result: dict[str, Any]) -> tuple[Any | None, bool]:
     return reward, valid
 
 
+def _resolve_trial_reward(result: dict[str, Any], trial_dir: Path) -> float | None:
+    reward, _ = _reward_from_result(result)
+    if isinstance(reward, bool):
+        return 1.0 if reward else 0.0
+    if type(reward) is int or (type(reward) is float and math.isfinite(reward)):
+        return float(reward)
+    for _relpath, content in _read_reward_files(trial_dir):
+        parsed = _parse_reward_value(content)
+        if parsed is not None:
+            return parsed
+    return None
+
+
 def _read_reward_files(trial_dir: Path) -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
     verifier = trial_dir / "verifier"
@@ -1073,7 +1086,7 @@ def audit_harbor_trial(trial_dir: Path, *, profile: TraceAuditProfile = "full") 
     task = _task_name(result, trial_dir)
     harness, verifier, _ = _collect_log_text(trial_dir)
     combined = f"{harness}\n{verifier}"
-    reward, _ = _reward_from_result(result)
+    reward = _resolve_trial_reward(result, trial_dir)
     findings: list[TraceFinding] = []
     agent_traj = trial_dir / "agent" / "trajectory.json"
     if profile == "trust-boundary":
