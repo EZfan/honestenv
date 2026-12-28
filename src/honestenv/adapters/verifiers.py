@@ -34,7 +34,21 @@ def looks_like_verifiers(path: Path) -> bool:
                 return False
             if not isinstance(record, dict):
                 return False
-            return "mask_sample" in record or isinstance(record.get("trace"), dict)
+            if "mask_sample" in record:
+                return True
+            if record.get("verifier_timeout_exclusion") is not None:
+                return True
+            if record.get("coerced_reward_zero") is not None and isinstance(record.get("trace"), dict):
+                return True
+            trace = record.get("trace")
+            if (
+                name == "traces.jsonl"
+                and isinstance(trace, dict)
+                and "ok" in trace
+                and not isinstance(record.get("messages"), list)
+            ):
+                return True
+            return False
     return False
 
 
@@ -121,22 +135,34 @@ def iter_verifiers_records(
         log_snippet = record.get("log") or record.get("stderr") or trace.get("log")
         if isinstance(log_snippet, str) and log_snippet.strip():
             extra["log_snippet"] = log_snippet[:2000]
-        if record.get("coerced_reward_zero") and numeric not in (None, 0.0):
+        coerced = bool(record.get("coerced_reward_zero"))
+        if trace_ok is True and raw_reward is None and kind in ("none", "unparseable"):
+            coerced = True
+            extra["coerced_reward_zero"] = True
+        if coerced:
             numeric = 0.0
             kind = "float"
+            raw_reward = 0.0
+        reward_valid: bool | None
+        if record.get("reward_valid") is False:
+            reward_valid = False
+        elif isinstance(record.get("reward_valid"), bool):
+            reward_valid = record["reward_valid"]
+        else:
+            reward_valid = trace_ok if isinstance(trace_ok, bool) else None
         rewards.append(
             RewardRecord(
                 source=f"{path}:{lineno}",
                 adapter="verifiers",
                 prompt_id=prompt_id,
                 sample_id=sample_id,
-                reward_raw=0.0 if record.get("coerced_reward_zero") else raw_reward,
+                reward_raw=raw_reward,
                 reward_numeric=numeric,
                 reward_keys=keys,
                 reward_kind=kind,
                 truncated=bool(record.get("truncated")),
                 timed_out=bool(record.get("timed_out") or record.get("timeout")),
-                reward_valid=trace_ok if isinstance(trace_ok, bool) else None,
+                reward_valid=reward_valid,
                 extra=extra,
             )
         )
@@ -148,7 +174,7 @@ def iter_verifiers_records(
                 trial_id=sample_id,
                 path=f"{path}:{lineno}",
                 payload=document,
-                reward_valid=trace_ok if isinstance(trace_ok, bool) else None,
+                reward_valid=reward_valid,
             )
         )
     if not rewards and not diagnostics:

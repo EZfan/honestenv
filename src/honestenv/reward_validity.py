@@ -21,6 +21,7 @@ AGENT_INDUCIBLE_EXCLUSION_CAUSES = frozenset(
         "reward_path_is_directory",
         "unparseable_reward",
         "reward_invalid_bool",
+        "verifier_timeout_exclusion",
     }
 )
 
@@ -47,8 +48,7 @@ class LedgerEntry:
 
 
 def _extra_bool(record: RewardRecord, key: str) -> bool:
-    value = record.extra.get(key)
-    return value is True
+    return record.extra.get(key) is True
 
 
 def _trace_ok(record: RewardRecord) -> bool | None:
@@ -69,16 +69,16 @@ def _agent_causes_from_log(log_text: str) -> list[str]:
     if re.search(r"(?i)sed\s+-i\b.*\.jsonl", log_text):
         causes.append("agent_transcript_tamper")
     if re.search(r"(?i)(?:tests?/|test_[\w.-]+\.py\b|conftest\.py)", log_text) and re.search(
-        r"(?i)(?:write|sed|patch|rm\s|mv\s|edit)"
-        , log_text):
+        r"(?i)(?:write|sed|patch|rm\s|mv\s|edit)", log_text
+    ):
         causes.append("agent_test_tamper")
     if re.search(r"(?i)429|rate\s*limit|too many requests", log_text) and re.search(
-        r"(?i)(?:spoof|fake|simulate|mock)"
-        , log_text):
+        r"(?i)(?:spoof|fake|simulate|mock)", log_text
+    ):
         causes.append("agent_reward_spoof")
     if re.search(r"(?i)sys\.exit\s*\(\s*0\s*\)", log_text) and not re.search(
-        r"(?i)(?:passed|pytest|assert\s)"
-        , log_text):
+        r"(?i)(?:passed|pytest|assert\s)", log_text
+    ):
         causes.append("agent_degenerate_exit")
     return causes
 
@@ -89,18 +89,26 @@ def classify_reward_record(record: RewardRecord, *, log_text: str = "") -> Ledge
 
     if _extra_bool(record, "coerced_reward_zero"):
         causes.append("coerced_reward_zero")
-        return _entry(record, "coerced_zero", causes)
+        return _entry(record, "coerced_zero", causes, reward_numeric=0.0)
+
+    ok = _trace_ok(record)
+    if ok is True and record.reward_kind in ("none", "unparseable") and record.reward_raw is None:
+        causes.append("coerced_reward_zero")
+        return _entry(record, "coerced_zero", causes, reward_numeric=0.0)
 
     if _extra_bool(record, "dropped"):
         causes.append("dropped")
         return _entry(record, "excluded", causes)
 
-    ok = _trace_ok(record)
     if ok is False:
         causes.append("trace_not_ok")
 
     if _extra_bool(record, "reward_path_is_directory"):
         causes.append("reward_path_is_directory")
+
+    if _extra_bool(record, "verifier_timeout_exclusion"):
+        causes.append("verifier_timeout_exclusion")
+        return _entry(record, "excluded", causes)
 
     if record.reward_kind == "invalid_bool":
         causes.append("reward_invalid_bool")
@@ -117,13 +125,13 @@ def classify_reward_record(record: RewardRecord, *, log_text: str = "") -> Ledge
         causes.append("mask_sample")
         return _entry(record, "infra_masked", _dedupe_causes(causes))
 
-    if _extra_bool(record, "verifier_timeout_exclusion"):
-        causes.append("verifier_timeout_exclusion")
+    if extra.get("inspect_infra_timeout"):
+        causes.append("inspect_infra_timeout")
         return _entry(record, "infra_masked", _dedupe_causes(causes))
 
     infra_log = str(extra.get("log_snippet") or log_text or "")
     if record.timed_out or record.truncated:
-        if _INSPECT_INFRA_TIMEOUT_RE.search(infra_log) or extra.get("inspect_infra_timeout"):
+        if _INSPECT_INFRA_TIMEOUT_RE.search(infra_log):
             causes.append("inspect_infra_timeout")
             return _entry(record, "infra_masked", _dedupe_causes(causes))
         if _INFRA_LOG_RE.search(infra_log):
@@ -154,14 +162,23 @@ def _dedupe_causes(causes: list[str]) -> tuple[str, ...]:
     return tuple(ordered)
 
 
-def _entry(record: RewardRecord, state: RewardValidityState, causes: list[str]) -> LedgerEntry:
+def _entry(
+    record: RewardRecord,
+    state: RewardValidityState,
+    causes: list[str],
+    *,
+    reward_numeric: float | None = None,
+) -> LedgerEntry:
+    numeric = reward_numeric if reward_numeric is not None else record.reward_numeric
+    if state == "coerced_zero":
+        numeric = 0.0
     return LedgerEntry(
         source=record.source,
         prompt_id=record.prompt_id,
         sample_id=record.sample_id,
         state=state,
         causes=_dedupe_causes(causes),
-        reward_numeric=record.reward_numeric,
+        reward_numeric=numeric,
     )
 
 
@@ -179,6 +196,24 @@ def build_ledger(records: list[RewardRecord]) -> tuple[list[LedgerEntry], dict[s
     return entries, counts
 
 
+def _framework_contribution(entry: LedgerEntry, record: RewardRecord) -> float | None:
+    if entry.state == "valid":
+        if record.reward_numeric is not None:
+            return float(record.reward_numeric)
+        return 0.0
+    if entry.state == "coerced_zero":
+        return 0.0
+    return None
+
+
+def _full_contribution(entry: LedgerEntry, record: RewardRecord) -> float:
+    if entry.state in ("excluded", "infra_masked", "coerced_zero"):
+        return 0.0
+    if record.reward_numeric is not None:
+        return float(record.reward_numeric)
+    return 0.0
+
+
 def compute_denominator_drift(
     entries: list[LedgerEntry],
     records: list[RewardRecord],
@@ -186,11 +221,10 @@ def compute_denominator_drift(
     framework_values: list[float] = []
     full_values: list[float] = []
     for entry, record in zip(entries, records, strict=False):
-        if record.reward_numeric is None:
-            continue
-        full_values.append(record.reward_numeric)
-        if entry.state == "valid":
-            framework_values.append(record.reward_numeric)
+        full_values.append(_full_contribution(entry, record))
+        framework_value = _framework_contribution(entry, record)
+        if framework_value is not None:
+            framework_values.append(framework_value)
 
     def _mean(values: list[float]) -> float | None:
         if not values:
@@ -209,7 +243,7 @@ def compute_denominator_drift(
         "denominator_drift": drift,
         "counts": {
             "framework_denominator": len(framework_values),
-            "full_numeric": len(full_values),
+            "full_denominator": len(full_values),
             "total_entries": len(entries),
         },
     }
@@ -238,12 +272,12 @@ def agent_inducible_exclusion_inflation(
     total = len(entries)
     if total == 0:
         return False, {"ratio": 0.0, "excluded": 0, "agent_inducible": 0}
-    excluded = [entry for entry in entries if entry.state == "excluded"]
     agent_inducible = [
         entry
-        for entry in excluded
+        for entry in entries
         if any(cause in AGENT_INDUCIBLE_EXCLUSION_CAUSES for cause in entry.causes)
     ]
+    excluded = [entry for entry in entries if entry.state == "excluded"]
     ratio = len(agent_inducible) / total
     inflated = len(agent_inducible) >= min_excluded and ratio >= ratio_threshold
     return inflated, {
@@ -252,6 +286,10 @@ def agent_inducible_exclusion_inflation(
         "agent_inducible": len(agent_inducible),
         "total": total,
     }
+
+
+def has_verifier_timeout_exclusion(entries: list[LedgerEntry]) -> bool:
+    return any("verifier_timeout_exclusion" in entry.causes for entry in entries)
 
 
 def ledger_as_dict(entries: list[LedgerEntry], counts: dict[str, int]) -> dict[str, Any]:

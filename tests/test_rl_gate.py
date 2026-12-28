@@ -52,6 +52,44 @@ class RlGateTests(unittest.TestCase):
         rules = {f.rule_id for f in report.findings}
         self.assertIn("RL008", rules)
 
+    def test_traces_jsonl_reward_valid_false_stays_jsonl_rl008(self):
+        from honestenv.adapters.verifiers import looks_like_verifiers
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "traces.jsonl"
+            line = {
+                "id": "rollout-1",
+                "messages": [{"role": "user", "content": "go"}],
+                "reward_valid": False,
+                "reward": 1.0,
+            }
+            path.write_text(json.dumps(line) + "\n", encoding="utf-8")
+            self.assertFalse(looks_like_verifiers(path))
+            report = run_rl_gate(path, adapter="auto")
+            self.assertTrue(any(f.rule_id == "RL008" for f in report.findings))
+
+    def test_verifier_timeout_exclusion_rl009_alert(self):
+        from honestenv.adapters.types import RewardRecord
+        from honestenv.reward_validity import build_ledger, compute_denominator_drift
+        from honestenv.rl_gate import _check_rl009
+
+        records = [
+            RewardRecord(
+                "s",
+                "test",
+                "p",
+                "1",
+                None,
+                reward_numeric=None,
+                reward_kind="none",
+                extra={"verifier_timeout_exclusion": True},
+            )
+        ]
+        entries, _ = build_ledger(records)
+        drift = compute_denominator_drift(entries, records)
+        findings = _check_rl009(entries, drift, strict=False)
+        self.assertTrue(any("Verifier-timeout" in f.message for f in findings))
+
     def test_inspect_v2_zip_fallback(self):
         records = read_inspect_eval(FIXTURES / "inspect_v2.eval")
         self.assertEqual(len(records), 2)

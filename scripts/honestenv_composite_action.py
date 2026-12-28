@@ -109,6 +109,26 @@ def supplemental_commands(*, sarif_path: Path | None, summary_path: Path) -> lis
     return [markdown]
 
 
+def _find_pr_comment_id(api_base: str, repo: str, pr_number: int, headers: dict[str, str], marker: str) -> int | None:
+    page = 1
+    while page <= 20:
+        list_url = f"{api_base}/repos/{repo}/issues/{pr_number}/comments?per_page=100&page={page}"
+        request = Request(list_url, headers=headers, method="GET")
+        with urlopen(request) as response:
+            comments = json.loads(response.read().decode("utf-8"))
+        if not isinstance(comments, list):
+            break
+        for comment in comments:
+            if isinstance(comment, dict) and marker in str(comment.get("body") or ""):
+                comment_id = comment.get("id")
+                if isinstance(comment_id, int):
+                    return comment_id
+        if len(comments) < 100:
+            break
+        page += 1
+    return None
+
+
 def post_pr_summary_comment(summary_path: Path) -> bool:
     if not is_true(env("GITHUB_ANNOTATIONS", "true")):
         return True
@@ -135,7 +155,17 @@ def post_pr_summary_comment(summary_path: Path) -> bool:
         "Content-Type": "application/json",
     }
     try:
-        request = Request(base, data=json.dumps({"body": body}).encode(), headers=headers, method="POST")
+        existing_id = _find_pr_comment_id(api, repo, int(pr_number), headers, COMMENT_MARKER)
+        if existing_id is not None:
+            update_url = f"{api}/repos/{repo}/issues/comments/{existing_id}"
+            request = Request(
+                update_url,
+                data=json.dumps({"body": body}).encode(),
+                headers=headers,
+                method="PATCH",
+            )
+        else:
+            request = Request(base, data=json.dumps({"body": body}).encode(), headers=headers, method="POST")
         with urlopen(request):
             return True
     except HTTPError as error:

@@ -159,6 +159,50 @@ class CompositeGitHubActionTests(unittest.TestCase):
         for cmd in calls:
             self.assertEqual(cmd[-1], str(ROOT.resolve()))
 
+    def test_pr_comment_updates_existing_when_marker_present(self):
+        module = load_runner()
+        summary = Path("/tmp/honestenv-ci-summary-sticky.md")
+        summary.write_text("# updated summary", encoding="utf-8")
+        event = {"pull_request": {"number": 42, "head": {"repo": {"fork": False}}}}
+        event_path = summary.with_suffix(".event.json")
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        env = {
+            "GITHUB_ANNOTATIONS": "true",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_EVENT_PATH": str(event_path),
+            "GH_TOKEN": "token",
+            "GITHUB_API_URL": "https://example.test",
+            "GITHUB_REPOSITORY": "org/repo",
+        }
+        calls: list[tuple[str, str]] = []
+
+        class FakeResponse:
+            def __init__(self, payload):
+                self._payload = payload
+
+            def read(self):
+                return json.dumps(self._payload).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(request):
+            calls.append((request.get_method(), request.full_url))
+            if request.get_method() == "GET":
+                return FakeResponse([{"id": 99, "body": f"{module.COMMENT_MARKER}\nold"}])
+            return FakeResponse({})
+
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(module, "urlopen", fake_urlopen):
+            self.assertTrue(module.post_pr_summary_comment(summary))
+        methods = [method for method, _url in calls]
+        self.assertIn("GET", methods)
+        self.assertIn("PATCH", methods)
+        patch_url = next(url for method, url in calls if method == "PATCH")
+        self.assertIn("/issues/comments/99", patch_url)
+
     def test_fork_pr_comment_403_is_graceful(self):
         module = load_runner()
         summary = Path("/tmp/honestenv-ci-summary-test.md")

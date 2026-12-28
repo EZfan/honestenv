@@ -73,13 +73,15 @@ def _sample_from_dict(data: dict[str, Any], *, source: str) -> RewardRecord:
         error_text = str(error.get("message") or error.get("type") or error)
     elif isinstance(error, str):
         error_text = error
+    if status == "timeout":
+        extra["inspect_infra_timeout"] = True
     infra_markers = ("sampleerror", "model api", "rate limit", "connection", "max_tokens")
     if any(marker in status for marker in infra_markers) or any(
         marker in error_text.lower() for marker in infra_markers
     ):
         extra["inspect_infra_timeout"] = True
-        if error_text:
-            extra["log_snippet"] = error_text[:2000]
+    if extra.get("inspect_infra_timeout") and error_text:
+        extra["log_snippet"] = error_text[:2000]
     return RewardRecord(
         source=source,
         adapter="inspect",

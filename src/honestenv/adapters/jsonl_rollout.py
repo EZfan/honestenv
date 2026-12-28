@@ -138,7 +138,11 @@ def iter_jsonl_rollout_records(
             raw_reward = record.get("reward", record.get("score", record.get("rewards")))
         kind, numeric, keys = reward_kind_and_numeric(raw_reward)
         reward_valid = sidecar.get("reward_valid")
-        if not isinstance(reward_valid, bool) and raw_reward is not None:
+        if record.get("reward_valid") is False:
+            reward_valid = False
+        elif isinstance(record.get("reward_valid"), bool):
+            reward_valid = record["reward_valid"]
+        elif not isinstance(reward_valid, bool) and raw_reward is not None:
             reward_valid = True
         extra: dict[str, Any] = {"line": lineno}
         for key in (
@@ -159,7 +163,13 @@ def iter_jsonl_rollout_records(
         log_snippet = record.get("log") or record.get("verifier_log") or record.get("stderr")
         if isinstance(log_snippet, str) and log_snippet.strip():
             extra["log_snippet"] = log_snippet[:2000]
-        if record.get("coerced_reward_zero") and numeric not in (None, 0.0):
+        if trace_ok is True and raw_reward is None and kind in ("none", "unparseable"):
+            extra["coerced_reward_zero"] = True
+            numeric = 0.0
+            kind = "float"
+            raw_reward = 0.0
+        elif record.get("coerced_reward_zero"):
+            extra["coerced_reward_zero"] = True
             numeric = 0.0
             kind = "float"
             raw_reward = 0.0

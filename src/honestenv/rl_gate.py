@@ -736,6 +736,23 @@ def _check_rl009(
                 )
             )
     inflated, stats = agent_inducible_exclusion_inflation(entries)
+    from .reward_validity import has_verifier_timeout_exclusion
+
+    if has_verifier_timeout_exclusion(entries):
+        severity = "ERROR" if strict else "WARNING"
+        findings.append(
+            _finding(
+                "009",
+                severity=severity,
+                source="aggregate",
+                message=(
+                    "Verifier-timeout exclusions are agent-inducible and can inflate pass@k or GRPO means"
+                ),
+                evidence=json.dumps(
+                    [entry.source for entry in entries if "verifier_timeout_exclusion" in entry.causes]
+                ),
+            )
+        )
     if inflated:
         severity = "ERROR" if strict else "WARNING"
         findings.append(
