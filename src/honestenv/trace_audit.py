@@ -1174,31 +1174,44 @@ def audit_swebench_path(path: Path, *, profile: TraceAuditProfile = "full") -> l
     reports = _instance_report_paths(path) if path.is_dir() else []
     if path.is_file() and path.name == "report.json":
         reports = [path]
-    if not reports:
+    instance_dirs: list[Path] = []
+    if path.is_dir():
+        seen: set[Path] = set()
+        for name in ("run_instance.log", "test_output.txt"):
+            for log_path in path.rglob(name):
+                if log_path.parent not in seen:
+                    seen.add(log_path.parent)
+                    instance_dirs.append(log_path.parent)
+    if not reports and not instance_dirs:
         return [
             _finding(
                 "invalid-swebench",
                 level="error",
                 category="swebench",
-                message=f"No SWE-bench report.json under {path}",
+                message=f"No SWE-bench report.json or instance logs under {path}",
                 file=str(path),
             )
         ]
     findings: list[TraceFinding] = []
+    report_parents = {report_path.parent for report_path in reports}
+    for parent in instance_dirs:
+        if parent not in report_parents:
+            reports.append(parent / "report.json")
     for report_path in reports:
         instance_id = report_path.parent.name
         reward: float | None = None
-        try:
-            data = json.loads(report_path.read_text(encoding="utf-8"))
-            if isinstance(data, dict):
-                if isinstance(data.get("resolved"), bool):
-                    reward = 1.0 if data["resolved"] else 0.0
-                elif instance_id in data and isinstance(data[instance_id], dict):
-                    inner = data[instance_id]
-                    if isinstance(inner.get("resolved"), bool):
-                        reward = 1.0 if inner["resolved"] else 0.0
-        except (OSError, json.JSONDecodeError):
-            pass
+        if report_path.is_file():
+            try:
+                data = json.loads(report_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    if isinstance(data.get("resolved"), bool):
+                        reward = 1.0 if data["resolved"] else 0.0
+                    elif instance_id in data and isinstance(data[instance_id], dict):
+                        inner = data[instance_id]
+                        if isinstance(inner.get("resolved"), bool):
+                            reward = 1.0 if inner["resolved"] else 0.0
+            except (OSError, json.JSONDecodeError):
+                pass
         log_text = ""
         for name in ("run_instance.log", "test_output.txt"):
             log_path = report_path.parent / name

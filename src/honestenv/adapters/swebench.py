@@ -198,11 +198,25 @@ def iter_swebench_records(path: Path) -> tuple[list[RewardRecord], list[SWEBench
     return records, hazards
 
 
+def _swebench_log_tree(path: Path) -> bool:
+    if not path.is_dir():
+        return False
+    for name in ("run_instance.log", "test_output.txt"):
+        try:
+            if next(path.rglob(name), None) is not None:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 def looks_like_swebench(path: Path) -> bool:
-    if path.is_file() and path.name == "report.json":
+    if path.is_file() and path.name in ("report.json", "run_instance.log", "test_output.txt"):
         return True
     if path.is_dir():
         if _looks_like_instance_dir(path) or _is_eval_parent(path):
+            return True
+        if _swebench_log_tree(path):
             return True
         return bool(_instance_report_paths(path))
     return False
