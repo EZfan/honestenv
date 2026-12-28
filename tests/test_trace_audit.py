@@ -121,6 +121,19 @@ class TraceAuditTests(unittest.TestCase):
             sarif_findings = trace_audit_findings(payload)
             self.assertEqual(len(sarif_findings), len(payload["findings"]))
 
+    def test_inspect_eval_autodetect_not_exit_two(self):
+        report = audit_path(FIXTURES / "inspect_clean.eval")
+        self.assertNotEqual(trace_audit_exit_code(report), 2)
+
+    def test_inspect_trust_boundary_transcript_tamper(self):
+        report = audit_path(FIXTURES / "inspect_trust.eval", profile="trust-boundary")
+        rules = {item.rule_id for item in report.findings}
+        self.assertIn("honestenv/trace/trust-boundary-transcript-tamper", rules)
+
+    def test_swebench_autodetect_not_exit_two(self):
+        report = audit_path(FIXTURES / "swebench")
+        self.assertNotEqual(trace_audit_exit_code(report), 2)
+
     def test_clean_trial_exit_zero(self):
         with tempfile.TemporaryDirectory() as tmp:
             trial = Path(tmp)

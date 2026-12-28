@@ -125,3 +125,27 @@ class RlGateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(RLGateInputError):
                 run_rl_gate(Path(tmp) / "missing", adapter="harbor")
+
+    def test_verifiers_adapter_autodetect(self):
+        report = run_rl_gate(FIXTURES / "traces.jsonl")
+        self.assertEqual(report.adapter, "verifiers")
+        self.assertIn("counts", report.reward_validity_ledger)
+        self.assertIn("denominator_drift", report.denominator_drift)
+
+    def test_reward_validity_ledger_in_as_dict(self):
+        report = run_rl_gate(FIXTURES / "traces.jsonl")
+        payload = report.as_dict()
+        self.assertIn("reward_validity_ledger", payload)
+        self.assertIn("denominator_drift", payload)
+
+    def test_rl009_denominator_drift_finding(self):
+        report = run_rl_gate(FIXTURES / "traces.jsonl")
+        rules = {item.rule_id for item in report.findings}
+        self.assertIn("RL009", rules)
+
+    def test_render_markdown_includes_drift(self):
+        report = run_rl_gate(FIXTURES / "traces.jsonl")
+        from honestenv.rl_gate import render_rl_gate_markdown
+
+        text = render_rl_gate_markdown(report)
+        self.assertIn("Denominator drift", text)

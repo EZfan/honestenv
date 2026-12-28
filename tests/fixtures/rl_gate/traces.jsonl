@@ -1,0 +1,2 @@
+{"mask_sample": true, "reward": 0.0, "messages": [{"role": "user", "content": "hi"}]}
+{"reward": 1.0, "trace": {"ok": true}, "messages": [{"role": "user", "content": "bye"}]}

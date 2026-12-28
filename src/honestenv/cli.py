@@ -23,7 +23,13 @@ from .gates.run import check_agent
 from .gates.schema import check_schema
 from .package import content_hash, load, permissions
 from .reporting.git_tasks import changed_task_dirs, is_multi_task_benchmark, list_task_dirs
-from .reporting.github_annotations import emit_check_annotations, emit_state_annotations, emit_trace_annotations
+from .reporting.check_markdown import render_check_markdown
+from .reporting.github_annotations import (
+    emit_check_annotations,
+    emit_rl_gate_annotations,
+    emit_state_annotations,
+    emit_trace_annotations,
+)
 from .reporting.sarif import (
     build_sarif_from_audit_state,
     build_sarif_from_check_reports,
@@ -262,6 +268,7 @@ def run() -> int:
     check_parser.add_argument("--profile", choices=("factory", "audit"), default="factory")
     check_parser.add_argument("--static-only", action="store_true", help="Run schema, lint and factory checks only")
     check_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
+    check_parser.add_argument("--md", type=Path, metavar="PATH", help="Write Markdown summary to PATH")
     check_parser.add_argument(
         "--changed-since",
         metavar="GIT_REF",
@@ -395,9 +402,15 @@ def run() -> int:
     )
     trace_parser.add_argument(
         "--format",
-        choices=("auto", "harbor", "atif", "mini-swe-agent", "jsonl"),
+        choices=("auto", "harbor", "atif", "mini-swe-agent", "jsonl", "inspect", "swebench"),
         default="auto",
         help="Trajectory input format (default: auto-detect)",
+    )
+    trace_parser.add_argument(
+        "--profile",
+        choices=("full", "trust-boundary"),
+        default="full",
+        help="Audit profile (default: full; trust-boundary emphasizes high-reward trust rules)",
     )
     trace_parser.add_argument("--json", type=Path, metavar="PATH", help="Write JSON report to PATH")
     trace_parser.add_argument("--md", type=Path, metavar="PATH", help="Write Markdown report to PATH")
@@ -426,7 +439,7 @@ def run() -> int:
     )
     rl_gate_parser.add_argument(
         "--adapter",
-        choices=("auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl"),
+        choices=("auto", "harbor", "inspect", "swebench", "rewards", "mini-swe-agent", "jsonl", "verifiers"),
         default="auto",
     )
     rl_gate_parser.add_argument("--format", choices=("json", "markdown", "sarif"), default="markdown")
@@ -441,6 +454,11 @@ def run() -> int:
         "--strict",
         action="store_true",
         help="Treat WARNING findings as gate failures (exit 1)",
+    )
+    rl_gate_parser.add_argument(
+        "--github-annotations",
+        action="store_true",
+        help="Emit GitHub Actions workflow commands for findings (stdout)",
     )
 
     trial_parser = subparsers.add_parser("trial", help="Run model trials")
@@ -494,7 +512,7 @@ def run() -> int:
         if args.command == "audit-traces":
             from .trace_audit import audit_path, render_trace_markdown, render_trace_summary, trace_audit_exit_code
 
-            report = audit_path(args.path, fmt=args.format)
+            report = audit_path(args.path, fmt=args.format, profile=args.profile)
             print(render_trace_summary(report), end="")
             payload = report.as_dict()
             if args.json is not None:
@@ -546,6 +564,8 @@ def run() -> int:
                 args.out.write_text(rendered, encoding="utf-8")
             else:
                 print(rendered, end="")
+            if args.github_annotations:
+                emit_rl_gate_annotations(report.as_dict())
             return rl_gate_exit_code(report, strict=args.strict)
 
         if args.command == "stress":
@@ -783,6 +803,9 @@ def run() -> int:
             def finish_check(reports: list[CheckReport], *, payload: str | None) -> int:
                 if args.out is not None and payload is not None:
                     args.out.write_text(payload, encoding="utf-8")
+                if args.md is not None:
+                    args.md.parent.mkdir(parents=True, exist_ok=True)
+                    args.md.write_text(render_check_markdown(reports), encoding="utf-8")
                 _emit_check_reporting(
                     reports,
                     sarif_path=args.sarif,
