@@ -138,8 +138,54 @@ def iter_jsonl_rollout_records(
             raw_reward = record.get("reward", record.get("score", record.get("rewards")))
         kind, numeric, keys = reward_kind_and_numeric(raw_reward)
         reward_valid = sidecar.get("reward_valid")
-        if not isinstance(reward_valid, bool) and raw_reward is not None:
+        if record.get("reward_valid") is False:
+            reward_valid = False
+        elif isinstance(record.get("reward_valid"), bool):
+            reward_valid = record["reward_valid"]
+        elif not isinstance(reward_valid, bool) and raw_reward is not None:
             reward_valid = True
+        extra: dict[str, Any] = {"line": lineno}
+        for key in (
+            "mask_sample",
+            "dropped",
+            "coerced_reward_zero",
+            "verifier_timeout_exclusion",
+            "reward_path_is_directory",
+        ):
+            if key in record:
+                extra[key] = bool(record.get(key))
+        trace_ok = record.get("trace_ok")
+        trace = record.get("trace")
+        if isinstance(trace, dict) and isinstance(trace.get("ok"), bool):
+            trace_ok = trace.get("ok")
+        if isinstance(trace_ok, bool):
+            extra["trace_ok"] = trace_ok
+        log_snippet = record.get("log") or record.get("verifier_log") or record.get("stderr")
+        if isinstance(log_snippet, str) and log_snippet.strip():
+            extra["log_snippet"] = log_snippet[:2000]
+        blocked_coerce = bool(
+            record.get("dropped")
+            or record.get("mask_sample")
+            or record.get("reward_path_is_directory")
+            or record.get("verifier_timeout_exclusion")
+            or record.get("reward_valid") is False
+        )
+        if (
+            not blocked_coerce
+            and trace_ok is True
+            and raw_reward is None
+            and kind in ("none", "unparseable")
+            and record.get("coerced_reward_zero") is not False
+        ):
+            extra["coerced_reward_zero"] = True
+            numeric = 0.0
+            kind = "float"
+            raw_reward = 0.0
+        elif record.get("coerced_reward_zero"):
+            extra["coerced_reward_zero"] = True
+            numeric = 0.0
+            kind = "float"
+            raw_reward = 0.0
         rewards.append(
             RewardRecord(
                 source=f"{path}:{lineno}",
@@ -153,7 +199,7 @@ def iter_jsonl_rollout_records(
                 reward_valid=reward_valid if isinstance(reward_valid, bool) else None,
                 truncated=bool(record.get("truncated")),
                 timed_out=bool(record.get("timed_out") or record.get("timeout")),
-                extra={"line": lineno},
+                extra=extra,
             )
         )
         trajectories.append(

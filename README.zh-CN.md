@@ -51,7 +51,7 @@ honestenv audit-traces path/to/rollouts.jsonl --format jsonl --md traces.md
 honestenv rl-gate path/to/rollouts.jsonl --adapter jsonl --format sarif --out rl-gate.sarif.json
 ```
 
-`audit-traces` 与 `rl-gate` 支持 `--format` / `--adapter auto`，可自动识别 Harbor 试验树、ATIF、mini-swe-agent `.traj.json` 与 rollout JSONL。
+`audit-traces` 与 `rl-gate` 支持 `--format` / `--adapter auto`，可自动识别 Harbor 试验树、ATIF、mini-swe-agent `.traj.json`、rollout JSONL、Inspect `.eval` 与 SWE-bench 日志。
 
 ## 分工与范围
 
@@ -257,10 +257,10 @@ jobs:
 
 每个 `<ref>` 都应使用提交 SHA 或标签。runtime action 需要完整的 Git 历史记录来比较拉取请求的基础版本。本仓库在自己的 `test` 和 `runtime` 作业中使用这些复合 action。
 
-Harbor 任务仓库使用根目录 `action.yml`（`uses: EZfan/honestenv@v1`）运行 `honestenv audit`。轨迹、RL 或工厂静态检查使用 `ci/action.yml`：
+Harbor 任务仓库使用根目录 `action.yml`（`uses: EZfan/honestenv@v1.1.0`）运行 `honestenv audit`。轨迹、RL 或工厂静态检查使用 `ci/action.yml`：
 
 ```yaml
-- uses: EZfan/honestenv/ci@v1
+- uses: EZfan/honestenv/ci@v1.1.0
   with:
     command: audit-traces
     target: rollouts/training.jsonl

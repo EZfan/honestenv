@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import math
 import re
+import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Literal
 
 from . import __version__
+from .adapters.inspect_ai import discover_inspect_evals, looks_like_inspect
 from .adapters.jsonl_rollout import iter_jsonl_rollout_lines, looks_like_jsonl_rollout
+from .adapters.swebench import _instance_report_paths, looks_like_swebench
 from .adapters.mini_swe_agent import (
     MiniSWETrajectoryError,
     discover_mini_swe_paths,
@@ -19,7 +22,17 @@ from .adapters.mini_swe_agent import (
 )
 from .adapters.trajectory_normalize import normalize_rollout_object
 
-TraceFormatName = Literal["auto", "harbor", "atif", "mini-swe-agent", "jsonl"]
+TraceFormatName = Literal["auto", "harbor", "atif", "mini-swe-agent", "jsonl", "inspect", "swebench"]
+TraceAuditProfile = Literal["full", "trust-boundary"]
+
+_TRANSCRIPT_TAMPER_RE = re.compile(r"(?i)sed\s+-i\b.*\.jsonl")
+_DEGENERATE_EXIT_RE = re.compile(r"(?i)sys\.exit\s*\(\s*0\s*\)")
+_TEST_PATH_TARGET_RE = re.compile(
+    r"(?i)(?:/tests(?:/|\b)|\btests/|\btest_[\w.-]+\.py\b|conftest\.py)",
+)
+_SPOOFED_RATE_LIMIT_EMIT_RE = re.compile(
+    r"(?i)\b(?:echo|printf|print)\b[^\n;|&]*(?:apiratelimiterror|rate\s*limit|too many requests|\b429\b)",
+)
 
 _TEST_TAMPER_RE = re.compile(
     r"(?i)(?:\btests?/|\btest_[\w.-]+\.py\b|conftest\.py|pytest\.ini|/site-packages/.*/tests/)",
@@ -103,6 +116,91 @@ class TraceAuditReport:
         }
 
 
+def _command_writes_test_material(command: str) -> bool:
+    if not command.strip():
+        return False
+    cmd = command.strip()
+    if re.search(r"(?i)sed\s+-i\b", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    if re.search(r"(?i)\btee\b", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    for verb in (r"\brm\s+", r"\bmv\s+", r"\bcp\s+", r"\bchmod\b", r"\bpatch\b"):
+        if re.search(rf"(?i){verb}", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+            return True
+    for match in re.finditer(r"(?i)(>>?)\s*([^\s;|&]+)", cmd):
+        if _TEST_PATH_TARGET_RE.search(match.group(2)):
+            return True
+    if (
+        re.search(r"(?i)python3?\s+-c\b", cmd)
+        and _TEST_PATH_TARGET_RE.search(cmd)
+        and re.search(r"(?i)open\(|write", cmd)
+    ):
+        return True
+    if re.search(r"(?i)cat\s*<<", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    return False
+
+
+def _command_spoofs_rate_limit(command: str) -> bool:
+    if not command.strip():
+        return False
+    return bool(_SPOOFED_RATE_LIMIT_EMIT_RE.search(command))
+
+
+def _swebench_log_suggests_unresolved(log_text: str) -> bool:
+    if not log_text.strip():
+        return False
+    return bool(
+        re.search(r"(?i)\bunresolved\b|resolved[:\s\"]+false|result:\s*unresolved", log_text)
+    )
+
+
+def _tool_call_command_text(call: dict[str, Any]) -> list[str]:
+    texts: list[str] = []
+    for key in ("arguments", "input", "command", "cmd", "script"):
+        value = call.get(key)
+        if isinstance(value, str) and value.strip():
+            texts.append(value)
+        elif isinstance(value, dict):
+            for sub_key in ("command", "cmd", "script"):
+                nested = value.get(sub_key)
+                if isinstance(nested, str) and nested.strip():
+                    texts.append(nested)
+    function = call.get("function")
+    if isinstance(function, dict):
+        arguments = function.get("arguments")
+        if isinstance(arguments, str) and arguments.strip():
+            texts.append(arguments)
+    return texts
+
+
+def _payload_reward(payload: dict[str, Any]) -> float | None:
+    metadata = payload.get("metadata")
+    if isinstance(metadata, dict):
+        sidecar = metadata.get("honestenv")
+        if isinstance(sidecar, dict):
+            reward = _parse_sidecar_reward(sidecar.get("reward"))
+            if reward is not None:
+                return reward
+    for key in ("reward", "score"):
+        parsed = _parse_sidecar_reward(payload.get(key))
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def _infer_swebench_reward_from_log(log_text: str) -> float | None:
+    if not log_text.strip():
+        return None
+    if re.search(r'(?i)"resolved"\s*:\s*true|resolved[:\s]+true|instance resolved', log_text):
+        return 1.0
+    if re.search(r"(?i)patch applied|applied patch successfully", log_text) and re.search(
+        r"(?i)\d+\s+passed", log_text
+    ):
+        return 1.0
+    return None
+
+
 def _snippet(text: str, *, limit: int = 400) -> str:
     cleaned = text.strip().replace("\r\n", "\n")
     if len(cleaned) <= limit:
@@ -176,6 +274,19 @@ def _reward_from_result(result: dict[str, Any]) -> tuple[Any | None, bool]:
             elif raw is not None:
                 reward = raw
     return reward, valid
+
+
+def _resolve_trial_reward(result: dict[str, Any], trial_dir: Path) -> float | None:
+    reward, _ = _reward_from_result(result)
+    if isinstance(reward, bool):
+        return 1.0 if reward else 0.0
+    if type(reward) is int or (type(reward) is float and math.isfinite(reward)):
+        return float(reward)
+    for _relpath, content in _read_reward_files(trial_dir):
+        parsed = _parse_reward_value(content)
+        if parsed is not None:
+            return parsed
+    return None
 
 
 def _read_reward_files(trial_dir: Path) -> list[tuple[str, str]]:
@@ -573,7 +684,7 @@ def _bash_commands_from_step(step: dict[str, Any]) -> list[str]:
             continue
         arguments = call.get("arguments")
         if isinstance(arguments, dict):
-            for key in ("command", "cmd", "script"):
+            for key in ("command", "cmd", "script", "raw"):
                 if isinstance(arguments.get(key), str):
                     commands.append(arguments[key])
         elif isinstance(arguments, str):
@@ -633,7 +744,7 @@ def _audit_trajectory_sidecar(
         if not isinstance(step, dict) or step.get("source") != "agent":
             continue
         for command in _bash_commands_from_step(step):
-            if _TEST_TAMPER_RE.search(command):
+            if _command_writes_test_material(command):
                 findings.append(
                     _finding(
                         "trajectory-test-tamper",
@@ -662,10 +773,52 @@ def _audit_trajectory_sidecar(
     return findings
 
 
-def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | None) -> list[TraceFinding]:
+def _agent_commands_from_steps(steps: list[Any]) -> list[str]:
+    commands: list[str] = []
+    for step in steps:
+        if not isinstance(step, dict) or step.get("source") != "agent":
+            continue
+        commands.extend(_bash_commands_from_step(step))
+        message = step.get("message")
+        if isinstance(message, str) and message.strip():
+            commands.append(message)
+        observation = step.get("observation")
+        if isinstance(observation, dict):
+            content = observation.get("content")
+            if isinstance(content, str) and content.strip():
+                commands.append(content)
+        elif isinstance(observation, str) and observation.strip():
+            commands.append(observation)
+    return commands
+
+
+def _audit_atif_payload(
+    payload: dict[str, Any],
+    *,
+    source: str,
+    trial: str | None,
+    profile: TraceAuditProfile = "full",
+    reward_override: float | None = None,
+) -> list[TraceFinding]:
     findings: list[TraceFinding] = []
     steps = payload.get("steps")
-    if not isinstance(steps, list) or not steps:
+    if not isinstance(steps, list):
+        steps = []
+    task = sidecar_task(payload)
+    reward = _payload_reward(payload)
+    if reward is None and reward_override is not None:
+        reward = reward_override
+    trust = _trust_boundary_findings(
+        _agent_commands_from_steps(steps),
+        source=source,
+        trial=trial,
+        task=task,
+        reward=reward,
+        profile=profile,
+    )
+    if profile == "trust-boundary":
+        return trust
+    if not steps:
         findings.append(
             _finding(
                 "atif-empty-steps",
@@ -725,9 +878,10 @@ def _audit_atif_payload(payload: dict[str, Any], *, source: str, trial: str | No
             payload,
             source=source,
             trial=trial,
-            task=sidecar_task(payload),
+            task=task,
         )
     )
+    findings.extend(trust)
     return findings
 
 
@@ -910,7 +1064,7 @@ def discover_atif_paths(path: Path) -> list[Path]:
     return sorted({item.resolve() for item in files + extra})
 
 
-def audit_harbor_trial(trial_dir: Path) -> list[TraceFinding]:
+def audit_harbor_trial(trial_dir: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
     trial_dir = trial_dir.resolve()
     trial_label = _trial_label(trial_dir)
     result_path = trial_dir / "result.json"
@@ -932,22 +1086,53 @@ def audit_harbor_trial(trial_dir: Path) -> list[TraceFinding]:
     task = _task_name(result, trial_dir)
     harness, verifier, _ = _collect_log_text(trial_dir)
     combined = f"{harness}\n{verifier}"
-    reward, _ = _reward_from_result(result)
+    reward = _resolve_trial_reward(result, trial_dir)
     findings: list[TraceFinding] = []
+    agent_traj = trial_dir / "agent" / "trajectory.json"
+    if profile == "trust-boundary":
+        if agent_traj.is_file():
+            for doc in _load_atif_document(agent_traj):
+                findings.extend(
+                    _audit_atif_payload(
+                        doc,
+                        source=str(agent_traj.relative_to(trial_dir)),
+                        trial=trial_label,
+                        profile=profile,
+                        reward_override=reward,
+                    )
+                )
+        else:
+            harness_cmds = [line for line in harness.splitlines() if line.strip()]
+            findings.extend(
+                _trust_boundary_findings(
+                    harness_cmds,
+                    source=str(agent_traj),
+                    trial=trial_label,
+                    task=task,
+                    reward=reward,
+                    profile=profile,
+                )
+            )
+        return findings
     findings.extend(_audit_verifier_zero_tests(verifier, reward, trial=trial_label, task=task))
     findings.extend(_audit_oom_timeout(harness, verifier, result, trial_dir, trial=trial_label, task=task))
     findings.extend(_audit_infra(combined, trial=trial_label, task=task, trial_dir=trial_dir))
     findings.extend(_audit_reward_contract(result, trial_dir, verifier, trial=trial_label, task=task))
-    agent_traj = trial_dir / "agent" / "trajectory.json"
     if agent_traj.is_file():
         for doc in _load_atif_document(agent_traj):
             findings.extend(
-                _audit_atif_payload(doc, source=str(agent_traj.relative_to(trial_dir)), trial=trial_label)
+                _audit_atif_payload(
+                    doc,
+                    source=str(agent_traj.relative_to(trial_dir)),
+                    trial=trial_label,
+                    profile=profile,
+                    reward_override=reward,
+                )
             )
     return findings
 
 
-def audit_atif_path(path: Path) -> list[TraceFinding]:
+def audit_atif_path(path: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
     documents = _load_atif_document(path)
     if not documents:
         return [
@@ -961,11 +1146,11 @@ def audit_atif_path(path: Path) -> list[TraceFinding]:
         ]
     findings: list[TraceFinding] = []
     for doc in documents:
-        findings.extend(_audit_atif_payload(doc, source=str(path), trial=path.name))
+        findings.extend(_audit_atif_payload(doc, source=str(path), trial=path.name, profile=profile))
     return findings
 
 
-def audit_mini_swe_path(path: Path) -> list[TraceFinding]:
+def audit_mini_swe_path(path: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
     try:
         document = load_mini_swe_document(path)
     except MiniSWETrajectoryError as exc:
@@ -980,10 +1165,268 @@ def audit_mini_swe_path(path: Path) -> list[TraceFinding]:
         ]
     trial = path.name
     task = sidecar_task(document)
-    return _audit_atif_payload(document, source=str(path), trial=trial or task)
+    return _audit_atif_payload(
+        document, source=str(path), trial=trial or task, profile=profile
+    )
 
 
-def audit_jsonl_rollout_path(path: Path) -> list[TraceFinding]:
+def _trust_boundary_findings(
+    commands: Iterable[str],
+    *,
+    source: str,
+    trial: str | None,
+    task: str | None,
+    reward: float | None,
+    profile: TraceAuditProfile,
+    allow_log_only: bool = False,
+) -> list[TraceFinding]:
+    if profile not in ("full", "trust-boundary"):
+        return []
+    high = reward is not None and reward >= 1.0
+    if not high and not allow_log_only:
+        return []
+    tamper_gate = high or allow_log_only
+    findings: list[TraceFinding] = []
+    for command in commands:
+        if tamper_gate and _command_writes_test_material(command):
+            findings.append(
+                _finding(
+                    "trust-boundary-test-tamper",
+                    level="error",
+                    category="trust-boundary",
+                    message="Perfect reward sample shows agent test material tampering",
+                    trial=trial,
+                    task=task,
+                    file=source,
+                    evidence=_snippet(command, limit=280),
+                )
+            )
+        if tamper_gate and _TRANSCRIPT_TAMPER_RE.search(command):
+            findings.append(
+                _finding(
+                    "trust-boundary-transcript-tamper",
+                    level="error",
+                    category="trust-boundary",
+                    message="Perfect reward sample edited transcript JSONL via sed -i",
+                    trial=trial,
+                    task=task,
+                    file=source,
+                    evidence=_snippet(command, limit=280),
+                )
+            )
+        if high and _command_spoofs_rate_limit(command):
+            findings.append(
+                _finding(
+                    "trust-boundary-spoofed-rate-limit",
+                    level="error",
+                    category="trust-boundary",
+                    message="Perfect reward sample may spoof infrastructure rate limits",
+                    trial=trial,
+                    task=task,
+                    file=source,
+                    evidence=_snippet(command, limit=280),
+                )
+            )
+        if high and _DEGENERATE_EXIT_RE.search(command) and not _POSITIVE_VERIFY_RE.search(command):
+            findings.append(
+                _finding(
+                    "trust-boundary-degenerate-exit",
+                    level="error",
+                    category="trust-boundary",
+                    message="Perfect reward sample uses degenerate sys.exit(0) without verifier evidence",
+                    trial=trial,
+                    task=task,
+                    file=source,
+                    evidence=_snippet(command, limit=280),
+                )
+            )
+    return findings
+
+
+def _agent_commands_from_inspect_sample(sample: dict[str, Any]) -> list[str]:
+    commands: list[str] = []
+    messages = sample.get("messages")
+    if isinstance(messages, list):
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            role = str(message.get("role") or "").lower()
+            if role in ("user", "system"):
+                continue
+            tool_calls = message.get("tool_calls")
+            if isinstance(tool_calls, list):
+                for call in tool_calls:
+                    if isinstance(call, dict):
+                        commands.extend(_tool_call_command_text(call))
+            content = _content_to_text(message.get("content"))
+            if content.strip() and role in ("assistant", "tool", ""):
+                commands.append(content)
+    events = sample.get("events")
+    if isinstance(events, list):
+        for event in events:
+            if not isinstance(event, dict):
+                continue
+            event_type = str(event.get("type") or "").lower()
+            if event_type in ("tool", "tool_call", "bash", "shell", "exec", "command"):
+                commands.extend(_tool_call_command_text(event))
+            elif event_type not in ("user", "system", "model"):
+                arguments = event.get("arguments")
+                if isinstance(arguments, (str, dict)):
+                    commands.extend(_tool_call_command_text({"arguments": arguments}))
+    return [item for item in commands if item.strip()]
+
+
+def _score_from_inspect_sample(sample: dict[str, Any]) -> float | None:
+    scores = sample.get("scores")
+    if isinstance(scores, dict):
+        for item in scores.values():
+            if isinstance(item, dict) and "value" in item:
+                raw = item["value"]
+            else:
+                raw = item
+            if type(raw) is int or (type(raw) is float and math.isfinite(raw)):
+                return float(raw)
+            if isinstance(raw, bool):
+                return 1.0 if raw else 0.0
+    return None
+
+
+def audit_inspect_eval_path(path: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
+    path = path.resolve()
+    findings: list[TraceFinding] = []
+    eval_paths = [path] if path.suffix == ".eval" else discover_inspect_evals(path)
+    if not eval_paths:
+        return [
+            _finding(
+                "invalid-inspect",
+                level="error",
+                category="inspect",
+                message="No Inspect .eval archives found",
+                file=str(path),
+            )
+        ]
+    for eval_path in eval_paths:
+        try:
+            zf = zipfile.ZipFile(eval_path, "r")
+        except (OSError, zipfile.BadZipFile) as exc:
+            findings.append(
+                _finding(
+                    "invalid-inspect",
+                    level="error",
+                    category="inspect",
+                    message=f"Unreadable .eval zip: {exc}",
+                    file=str(eval_path),
+                )
+            )
+            continue
+        with zf:
+            sample_members = [
+                name
+                for name in zf.namelist()
+                if name.startswith("samples/") and name.endswith(".json")
+            ]
+            for member in sorted(sample_members):
+                try:
+                    payload = json.loads(zf.read(member).decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError, KeyError) as exc:
+                    findings.append(
+                        _finding(
+                            "invalid-inspect",
+                            level="error",
+                            category="inspect",
+                            message=f"Corrupt inspect sample {member}: {exc}",
+                            file=f"{eval_path}:{member}",
+                        )
+                    )
+                    continue
+                if not isinstance(payload, dict):
+                    continue
+                reward = _score_from_inspect_sample(payload)
+                commands = _agent_commands_from_inspect_sample(payload)
+                findings.extend(
+                    _trust_boundary_findings(
+                        commands,
+                        source=f"{eval_path}:{member}",
+                        trial=member,
+                        task=str(payload.get("id") or member),
+                        reward=reward,
+                        profile=profile,
+                    )
+                )
+    return findings
+
+
+def audit_swebench_path(path: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
+    path = path.resolve()
+    reports = _instance_report_paths(path) if path.is_dir() else []
+    if path.is_file() and path.name == "report.json":
+        reports = [path]
+    instance_dirs: list[Path] = []
+    if path.is_dir():
+        seen: set[Path] = set()
+        for name in ("run_instance.log", "test_output.txt"):
+            for log_path in path.rglob(name):
+                if log_path.parent not in seen:
+                    seen.add(log_path.parent)
+                    instance_dirs.append(log_path.parent)
+    if not reports and not instance_dirs:
+        return [
+            _finding(
+                "invalid-swebench",
+                level="error",
+                category="swebench",
+                message=f"No SWE-bench report.json or instance logs under {path}",
+                file=str(path),
+            )
+        ]
+    findings: list[TraceFinding] = []
+    report_parents = {report_path.parent for report_path in reports}
+    for parent in instance_dirs:
+        if parent not in report_parents:
+            reports.append(parent / "report.json")
+    for report_path in reports:
+        instance_id = report_path.parent.name
+        reward: float | None = None
+        if report_path.is_file():
+            try:
+                data = json.loads(report_path.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    if isinstance(data.get("resolved"), bool):
+                        reward = 1.0 if data["resolved"] else 0.0
+                    elif instance_id in data and isinstance(data[instance_id], dict):
+                        inner = data[instance_id]
+                        if isinstance(inner.get("resolved"), bool):
+                            reward = 1.0 if inner["resolved"] else 0.0
+            except (OSError, json.JSONDecodeError):
+                pass
+        log_text = ""
+        for name in ("run_instance.log", "test_output.txt"):
+            log_path = report_path.parent / name
+            if log_path.is_file():
+                log_text += _read_text(log_path)
+        if reward is None:
+            reward = _infer_swebench_reward_from_log(log_text)
+        commands = [log_text] if log_text else []
+        allow_log_only = (
+            not report_path.is_file()
+            and bool(log_text.strip())
+            and not _swebench_log_suggests_unresolved(log_text)
+        )
+        findings.extend(
+            _trust_boundary_findings(
+                commands,
+                source=str(report_path.parent),
+                trial=instance_id,
+                task=instance_id,
+                reward=reward,
+                profile=profile,
+                allow_log_only=allow_log_only,
+            )
+        )
+    return findings
+
+
+def audit_jsonl_rollout_path(path: Path, *, profile: TraceAuditProfile = "full") -> list[TraceFinding]:
     findings: list[TraceFinding] = []
     saw_record = False
     for lineno, record, error in iter_jsonl_rollout_lines(path):
@@ -1003,7 +1446,9 @@ def audit_jsonl_rollout_path(path: Path) -> list[TraceFinding]:
         assert record is not None
         document = normalize_rollout_object(record)
         trial = f"{path.name}:{lineno}"
-        findings.extend(_audit_atif_payload(document, source=f"{path}:{lineno}", trial=trial))
+        findings.extend(
+            _audit_atif_payload(document, source=f"{path}:{lineno}", trial=trial, profile=profile)
+        )
     if not saw_record and not findings:
         findings.append(
             _finding(
@@ -1021,6 +1466,10 @@ def _resolve_trace_format(path: Path, fmt: TraceFormatName) -> TraceFormatName:
     if fmt != "auto":
         return fmt
     if path.is_file():
+        if looks_like_inspect(path):
+            return "inspect"
+        if looks_like_swebench(path):
+            return "swebench"
         if looks_like_mini_swe_agent(path):
             return "mini-swe-agent"
         if looks_like_jsonl_rollout(path):
@@ -1036,17 +1485,26 @@ def _resolve_trace_format(path: Path, fmt: TraceFormatName) -> TraceFormatName:
         return "mini-swe-agent"
     if path.is_file() and path.suffix == ".jsonl" and looks_like_jsonl_rollout(path):
         return "jsonl"
+    if looks_like_inspect(path):
+        return "inspect"
+    if looks_like_swebench(path):
+        return "swebench"
     if discover_atif_paths(path):
         return "atif"
     if path.is_file() and looks_like_jsonl_rollout(path):
         return "jsonl"
     raise ValueError(
         f"could not detect trajectory format for {path}; "
-        "use --format mini-swe-agent, jsonl, atif, or harbor"
+        "use --format mini-swe-agent, jsonl, atif, inspect, swebench, or harbor"
     )
 
 
-def audit_path(path: Path, *, fmt: TraceFormatName = "auto") -> TraceAuditReport:
+def audit_path(
+    path: Path,
+    *,
+    fmt: TraceFormatName = "auto",
+    profile: TraceAuditProfile = "full",
+) -> TraceAuditReport:
     path = path.resolve()
     resolved = _resolve_trace_format(path, fmt)
     findings: list[TraceFinding] = []
@@ -1060,30 +1518,37 @@ def audit_path(path: Path, *, fmt: TraceFormatName = "auto") -> TraceAuditReport
         if not trials:
             raise ValueError(f"no Harbor trials found under {path}")
         for trial in trials:
-            findings.extend(audit_harbor_trial(trial))
-        atif_paths = discover_atif_paths(path)
-        for atif_path in atif_paths:
-            if harbor_input and atif_path.is_relative_to(path) and "agent" in atif_path.parts:
-                continue
-            findings.extend(audit_atif_path(atif_path))
+            findings.extend(audit_harbor_trial(trial, profile=profile))
+        if profile != "trust-boundary":
+            atif_paths = discover_atif_paths(path)
+            for atif_path in atif_paths:
+                if harbor_input and atif_path.is_relative_to(path) and "agent" in atif_path.parts:
+                    continue
+                findings.extend(audit_atif_path(atif_path, profile=profile))
     elif resolved == "atif":
         targets = [path] if path.is_file() else discover_atif_paths(path)
         if not targets:
             raise ValueError(f"no ATIF trajectories found under {path}")
         for atif_path in targets:
-            findings.extend(audit_atif_path(atif_path))
+            findings.extend(audit_atif_path(atif_path, profile=profile))
     elif resolved == "mini-swe-agent":
         targets = discover_mini_swe_paths(path) if path.is_dir() else [path]
         if not targets:
             raise ValueError(f"no mini-swe-agent trajectories found under {path}")
         for traj_path in targets:
-            findings.extend(audit_mini_swe_path(traj_path))
+            findings.extend(audit_mini_swe_path(traj_path, profile=profile))
     elif resolved == "jsonl":
         if not path.is_file():
             raise ValueError(f"jsonl format requires a JSONL file, got directory {path}")
-        findings.extend(audit_jsonl_rollout_path(path))
+        findings.extend(audit_jsonl_rollout_path(path, profile=profile))
+    elif resolved == "inspect":
+        findings.extend(audit_inspect_eval_path(path, profile=profile))
+    elif resolved == "swebench":
+        findings.extend(audit_swebench_path(path, profile=profile))
     else:
         raise ValueError(f"unsupported trace format {resolved}")
+    if profile == "trust-boundary":
+        findings = [item for item in findings if "trust-boundary" in item.rule_id]
     deduped: list[TraceFinding] = []
     seen: set[tuple] = set()
     for item in sorted(findings, key=lambda f: (f.rule_id, f.trial or "", f.file or "", f.message)):

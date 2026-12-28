@@ -51,7 +51,7 @@ flowchart TB
 | Stage | Command | Needs Docker | Typical input |
 | --- | --- | ---: | --- |
 | Task gates | `check`, `audit` | Often | Harbor / Terminal-Bench task dir |
-| Traces | `audit-traces` | No | Harbor job/trial tree, ATIF JSON(L), mini-swe-agent `.traj.json`, rollout JSONL |
+| Traces | `audit-traces` | No | Harbor job/trial tree, ATIF JSON(L), mini-swe-agent `.traj.json`, rollout JSONL, Inspect `.eval`, SWE-bench logs |
 | Depth | `stress`, `check --oracle-variants` | Yes | Single task path |
 | RL gate | `rl-gate` | No | Harbor trials, Inspect `.eval`, SWE-bench logs, rewards JSON(L), mini-swe-agent, rollout JSONL |
 
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: EZfan/honestenv@v1.0.0
+      - uses: EZfan/honestenv@v1.1.0
         with:
           task-path: tasks
           profile: audit
@@ -372,7 +372,7 @@ The original deterministic tasks are [`tasks/reservation-window`](tasks/reservat
 - `honestenv check <task-dir> --oracle-variants [--variant-repeats N]` adds a deterministic verifier sensitivity gate after oracle/nop (minimum 3 repeats per variant). Harmless positive perturbations that drop reward to `0.0` emit `over_sensitive_candidate` warnings only; negative controls that still reward above `0` fail the gate (`under_sensitive`). If the baseline oracle flips across repeats, the audit is `inconclusive` and does not blame variants. Default `check` behavior is unchanged when the flag is omitted.
 - `honestenv stress <task-path> [--envelopes 1x,3x,host-pressure] [--repeats N] [--workers N] [--format markdown|json] [--out path] [--json-report path] [--dry-run]` runs resource-envelope and host-pressure oracle replays with structured telemetry (strict OOM attribution, compose leak checks, verifier timeout ratios). Exit `0` when verdict is `stable`, `1` when unstable (`load_sensitive`, `resource_sensitive`, `harness_conflict`, `leak`), `2` on invalid input or setup errors. `--dry-run` / `--plan-only` prints the deterministic plan without Docker.
 - `honestenv rl-gate <path> [--adapter auto|harbor|inspect|swebench|rewards|mini-swe-agent|jsonl] [--train-config path] [--framework auto|verl|skyrl|prime-rl] [--format markdown|json|sarif] [--out path] [--max-uniform-group-ratio 0.5] [--strict]` runs eight deterministic RL checks (`RL001`–`RL008`) on Harbor trial trees (recursive scan, skipping Harbor job `result.json`), Inspect AI `.eval` archives (v2 monolith and chunked sample dirs; uses `inspect_ai.log.read_eval_log` when installed, else stdlib `zipfile`), SWE-bench v5.0.1 per-instance logs under `logs/evaluation/…/report.json`, grouped rewards JSON(L), mini-swe-agent `.traj.json`, or rollout JSONL. Exit `0` when no `ERROR` findings, `1` when any `ERROR` (or any `WARNING` with `--strict`), `2` on invalid or empty input.
-- `honestenv audit-traces <path> [--format auto|harbor|atif|mini-swe-agent|jsonl] [--json path] [--md path] [--sarif path] [--github-annotations]` audits Harbor trials, ATIF JSON(L), mini-swe-agent `.traj.json`, or rollout JSONL with exit codes `0` / `1` / `2` as above.
+- `honestenv audit-traces <path> [--format auto|harbor|atif|mini-swe-agent|jsonl|inspect|swebench] [--profile full|trust-boundary] [--json path] [--md path] [--sarif path] [--github-annotations]` audits Harbor trials, ATIF JSON(L), mini-swe-agent `.traj.json`, rollout JSONL, Inspect `.eval`, or SWE-bench logs with exit codes `0` / `1` / `2` as above.
 - `honestenv check <task-or-folder> --profile audit --static-only --out audit.json` checks an external Harbor task or a folder of tasks. A folder produces one JSON report per task in an array. Audit records the schema version and warns about factory policy gaps. Broken task files, lint process errors and detected reward integrity failures cause a nonzero exit. The check follows common pytest, Python and RewardKit reward writes. Unsupported grading paths produce warnings. The default profile remains `factory`.
 - `honestenv test-gates [--static-only]` runs the same checks for every task under `tasks/`. With `--static-only`, it runs schema, factory policy, and lint checks.
 - `honestenv pack <task-dir> --into <dataset-dir>` creates a private snapshot, runs the full check on it, and copies that checked snapshot into the dataset. It rejects symbolic links and special files and preserves ordinary file permissions, including executable bits. It refuses to pack if checks fail or if the destination task directory already exists. It writes or updates `dataset-manifest.json` in the dataset. Use one pack writer per dataset. An interruption between moving the task and updating the manifest can leave an unlisted task, which `verify-pack` rejects.
@@ -476,7 +476,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv@v1.0.0
+      - uses: EZfan/honestenv@v1.1.0
         with:
           task-path: tasks
           profile: audit
@@ -488,7 +488,7 @@ jobs:
 Trace audit, RL gate, or factory static `check` in CI via the composite under `ci/` (root `action.yml` remains the Harbor audit Action above):
 
 ```yaml
-- uses: EZfan/honestenv/ci@v1
+- uses: EZfan/honestenv/ci@v1.1.0
   with:
     command: audit-traces
     target: rollouts/training.jsonl
