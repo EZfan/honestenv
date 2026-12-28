@@ -3,13 +3,17 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shlex
 import subprocess
 import sys
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 TRUE_VALUES = {"1", "true", "yes", "on"}
+COMMENT_MARKER = "<!-- honestenv-ci-summary -->"
 
 
 def env(name: str, default: str = "") -> str:
@@ -62,12 +66,26 @@ def install_honestenv() -> None:
     subprocess.check_call([sys.executable, "-m", "pip", "install", f"honestenv=={version}"])
 
 
-def build_command(*, sarif_path: Path | None, summary_path: Path) -> list[str]:
+def _base_command() -> list[str]:
     command = env("COMMAND", "check").strip() or "check"
     target = env("TARGET", ".")
     args = env("ARGS", "").strip()
     pieces = ["honestenv", command, target]
+    if args:
+        pieces.extend(shlex.split(args))
+    return pieces
+
+
+def build_command(*, sarif_path: Path | None, summary_path: Path) -> list[str]:
+    command = env("COMMAND", "check").strip() or "check"
+    pieces = _base_command()
     if command == "audit-traces":
+        pieces.extend(["--md", str(summary_path)])
+        if sarif_path is not None:
+            pieces.extend(["--sarif", str(sarif_path)])
+        if is_true(env("GITHUB_ANNOTATIONS", "true")):
+            pieces.append("--github-annotations")
+    elif command == "check":
         pieces.extend(["--md", str(summary_path)])
         if sarif_path is not None:
             pieces.extend(["--sarif", str(sarif_path)])
@@ -78,9 +96,57 @@ def build_command(*, sarif_path: Path | None, summary_path: Path) -> list[str]:
             pieces.extend(["--format", "sarif", "--out", str(sarif_path)])
         else:
             pieces.extend(["--format", "markdown", "--out", str(summary_path)])
-    if args:
-        pieces.extend(shlex.split(args))
+        if is_true(env("GITHUB_ANNOTATIONS", "true")):
+            pieces.append("--github-annotations")
     return pieces
+
+
+def supplemental_commands(*, sarif_path: Path | None, summary_path: Path) -> list[list[str]]:
+    command = env("COMMAND", "check").strip() or "check"
+    if command != "rl-gate" or sarif_path is None:
+        return []
+    markdown = _base_command() + ["--format", "markdown", "--out", str(summary_path)]
+    return [markdown]
+
+
+def post_pr_summary_comment(summary_path: Path) -> bool:
+    if not is_true(env("GITHUB_ANNOTATIONS", "true")):
+        return True
+    event_name = env("GITHUB_EVENT_NAME", "")
+    event_path = env("GITHUB_EVENT_PATH", "")
+    token = env("GH_TOKEN", "") or env("GITHUB_TOKEN", "")
+    if event_name != "pull_request" or not event_path or not token or not summary_path.is_file():
+        return True
+    try:
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return True
+    pr = event.get("pull_request") or {}
+    pr_number = pr.get("number")
+    if not pr_number:
+        return True
+    body = f"{COMMENT_MARKER}\n{summary_path.read_text(encoding='utf-8')}"
+    api = env("GITHUB_API_URL", "https://api.github.com")
+    repo = env("GITHUB_REPOSITORY", "")
+    base = f"{api}/repos/{repo}/issues/{pr_number}/comments"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+    }
+    try:
+        request = Request(base, data=json.dumps({"body": body}).encode(), headers=headers, method="POST")
+        with urlopen(request):
+            return True
+    except HTTPError as error:
+        fork = bool(pr.get("head", {}).get("repo", {}).get("fork", False))
+        if error.code == 403 and fork:
+            print(
+                "Could not post honestenv summary comment (token may be read-only for a fork PR).",
+                flush=True,
+            )
+            return True
+        raise
 
 
 def main() -> int:
@@ -90,11 +156,18 @@ def main() -> int:
     if sarif_path is not None:
         sarif_path.parent.mkdir(parents=True, exist_ok=True)
     install_honestenv()
-    cmd = build_command(sarif_path=sarif_path, summary_path=summary_path)
-    completed = subprocess.run(cmd, check=False)
-    exit_code = int(completed.returncode)
+    commands = [build_command(sarif_path=sarif_path, summary_path=summary_path)]
+    commands.extend(supplemental_commands(sarif_path=sarif_path, summary_path=summary_path))
+    exit_code = 0
+    for cmd in commands:
+        completed = subprocess.run(cmd, check=False)
+        exit_code = max(exit_code, int(completed.returncode))
     if summary_path.is_file():
         append_step_summary(summary_path)
+    try:
+        post_pr_summary_comment(summary_path)
+    except HTTPError:
+        exit_code = max(exit_code, 1)
     outputs = {
         "exit-code": str(exit_code),
         "summary": str(summary_path),

@@ -1,8 +1,12 @@
 import importlib.util
+import io
+import json
+import os
 import re
 import unittest
 from pathlib import Path
 from unittest import mock
+from urllib.error import HTTPError
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = ROOT / "ci" / "action.yml"
@@ -106,9 +110,30 @@ class CompositeGitHubActionTests(unittest.TestCase):
             clear=False,
         ):
             rl_cmd = module.build_command(sarif_path=Path("/tmp/out.sarif"), summary_path=Path("/tmp/summary.md"))
-        self.assertEqual(rl_cmd[1], "rl-gate")
-        self.assertIn("--format", rl_cmd)
-        self.assertIn("sarif", rl_cmd)
+            self.assertEqual(rl_cmd[1], "rl-gate")
+            self.assertIn("--format", rl_cmd)
+            self.assertIn("sarif", rl_cmd)
+            extra = module.supplemental_commands(
+                sarif_path=Path("/tmp/out.sarif"),
+                summary_path=Path("/tmp/summary.md"),
+            )
+            self.assertEqual(len(extra), 1)
+            self.assertIn("markdown", extra[0])
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "COMMAND": "check",
+                "TARGET": "tasks/demo",
+                "ARGS": "",
+                "GITHUB_ANNOTATIONS": "true",
+            },
+            clear=False,
+        ):
+            check_cmd = module.build_command(sarif_path=Path("/tmp/check.sarif"), summary_path=Path("/tmp/summary.md"))
+        self.assertIn("--md", check_cmd)
+        self.assertIn("--sarif", check_cmd)
+        self.assertIn("--github-annotations", check_cmd)
 
     def test_install_from_repo_root_when_local_or_empty(self):
         module = load_runner()
@@ -133,6 +158,29 @@ class CompositeGitHubActionTests(unittest.TestCase):
         self.assertEqual(len(calls), 2)
         for cmd in calls:
             self.assertEqual(cmd[-1], str(ROOT.resolve()))
+
+    def test_fork_pr_comment_403_is_graceful(self):
+        module = load_runner()
+        summary = Path("/tmp/honestenv-ci-summary-test.md")
+        summary.write_text("# summary", encoding="utf-8")
+        event = {"pull_request": {"number": 9, "head": {"repo": {"fork": True}}}}
+        event_path = summary.with_suffix(".event.json")
+        event_path.write_text(json.dumps(event), encoding="utf-8")
+        env = {
+            "GITHUB_ANNOTATIONS": "true",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_EVENT_PATH": str(event_path),
+            "GH_TOKEN": "token",
+            "GITHUB_API_URL": "https://example.test",
+            "GITHUB_REPOSITORY": "org/repo",
+        }
+        error = HTTPError("https://example.test", 403, "forbidden", {}, None)
+        output = io.StringIO()
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
+            module, "urlopen", side_effect=error
+        ), mock.patch("sys.stdout", output):
+            self.assertTrue(module.post_pr_summary_comment(summary))
+        self.assertIn("read-only", output.getvalue())
 
     def test_runner_mentions_action_path_install(self):
         text = RUNNER.read_text(encoding="utf-8")

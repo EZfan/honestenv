@@ -25,8 +25,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git rev-parse HEAD)
-          gh run list --workflow ci.yml --commit "$sha" --json headSha,headBranch,event,status,conclusion --limit 100 \
-            | jq -e --arg sha "$sha" 'any(.[]; .headSha == $sha and .headBranch == "main" and .event == "push" and .status == "completed" and .conclusion == "success")'
+          deadline=$((SECONDS + 5400))
+          while (( SECONDS < deadline )); do
+            runs=$(gh run list --workflow ci.yml --commit "$sha" --json headSha,headBranch,event,status,conclusion --limit 100)
+            if jq -e --arg sha "$sha" 'any(.[]; .headSha == $sha and .headBranch == "main" and .event == "push" and .status == "completed" and .conclusion == "success")' <<<"$runs" >/dev/null; then
+              exit 0
+            fi
+            if jq -e --arg sha "$sha" 'any(.[]; .headSha == $sha and .headBranch == "main" and .event == "push" and .status == "completed" and (.conclusion == "failure" or .conclusion == "cancelled"))' <<<"$runs" >/dev/null; then
+              echo "Main CI finished with failure or cancellation for $sha" >&2
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "Timed out waiting for main CI success for $sha" >&2
+          exit 1
       - name: Check release tag matches package version
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
