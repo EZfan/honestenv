@@ -135,8 +135,20 @@ def iter_verifiers_records(
         log_snippet = record.get("log") or record.get("stderr") or trace.get("log")
         if isinstance(log_snippet, str) and log_snippet.strip():
             extra["log_snippet"] = log_snippet[:2000]
+        blocked_coerce = bool(
+            record.get("dropped")
+            or record.get("mask_sample")
+            or record.get("reward_path_is_directory")
+            or record.get("verifier_timeout_exclusion")
+            or record.get("reward_valid") is False
+        )
         coerced = bool(record.get("coerced_reward_zero"))
-        if trace_ok is True and raw_reward is None and kind in ("none", "unparseable"):
+        if (
+            not blocked_coerce
+            and trace_ok is True
+            and raw_reward is None
+            and kind in ("none", "unparseable")
+        ):
             coerced = True
             extra["coerced_reward_zero"] = True
         if coerced:

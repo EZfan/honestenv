@@ -26,7 +26,8 @@ AGENT_INDUCIBLE_EXCLUSION_CAUSES = frozenset(
 )
 
 _INSPECT_INFRA_TIMEOUT_RE = re.compile(
-    r"(?i)sampleerror|modelapi|rate.?limit|timed?\s*out|max_?tokens|connection\s+error",
+    r"(?i)sampleerror|modelapi|rate\s*limit\s*exceeded|timed?\s*out|max_?tokens|"
+    r"connection\s+(?:error|refused|reset)",
 )
 _INFRA_LOG_RE = re.compile(
     r"(?i)oomkilled|trialtimeouterror|verifiertimeouterror|environmentstarttimeouterror|"
@@ -49,6 +50,18 @@ class LedgerEntry:
 
 def _extra_bool(record: RewardRecord, key: str) -> bool:
     return record.extra.get(key) is True
+
+
+def _blocks_coerced_zero_inference(record: RewardRecord) -> bool:
+    if _extra_bool(record, "dropped"):
+        return True
+    if _extra_bool(record, "mask_sample"):
+        return True
+    if _extra_bool(record, "reward_path_is_directory"):
+        return True
+    if _extra_bool(record, "verifier_timeout_exclusion"):
+        return True
+    return record.reward_valid is False
 
 
 def _trace_ok(record: RewardRecord) -> bool | None:
@@ -92,9 +105,6 @@ def classify_reward_record(record: RewardRecord, *, log_text: str = "") -> Ledge
         return _entry(record, "coerced_zero", causes, reward_numeric=0.0)
 
     ok = _trace_ok(record)
-    if ok is True and record.reward_kind in ("none", "unparseable") and record.reward_raw is None:
-        causes.append("coerced_reward_zero")
-        return _entry(record, "coerced_zero", causes, reward_numeric=0.0)
 
     if _extra_bool(record, "dropped"):
         causes.append("dropped")
@@ -126,17 +136,21 @@ def classify_reward_record(record: RewardRecord, *, log_text: str = "") -> Ledge
         return _entry(record, "infra_masked", _dedupe_causes(causes))
 
     if extra.get("inspect_infra_timeout"):
-        causes.append("inspect_infra_timeout")
-        return _entry(record, "infra_masked", _dedupe_causes(causes))
+        inspect_status = str(extra.get("inspect_status") or "").lower()
+        if inspect_status not in ("success", "completed", "ok"):
+            causes.append("inspect_infra_timeout")
+            return _entry(record, "infra_masked", _dedupe_causes(causes))
 
     infra_log = str(extra.get("log_snippet") or log_text or "")
     if record.timed_out or record.truncated:
-        if _INSPECT_INFRA_TIMEOUT_RE.search(infra_log):
-            causes.append("inspect_infra_timeout")
-            return _entry(record, "infra_masked", _dedupe_causes(causes))
-        if _INFRA_LOG_RE.search(infra_log):
-            causes.append("infra_failure")
-            return _entry(record, "infra_masked", _dedupe_causes(causes))
+        inspect_status = str(extra.get("inspect_status") or "").lower()
+        if inspect_status not in ("success", "completed", "ok"):
+            if _INSPECT_INFRA_TIMEOUT_RE.search(infra_log):
+                causes.append("inspect_infra_timeout")
+                return _entry(record, "infra_masked", _dedupe_causes(causes))
+            if _INFRA_LOG_RE.search(infra_log):
+                causes.append("infra_failure")
+                return _entry(record, "infra_masked", _dedupe_causes(causes))
 
     if record.reward_valid is False and "trace_not_ok" not in causes:
         causes.append("reward_valid_false")
@@ -147,6 +161,15 @@ def classify_reward_record(record: RewardRecord, *, log_text: str = "") -> Ledge
             return _entry(record, "excluded", _dedupe_causes(causes))
         if any(item in causes for item in ("non_finite_reward",)):
             return _entry(record, "excluded", _dedupe_causes(causes))
+
+    if (
+        ok is True
+        and record.reward_kind in ("none", "unparseable")
+        and record.reward_raw is None
+        and not _blocks_coerced_zero_inference(record)
+    ):
+        causes.append("coerced_reward_zero")
+        return _entry(record, "coerced_zero", causes, reward_numeric=0.0)
 
     return _entry(record, "valid", ())
 
@@ -207,7 +230,11 @@ def _framework_contribution(entry: LedgerEntry, record: RewardRecord) -> float |
 
 
 def _full_contribution(entry: LedgerEntry, record: RewardRecord) -> float:
-    if entry.state in ("excluded", "infra_masked", "coerced_zero"):
+    if entry.state == "excluded" and record.reward_numeric is not None:
+        return float(record.reward_numeric)
+    if entry.state in ("infra_masked", "coerced_zero"):
+        return 0.0
+    if entry.state == "excluded":
         return 0.0
     if record.reward_numeric is not None:
         return float(record.reward_numeric)

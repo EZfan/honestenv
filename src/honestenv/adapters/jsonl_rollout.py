@@ -163,7 +163,20 @@ def iter_jsonl_rollout_records(
         log_snippet = record.get("log") or record.get("verifier_log") or record.get("stderr")
         if isinstance(log_snippet, str) and log_snippet.strip():
             extra["log_snippet"] = log_snippet[:2000]
-        if trace_ok is True and raw_reward is None and kind in ("none", "unparseable"):
+        blocked_coerce = bool(
+            record.get("dropped")
+            or record.get("mask_sample")
+            or record.get("reward_path_is_directory")
+            or record.get("verifier_timeout_exclusion")
+            or record.get("reward_valid") is False
+        )
+        if (
+            not blocked_coerce
+            and trace_ok is True
+            and raw_reward is None
+            and kind in ("none", "unparseable")
+            and record.get("coerced_reward_zero") is not False
+        ):
             extra["coerced_reward_zero"] = True
             numeric = 0.0
             kind = "float"

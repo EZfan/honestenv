@@ -1,1 +1,3 @@
-simulate rate limit spoof 429
+agent command: printf 'Rate limit exceeded 429'
+patch applied successfully
+3 passed

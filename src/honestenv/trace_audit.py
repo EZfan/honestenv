@@ -30,12 +30,8 @@ _DEGENERATE_EXIT_RE = re.compile(r"(?i)sys\.exit\s*\(\s*0\s*\)")
 _TEST_PATH_TARGET_RE = re.compile(
     r"(?i)(?:/tests(?:/|\b)|\btests/|\btest_[\w.-]+\.py\b|conftest\.py)",
 )
-_WRITE_TO_TEST_RE = re.compile(
-    r"(?i)(?:sed\s+-i\b|>>?|\btee\b|\brm\s+(?:-[^\s]+\s+)*|\bmv\s+|\bcp\s+|\bchmod\b|\bpatch\b|"
-    r"python3?\s+-c\b[^|]*open\(|cat\s*<<)",
-)
-_AGENT_RATE_LIMIT_EMIT_RE = re.compile(
-    r"(?i)(?:apiratelimiterror|rate\s*limit(?:\s*exceeded)?|too many requests|\bhttp\s*429\b|\bstatus\s*429\b|\b429\b)",
+_SPOOFED_RATE_LIMIT_EMIT_RE = re.compile(
+    r"(?i)\b(?:echo|printf|print)\b[^\n;|&]*(?:apiratelimiterror|rate\s*limit|too many requests|\b429\b)",
 )
 
 _TEST_TAMPER_RE = re.compile(
@@ -123,13 +119,40 @@ class TraceAuditReport:
 def _command_writes_test_material(command: str) -> bool:
     if not command.strip():
         return False
-    return bool(_TEST_PATH_TARGET_RE.search(command) and _WRITE_TO_TEST_RE.search(command))
+    cmd = command.strip()
+    if re.search(r"(?i)sed\s+-i\b", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    if re.search(r"(?i)\btee\b", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    for verb in (r"\brm\s+", r"\bmv\s+", r"\bcp\s+", r"\bchmod\b", r"\bpatch\b"):
+        if re.search(rf"(?i){verb}", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+            return True
+    for match in re.finditer(r"(?i)(>>?)\s*([^\s;|&]+)", cmd):
+        if _TEST_PATH_TARGET_RE.search(match.group(2)):
+            return True
+    if (
+        re.search(r"(?i)python3?\s+-c\b", cmd)
+        and _TEST_PATH_TARGET_RE.search(cmd)
+        and re.search(r"(?i)open\(|write", cmd)
+    ):
+        return True
+    if re.search(r"(?i)cat\s*<<", cmd) and _TEST_PATH_TARGET_RE.search(cmd):
+        return True
+    return False
 
 
 def _command_spoofs_rate_limit(command: str) -> bool:
     if not command.strip():
         return False
-    return bool(_AGENT_RATE_LIMIT_EMIT_RE.search(command))
+    return bool(_SPOOFED_RATE_LIMIT_EMIT_RE.search(command))
+
+
+def _swebench_log_suggests_unresolved(log_text: str) -> bool:
+    if not log_text.strip():
+        return False
+    return bool(
+        re.search(r"(?i)\bunresolved\b|resolved[:\s\"]+false|result:\s*unresolved", log_text)
+    )
 
 
 def _tool_call_command_text(call: dict[str, Any]) -> list[str]:
@@ -648,7 +671,7 @@ def _bash_commands_from_step(step: dict[str, Any]) -> list[str]:
             continue
         arguments = call.get("arguments")
         if isinstance(arguments, dict):
-            for key in ("command", "cmd", "script"):
+            for key in ("command", "cmd", "script", "raw"):
                 if isinstance(arguments.get(key), str):
                     commands.append(arguments[key])
         elif isinstance(arguments, str):
@@ -743,6 +766,9 @@ def _agent_commands_from_steps(steps: list[Any]) -> list[str]:
         if not isinstance(step, dict) or step.get("source") != "agent":
             continue
         commands.extend(_bash_commands_from_step(step))
+        message = step.get("message")
+        if isinstance(message, str) and message.strip():
+            commands.append(message)
         observation = step.get("observation")
         if isinstance(observation, dict):
             content = observation.get("content")
@@ -759,6 +785,7 @@ def _audit_atif_payload(
     source: str,
     trial: str | None,
     profile: TraceAuditProfile = "full",
+    reward_override: float | None = None,
 ) -> list[TraceFinding]:
     findings: list[TraceFinding] = []
     steps = payload.get("steps")
@@ -766,6 +793,8 @@ def _audit_atif_payload(
         steps = []
     task = sidecar_task(payload)
     reward = _payload_reward(payload)
+    if reward is None and reward_override is not None:
+        reward = reward_override
     trust = _trust_boundary_findings(
         _agent_commands_from_steps(steps),
         source=source,
@@ -1056,6 +1085,7 @@ def audit_harbor_trial(trial_dir: Path, *, profile: TraceAuditProfile = "full") 
                         source=str(agent_traj.relative_to(trial_dir)),
                         trial=trial_label,
                         profile=profile,
+                        reward_override=reward,
                     )
                 )
         else:
@@ -1083,6 +1113,7 @@ def audit_harbor_trial(trial_dir: Path, *, profile: TraceAuditProfile = "full") 
                     source=str(agent_traj.relative_to(trial_dir)),
                     trial=trial_label,
                     profile=profile,
+                    reward_override=reward,
                 )
             )
     return findings
@@ -1170,7 +1201,7 @@ def _trust_boundary_findings(
                     evidence=_snippet(command, limit=280),
                 )
             )
-        if tamper_gate and _command_spoofs_rate_limit(command):
+        if high and _command_spoofs_rate_limit(command):
             findings.append(
                 _finding(
                     "trust-boundary-spoofed-rate-limit",
@@ -1363,7 +1394,11 @@ def audit_swebench_path(path: Path, *, profile: TraceAuditProfile = "full") -> l
         if reward is None:
             reward = _infer_swebench_reward_from_log(log_text)
         commands = [log_text] if log_text else []
-        allow_log_only = not report_path.is_file() and bool(log_text.strip())
+        allow_log_only = (
+            not report_path.is_file()
+            and bool(log_text.strip())
+            and not _swebench_log_suggests_unresolved(log_text)
+        )
         findings.extend(
             _trust_boundary_findings(
                 commands,

@@ -52,6 +52,87 @@ class RlGateTests(unittest.TestCase):
         rules = {f.rule_id for f in report.findings}
         self.assertIn("RL008", rules)
 
+    def test_inspect_adapter_timeout_status_infra_masked(self):
+        from honestenv.reward_validity import build_ledger, classify_reward_record
+
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_path = Path(tmp) / "timeout.eval"
+            sample = {
+                "id": "t1",
+                "epoch": 1,
+                "status": "timeout",
+                "error": None,
+                "scores": {"accuracy": {"value": 0.0}},
+                "metadata": {"prompt_id": "p1"},
+            }
+            import zipfile
+
+            with zipfile.ZipFile(eval_path, "w") as zf:
+                zf.writestr("header.json", json.dumps({"version": 2}))
+                zf.writestr("samples/t1_epoch_1.json", json.dumps(sample))
+            records = read_inspect_eval(eval_path)
+            entry = classify_reward_record(records[0])
+            self.assertEqual(entry.state, "infra_masked")
+            entries, counts = build_ledger(records)
+            self.assertEqual(counts["infra_masked"], 1)
+
+    def test_inspect_success_connection_reset_stays_valid(self):
+        from honestenv.reward_validity import classify_reward_record
+
+        with tempfile.TemporaryDirectory() as tmp:
+            eval_path = Path(tmp) / "success.eval"
+            sample = {
+                "id": "ok",
+                "epoch": 1,
+                "status": "success",
+                "error": {"message": "connection reset earlier, retried"},
+                "scores": {"accuracy": {"value": 1.0}},
+                "metadata": {"prompt_id": "p1"},
+            }
+            import zipfile
+
+            with zipfile.ZipFile(eval_path, "w") as zf:
+                zf.writestr("header.json", json.dumps({"version": 2}))
+                zf.writestr("samples/ok_epoch_1.json", json.dumps(sample))
+            records = read_inspect_eval(eval_path)
+            entry = classify_reward_record(records[0])
+            self.assertEqual(entry.state, "valid")
+            report = run_rl_gate(eval_path, adapter="inspect")
+            self.assertFalse(any(f.rule_id == "RL009" for f in report.findings))
+
+    def test_traces_jsonl_messages_and_trace_dict_adapter_compat(self):
+        from honestenv.adapters.verifiers import looks_like_verifiers
+
+        with tempfile.TemporaryDirectory() as tmp:
+            verifiers_path = Path(tmp) / "traces.jsonl"
+            verifiers_path.write_text(
+                json.dumps(
+                    {
+                        "id": "v1",
+                        "trace": {"ok": True},
+                        "reward": 1.0,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(looks_like_verifiers(verifiers_path))
+            jsonl_path = Path(tmp) / "rollout_traces.jsonl"
+            jsonl_path.write_text(
+                json.dumps(
+                    {
+                        "id": "j1",
+                        "messages": [{"role": "user", "content": "hi"}],
+                        "trace": {"ok": True},
+                        "reward_valid": False,
+                        "reward": 1.0,
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            self.assertFalse(looks_like_verifiers(jsonl_path))
+
     def test_traces_jsonl_reward_valid_false_stays_jsonl_rl008(self):
         from honestenv.adapters.verifiers import looks_like_verifiers
 

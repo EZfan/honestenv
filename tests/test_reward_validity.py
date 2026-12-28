@@ -105,10 +105,56 @@ class RewardValidityTests(unittest.TestCase):
                 reward_numeric=None,
                 reward_kind="none",
                 timed_out=True,
-                extra={"inspect_infra_timeout": True},
+                extra={"inspect_infra_timeout": True, "inspect_status": "timeout"},
             )
         )
         self.assertEqual(entry.state, "infra_masked")
+
+    def test_trace_ok_null_reward_not_coerced_when_directory_collision(self):
+        entry = classify_reward_record(
+            _record(
+                reward_numeric=None,
+                reward_kind="none",
+                reward_raw=None,
+                extra={"trace_ok": True, "reward_path_is_directory": True},
+            )
+        )
+        self.assertEqual(entry.state, "excluded")
+        self.assertNotEqual(entry.state, "coerced_zero")
+
+    def test_trace_ok_null_reward_not_coerced_when_mask_sample(self):
+        entry = classify_reward_record(
+            _record(
+                reward_numeric=None,
+                reward_kind="none",
+                reward_raw=None,
+                extra={"trace_ok": True, "mask_sample": True},
+            )
+        )
+        self.assertEqual(entry.state, "infra_masked")
+
+    def test_trace_ok_null_reward_not_coerced_when_dropped(self):
+        entry = classify_reward_record(
+            _record(
+                reward_numeric=None,
+                reward_kind="none",
+                reward_raw=None,
+                extra={"trace_ok": True, "dropped": True},
+            )
+        )
+        self.assertEqual(entry.state, "excluded")
+
+    def test_excluded_numeric_reward_kept_in_full_denominator(self):
+        records = [
+            _record(sample_id="a", reward_numeric=1.0),
+            _record(sample_id="b", reward_numeric=1.0, reward_valid=False, extra={}),
+            _record(sample_id="c", reward_numeric=0.0),
+        ]
+        entries, _ = build_ledger(records)
+        drift = compute_denominator_drift(entries, records)
+        self.assertAlmostEqual(drift["full_denominator_mean"], 2.0 / 3.0)
+        self.assertAlmostEqual(drift["framework_reported_mean"], 0.5)
+        self.assertAlmostEqual(drift["denominator_drift"], -0.166666, places=4)
 
     def test_agent_inducible_exclusion_inflation_helper(self):
         records = [
