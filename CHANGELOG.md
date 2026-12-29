@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- `honestenv --help` now describes the tool and shows copy-paste examples (including the no-Docker `init` + `check --static-only` path); `check`, `audit`, and `test-gates` help explains profiles, tiers, and which options need Docker.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.

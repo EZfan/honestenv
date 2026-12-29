@@ -65,6 +65,22 @@ class CLITest(unittest.TestCase):
             self.assertEqual(exited.exception.code, 0)
             self.assertEqual(stdout.getvalue().strip(), f"honestenv {honestenv.__version__}")
 
+    def test_help_shows_examples_and_command_guidance(self):
+        for args, expected in (
+            (("--help",), ("examples:", "honestenv init my-org/my-task", "--static-only")),
+            (("check", "--help"), ("skip Docker oracle/nop trials", "--profile audit")),
+            (("audit", "--help"), ("--tier static needs no Docker",)),
+        ):
+            with self.subTest(args=args):
+                stdout = io.StringIO()
+                with patch("sys.argv", ["honestenv", *args]), redirect_stdout(stdout), \
+                        self.assertRaises(SystemExit) as exited:
+                    cli.main()
+                self.assertEqual(exited.exception.code, 0)
+                rendered = " ".join(stdout.getvalue().split())
+                for text in expected:
+                    self.assertIn(text, rendered)
+
     def test_trial_rejects_invalid_stop_after_identical(self):
         for value in (1, -1):
             out = self.root / 'out'

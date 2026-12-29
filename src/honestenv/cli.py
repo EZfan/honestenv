@@ -251,7 +251,25 @@ def verify_pack(dataset: Path) -> None:
 
 
 def run() -> int:
-    parser = argparse.ArgumentParser(prog="honestenv")
+    parser = argparse.ArgumentParser(
+        prog="honestenv",
+        description=(
+            "Deterministic QA and anti-reward-hacking audits for Harbor and "
+            "Terminal-Bench agent evaluation tasks."
+        ),
+        epilog=(
+            "examples:\n"
+            "  honestenv init my-org/my-task                 create a task skeleton (no Docker)\n"
+            "  honestenv check tasks/my-task --static-only   static gates only (no Docker)\n"
+            "  honestenv audit path/to/tasks --profile audit --tier full --out state.json\n"
+            "  honestenv audit-traces path/to/harbor-job --md traces.md\n"
+            "  honestenv rl-gate path/to/rollouts.jsonl\n"
+            "\n"
+            "Run `honestenv <command> --help` for command options. "
+            "Quickstart: https://github.com/EZfan/honestenv#quickstart"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("-V", "--version", action="version", version=f"honestenv {__version__}")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -262,11 +280,19 @@ def run() -> int:
     init_parser.add_argument("name", metavar="org/task", help="Harbor name org/task; each part starts with an ASCII letter or digit and contains only letters, digits, dots, hyphens, or underscores, without ..")
     init_parser.add_argument("--force", action="store_true", help="Overwrite scaffold files in an existing task directory")
 
-    check_parser = subparsers.add_parser("check", help="Check a task directory")
-    check_parser.add_argument("task_dir", type=Path)
-    check_parser.add_argument("--out", type=Path)
-    check_parser.add_argument("--profile", choices=("factory", "audit"), default="factory")
-    check_parser.add_argument("--static-only", action="store_true", help="Run schema, lint and factory checks only")
+    check_parser = subparsers.add_parser(
+        "check", help="Check a task directory",
+        description=(
+            "Run schema, lint, factory-policy, reward-contract and verifier gates on one "
+            "task. Without --static-only, also run Docker oracle/nop trials. "
+            "--profile audit accepts an external task or a folder of tasks."
+        ),
+    )
+    check_parser.add_argument("task_dir", type=Path, help="Task directory containing task.toml (or a folder of tasks with --profile audit)")
+    check_parser.add_argument("--out", type=Path, help="Write the JSON check report to this path")
+    check_parser.add_argument("--profile", choices=("factory", "audit"), default="factory",
+                              help="factory: tasks you author (default); audit: external Harbor/Terminal-Bench tasks")
+    check_parser.add_argument("--static-only", action="store_true", help="Run static gates only; skip Docker oracle/nop trials")
     check_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
     check_parser.add_argument("--md", type=Path, metavar="PATH", help="Write Markdown summary to PATH")
     check_parser.add_argument(
@@ -309,8 +335,11 @@ def run() -> int:
     stress_parser.add_argument("--dry-run", action="store_true")
     stress_parser.add_argument("--plan-only", action="store_true")
 
-    test_parser = subparsers.add_parser("test-gates", help="Check tasks in tasks/")
-    test_parser.add_argument("--static-only", action="store_true")
+    test_parser = subparsers.add_parser(
+        "test-gates", help="Check every task in tasks/",
+        description="Run `check` on every task directory under ./tasks (run from the repository root).",
+    )
+    test_parser.add_argument("--static-only", action="store_true", help="Run static gates only; skip Docker oracle/nop trials")
 
     pack_parser = subparsers.add_parser("pack", help="Copy a passing task into a dataset")
     pack_parser.add_argument("task_dir", type=Path)
@@ -341,11 +370,19 @@ def run() -> int:
     card_parser.add_argument("--notes", type=Path)
     card_parser.add_argument("--markdown", type=Path)
 
-    audit_parser = subparsers.add_parser("audit", help="Run a bounded, resumable audit")
-    audit_parser.add_argument("task_dir", type=Path)
-    audit_parser.add_argument("--profile", choices=("factory", "audit"), default="factory")
-    audit_parser.add_argument("--out", type=Path, required=True)
-    audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static")
+    audit_parser = subparsers.add_parser(
+        "audit", help="Run a bounded, resumable audit",
+        description=(
+            "Audit one task or a folder of tasks and write resumable state JSON. "
+            "--tier static needs no Docker; docker/full run Harbor trials in Docker."
+        ),
+    )
+    audit_parser.add_argument("task_dir", type=Path, help="Task directory, or folder containing task directories")
+    audit_parser.add_argument("--profile", choices=("factory", "audit"), default="factory",
+                              help="factory: tasks you author (default); audit: external Harbor/Terminal-Bench tasks")
+    audit_parser.add_argument("--out", type=Path, required=True, help="Write audit state JSON to this path (outside the task packages)")
+    audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static",
+                              help="static/fast: static gates only (default); docker: Harbor trials; full: both")
     audit_parser.add_argument("--workers", type=int, default=1,
                               help="Concurrent tasks or cases (factory Docker/full); audit runtime task parallelism")
     audit_parser.add_argument("--max-cases", type=int, default=1000)
