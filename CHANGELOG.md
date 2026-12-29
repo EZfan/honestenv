@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
-- When the `harbor` executable is missing from `PATH`, `check` / `test-gates` / `pack` now report a failed lint/runtime gate with install instructions instead of aborting with a raw `[Errno 2] No such file or directory: 'harbor'`.
+- When the `harbor` executable is missing from `PATH`, `check` / `test-gates` / `pack` now report a failed lint/runtime gate with install instructions instead of aborting with a raw `[Errno 2] No such file or directory: 'harbor'` ([#139](https://github.com/EZfan/honestenv/pull/139)).
 
 ## [1.1.0] - 2026-12-26
 
