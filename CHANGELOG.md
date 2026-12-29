@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- When the `harbor` executable is missing from `PATH`, `check` / `test-gates` / `pack` now report a failed lint/runtime gate with install instructions instead of aborting with a raw `[Errno 2] No such file or directory: 'harbor'`.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.

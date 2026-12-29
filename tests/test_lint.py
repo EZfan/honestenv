@@ -47,6 +47,20 @@ class HarborLintTest(unittest.TestCase):
             harbor_cli.lint(root, extend_select_all=True)
         self.assertEqual(run.call_count, 2)
 
+    @patch("honestenv.harbor_cli.subprocess.run", side_effect=FileNotFoundError("harbor"))
+    def test_missing_harbor_executable_is_actionable_not_a_crash(self, run):
+        for result in (
+            harbor_cli.lint(Path("task")),
+            harbor_cli.run(Path("task"), agent="oracle"),
+        ):
+            self.assertEqual(result.returncode, 127)
+            self.assertIn("harbor executable not found on PATH", result.stderr)
+            self.assertIn("pip install honestenv", result.stderr)
+        # A missing executable must not be cached as a lint verdict.
+        run.side_effect = None
+        run.return_value = subprocess.CompletedProcess([], 0, stdout="clean", stderr="")
+        self.assertEqual(harbor_cli.lint(Path("task")).returncode, 0)
+
     @patch("honestenv.gates.lint.harbor_cli.lint")
     def test_gate_maps_returncode_and_details(self, lint):
         package = TaskPackage(root=Path("task directory"), content_hash="hash")
