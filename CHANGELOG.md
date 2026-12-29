@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Changed
 
-- README quickstart now leads with the no-Docker `init` + `check --static-only` path and its expected output, before the Docker `--tier full` audit; the Chinese README shows the same expected output.
+- README quickstart now leads with the no-Docker `init` + `check --static-only` path and its expected output, before the Docker `--tier full` audit; the Chinese README shows the same expected output ([#144](https://github.com/EZfan/honestenv/pull/144)).
 
 ## [1.1.0] - 2026-12-26
 
