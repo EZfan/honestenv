@@ -237,6 +237,28 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 1)
         self.assertFalse(json.loads(output.read_text(encoding="utf-8"))["passed"])
 
+    def test_check_rejects_non_task_paths_with_guidance(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        cases = (
+            (self.root / "missing", "task directory does not exist"),
+            (empty, "not a task directory"),
+        )
+        for path, message in cases:
+            with self.subTest(path=path):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    self.assertEqual(self.run_cli("check", path, "--static-only"), 2)
+                self.assertIn(message, stderr.getvalue())
+        folder = self.root / "folder"
+        (folder / "one").mkdir(parents=True)
+        (folder / "one" / "task.toml").write_text("", encoding="utf-8")
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("check", folder, "--static-only"), 2)
+        self.assertIn("is a folder of tasks", stderr.getvalue())
+        self.assertIn("--profile audit", stderr.getvalue())
+
     def test_check_static_only_skips_runtime(self):
         self.assertEqual(self.run_cli("check", self.task, "--static-only"), 0)
         self.mock_agent.assert_not_called()

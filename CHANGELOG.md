@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- `honestenv check` on a missing path, a non-task directory, or a folder of tasks now fails fast (exit 2) with guidance toward `honestenv init`, `test-gates`, or `--profile audit`, instead of a raw errno or gate failures against the wrong directory.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.

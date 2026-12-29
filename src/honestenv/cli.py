@@ -42,6 +42,32 @@ from .scaffold import init_task
 from .types import CheckReport, GateReport, TaskPackage
 
 
+def _require_task_dir(task_dir: Path) -> None:
+    """Fail fast with a usable message when check targets a non-task path."""
+    if not task_dir.exists():
+        raise ValueError(f"task directory does not exist: {task_dir}")
+    if not task_dir.is_dir():
+        raise ValueError(f"task path is not a directory: {task_dir}")
+    if (task_dir / "task.toml").is_file() or (task_dir / "instruction.md").is_file():
+        return
+    children = [
+        path.name for path in sorted(task_dir.iterdir())
+        if path.is_dir() and ((path / "task.toml").is_file() or (path / "instruction.md").is_file())
+    ]
+    if children:
+        raise ValueError(
+            f"{task_dir} is a folder of tasks ({', '.join(children[:3])}"
+            f"{', ...' if len(children) > 3 else ''}), not a single task; check one task "
+            f"(for example `honestenv check {task_dir / children[0]} --static-only`), "
+            "run `honestenv test-gates` from the repository root, or audit the folder "
+            "with `honestenv check <folder> --profile audit --static-only`"
+        )
+    raise ValueError(
+        f"not a task directory: {task_dir} (no task.toml or instruction.md); "
+        "create a task with `honestenv init org/task`, then check tasks/<task>"
+    )
+
+
 def check_task(
     task_dir: Path,
     *,
@@ -56,6 +82,7 @@ def check_task(
         if not schema.passed:
             return _print_report(package, [schema])
     else:
+        _require_task_dir(task_dir)
         package = load(task_dir)
     original_permissions = permissions(package)
     if profile == "audit":
@@ -953,6 +980,7 @@ def run() -> int:
             "calibrate",
             "card",
             "stress",
+            "check",
         ) else 1
 
 
