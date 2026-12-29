@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- `honestenv --help` now describes the tool and shows copy-paste examples (including the no-Docker `init` + `check --static-only` path); `check`, `audit`, and `test-gates` help explains profiles, tiers, and which options need Docker.
+- `honestenv --help` now describes the tool and shows copy-paste examples (including the no-Docker `init` + `check --static-only` path); `check`, `audit`, and `test-gates` help explains profiles, tiers, and which options need Docker ([#142](https://github.com/EZfan/honestenv/pull/142)).
 
 ## [1.1.0] - 2026-12-26
 
