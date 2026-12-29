@@ -11,7 +11,7 @@ from pathlib import Path
 from . import __version__
 from .case_schema import BinaryProfile, Case, Report, Run, record_reward
 from .package import load
-from .harbor_cli import read_reward
+from .harbor_cli import harbor_executable, read_reward
 
 _SENSITIVE_BINARY_NAME = re.compile(
     r"(?i)(^|/)(id_rsa|id_ed25519|id_ecdsa|id_dsa)($|\.)|\.(pem|p12|pfx)$"
@@ -385,13 +385,13 @@ def run_case(task: Path, destination: Path, *, agent: str, expected: str,
                     ("task",), expected, "caller-provided")
         profile = BinaryProfile("binary-v1", 1, 0)
         with tempfile.TemporaryDirectory(prefix="honestenv-jobs-") as jobs:
-            command = ["harbor", "run", "-p", str(snapshot), "-a", agent, "-e", "docker", "--jobs-dir", jobs, "--yes"]
+            command = [harbor_executable(), "run", "-p", str(snapshot), "-a", agent, "-e", "docker", "--jobs-dir", jobs, "--yes"]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
             trial = _trial(Path(jobs))
         if load(snapshot).content_hash != digest:
             raise ValueError("task snapshot changed during execution")
         try:
-            version = subprocess.run(["harbor", "--version"], capture_output=True, text=True, check=False)
+            version = subprocess.run([harbor_executable(), "--version"], capture_output=True, text=True, check=False)
             harbor_version = version.stdout.strip() if version.returncode == 0 else "unknown"
         except OSError:
             harbor_version = "unknown"
@@ -426,7 +426,7 @@ def replay(pack: Path) -> int:
     if load(task).content_hash != metadata["task_hash"]:
         raise ValueError("task snapshot changed")
     with tempfile.TemporaryDirectory(prefix="honestenv-replay-") as jobs:
-        result = subprocess.run(["harbor", "run", "-p", str(task.resolve()), "-a", metadata["agent"],
+        result = subprocess.run([harbor_executable(), "run", "-p", str(task.resolve()), "-a", metadata["agent"],
                                  "-e", "docker", "--jobs-dir", jobs, "--yes"], check=False)
         reward = read_reward(Path(jobs))
         print(f"Replay reward: {reward}")

@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
-- `check` / `test-gates` / `pack` now find the `harbor` executable beside the running Python interpreter when it is not on `PATH`, so installs that only expose the `honestenv` script (for example `uv tool install honestenv`) pass the lint and runtime gates instead of crashing. A clean lint gate now reports `harbor lint clean` instead of empty details ([#143](https://github.com/EZfan/honestenv/pull/143)).
+- `check` / `test-gates` / `pack` now find the `harbor` executable beside the running Python interpreter when it is not on `PATH`, so installs that only expose the `honestenv` script (for example `uv tool install honestenv`) pass the lint and runtime gates instead of crashing. The same lookup now covers every `harbor` invocation honestenv makes itself (`evidence-run`, `replay`, runtime audit trials and version preflight, and stress trials), which previously called bare `harbor` and failed on such installs even after the lint gate passed. A clean lint gate now reports `harbor lint clean` instead of empty details ([#143](https://github.com/EZfan/honestenv/pull/143)).
 
 ## [1.1.0] - 2026-12-26
 

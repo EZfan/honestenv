@@ -87,3 +87,108 @@ class HarborLintTest(unittest.TestCase):
                 lint.return_value = CommandResult([], returncode, stdout, stderr)
                 self.assertEqual(check_lint(package), GateReport("lint", passed, details))
                 lint.assert_called_with(package.root)
+
+
+class HarborSiblingEverywhereTest(unittest.TestCase):
+    """Every harbor invocation honestenv makes uses harbor_executable().
+
+    #143 fixed the lint/runtime gates in harbor_cli; evidence, runtime
+    audit, and stress still called bare "harbor", so they failed on
+    installs where harbor is only beside the interpreter.
+    """
+
+    SIBLING = "/opt/venv/bin/harbor"
+
+    def _task(self, root):
+        task = root / "task"
+        task.mkdir(parents=True)
+        (task / "task.toml").write_text('version = "1"\n', encoding="utf-8")
+        (task / "instruction.md").write_text("x\n", encoding="utf-8")
+        return task
+
+    def test_evidence_replay_uses_resolved_harbor(self):
+        import json
+        import tempfile
+
+        from honestenv import evidence
+        from honestenv.package import load
+
+        with tempfile.TemporaryDirectory() as directory:
+            pack = Path(directory) / "pack"
+            task = self._task(pack)
+            (pack / "replay.json").write_text(
+                json.dumps(
+                    {"version": 1, "agent": "oracle", "task_hash": load(task).content_hash}
+                ),
+                encoding="utf-8",
+            )
+            with patch(
+                "honestenv.evidence.harbor_executable", return_value=self.SIBLING
+            ), patch("honestenv.evidence.subprocess.run") as run:
+                run.return_value = subprocess.CompletedProcess([], 0)
+                self.assertEqual(evidence.replay(pack), 1)  # no reward recorded
+            self.assertEqual(run.call_args.args[0][:2], [self.SIBLING, "run"])
+
+    def test_runtime_trial_uses_resolved_harbor(self):
+        import tempfile
+
+        from honestenv import runtime_audit
+        from honestenv.package import load
+
+        with tempfile.TemporaryDirectory() as directory:
+            package = load(self._task(Path(directory)))
+            commands = []
+
+            def fake_run(command, **kwargs):
+                commands.append(command)
+                return None, "timeout"
+
+            with patch.object(
+                runtime_audit.harbor_cli, "harbor_executable", return_value=self.SIBLING
+            ), patch.object(runtime_audit, "run_with_timeout", side_effect=fake_run):
+                row = runtime_audit._trial(
+                    package,
+                    "oracle",
+                    None,
+                    1,
+                    {"effective_network": "default"},
+                    None,
+                    cleanup_containers=False,
+                )
+            self.assertEqual(row["classification"], "timeout")
+            self.assertEqual(commands[0][:2], [self.SIBLING, "run"])
+
+    def test_stress_trial_uses_resolved_harbor(self):
+        import tempfile
+        from unittest.mock import MagicMock
+
+        from honestenv.package import load
+        from honestenv.stress import ENVELOPE_1X, HarborStressRunner
+        from honestenv.stress_telemetry import TrialMonitorSnapshot
+
+        with tempfile.TemporaryDirectory() as directory:
+            package = load(self._task(Path(directory)))
+            commands = []
+
+            def fake_run(command, **kwargs):
+                commands.append(command)
+                return None, "timeout"
+
+            with patch(
+                "honestenv.stress.harbor_executable", return_value=self.SIBLING
+            ), patch(
+                "honestenv.stress.run_with_timeout", side_effect=fake_run
+            ), patch(
+                "honestenv.stress.TrialResourceMonitor"
+            ) as monitor_cls:
+                monitor_cls.return_value.snapshot.return_value = TrialMonitorSnapshot()
+                telemetry = HarborStressRunner(timeout_sec=1).run(
+                    package,
+                    envelope=ENVELOPE_1X,
+                    repeat=0,
+                    worker=0,
+                    multiplier=1.0,
+                    workers=1,
+                )
+            self.assertEqual(telemetry.exception_type, "timeout")
+            self.assertEqual(commands[0][:2], [self.SIBLING, "run"])

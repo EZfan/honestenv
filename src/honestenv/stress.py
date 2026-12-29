@@ -23,7 +23,7 @@ from .stress_telemetry import (
     parse_verifier_duration_sec,
 )
 from .evidence import _trial as harbor_trial_from_jobs
-from .harbor_cli import read_reward
+from .harbor_cli import harbor_executable, read_reward
 from .package import load
 from .process_timeout import run_with_timeout
 from .types import TaskPackage
@@ -433,7 +433,7 @@ class HarborStressRunner:
             task = shutil.copytree(package.root, work / "task", symlinks=True)
             _apply_envelope_to_task(task, envelope=envelope, multiplier=multiplier)
             jobs = work / "jobs"
-            command = ["harbor", "run", "-p", str(task), "-a", "oracle", "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
+            command = [harbor_executable(), "run", "-p", str(task), "-a", "oracle", "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
             monitor = TrialResourceMonitor(jobs)
             monitor.start()
             trial_name: str | None = None
