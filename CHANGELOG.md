@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- `audit-traces` on a path that does not exist now says `path does not exist: ...` (matching `rl-gate`) instead of claiming it could not detect the trajectory format, or that no trials were found under the missing path when `--format` was given.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.

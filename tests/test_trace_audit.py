@@ -414,3 +414,33 @@ class TraceAuditTests(unittest.TestCase):
             (trial / "verifier" / "reward.txt").write_text("1\n")
             report = audit_path(trial)
             self.assertEqual(trace_audit_exit_code(report), 0)
+
+class AuditTracesMissingPathTests(unittest.TestCase):
+    def test_missing_path_says_so_for_every_format(self):
+        # A typo'd path used to report "could not detect trajectory
+        # format" (auto) or "no ... found under" (explicit --format),
+        # sending users to debug the format instead of the path.
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "nope.jsonl"
+            for fmt in ("auto", "jsonl", "harbor", "atif", "mini-swe-agent", "inspect", "swebench"):
+                with self.subTest(fmt=fmt):
+                    with self.assertRaises(ValueError) as caught:
+                        audit_path(missing, fmt=fmt)
+                    self.assertEqual(
+                        str(caught.exception),
+                        f"path does not exist: {missing.resolve()}",
+                    )
+
+    def test_missing_path_cli_exit_code_and_message(self):
+        import contextlib
+        import io
+
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "nope.jsonl"
+            stderr = io.StringIO()
+            with patch.object(
+                sys, "argv", ["honestenv", "audit-traces", str(missing)]
+            ), contextlib.redirect_stderr(stderr):
+                self.assertEqual(cli.run(), 2)
+            self.assertIn("path does not exist:", stderr.getvalue())
+            self.assertNotIn("could not detect", stderr.getvalue())
