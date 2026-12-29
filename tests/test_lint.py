@@ -47,6 +47,34 @@ class HarborLintTest(unittest.TestCase):
             harbor_cli.lint(root, extend_select_all=True)
         self.assertEqual(run.call_count, 2)
 
+    def test_harbor_executable_falls_back_to_interpreter_sibling(self):
+        import sys
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            sibling = Path(directory) / "harbor"
+            sibling.write_text("#!/bin/sh\n", encoding="utf-8")
+            with patch("honestenv.harbor_cli.shutil.which", return_value=None), \
+                    patch.object(sys, "executable", str(Path(directory) / "python")):
+                self.assertEqual(harbor_cli.harbor_executable(), str(sibling))
+            sibling.unlink()
+            with patch("honestenv.harbor_cli.shutil.which", return_value=None), \
+                    patch.object(sys, "executable", str(Path(directory) / "python")):
+                self.assertEqual(harbor_cli.harbor_executable(), "harbor")
+        with patch("honestenv.harbor_cli.shutil.which", return_value="/usr/bin/harbor"):
+            self.assertEqual(harbor_cli.harbor_executable(), "harbor")
+
+    @patch("honestenv.gates.lint.harbor_cli.lint")
+    def test_gate_fills_empty_lint_details(self, lint):
+        package = TaskPackage(root=Path("task"), content_hash="hash")
+        lint.return_value = CommandResult([], 0, "", "")
+        self.assertEqual(check_lint(package).details, "harbor lint clean")
+        lint.return_value = CommandResult([], 3, "", "  \n")
+        self.assertEqual(
+            check_lint(package).details,
+            "harbor lint exited with status 3 and no output",
+        )
+
     @patch("honestenv.gates.lint.harbor_cli.lint")
     def test_gate_maps_returncode_and_details(self, lint):
         package = TaskPackage(root=Path("task directory"), content_hash="hash")

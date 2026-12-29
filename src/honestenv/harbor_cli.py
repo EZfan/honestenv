@@ -1,11 +1,29 @@
 import hashlib
 import json
 import math
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from .types import CommandResult
+
+
+def harbor_executable() -> str:
+    """Locate the harbor CLI: PATH first, then beside the running interpreter.
+
+    The sibling lookup covers installs where only the honestenv script is
+    exposed on PATH (for example `uv tool install honestenv`, which does not
+    expose dependency executables) and invocations by absolute path without
+    activating the virtual environment.
+    """
+    if shutil.which("harbor"):
+        return "harbor"
+    sibling = Path(sys.executable).parent / "harbor"
+    if sibling.is_file():
+        return str(sibling)
+    return "harbor"
 
 
 _LINT_CACHE: dict[tuple[str, str, bool], CommandResult] = {}
@@ -49,7 +67,7 @@ def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | Non
     if cached is not None:
         return cached
 
-    argv = ["harbor", "lint"]
+    argv = [harbor_executable(), "lint"]
     if extend_select_all:
         argv.extend(["--extend-select", "ALL"])
     argv.append(str(task_dir))
@@ -88,7 +106,7 @@ def read_reward(jobs_dir: Path) -> float | int | None:
 def run(task_dir: Path, *, agent: str) -> CommandResult:
     with tempfile.TemporaryDirectory(prefix="honestenv-jobs-") as directory:
         argv = [
-            "harbor", "run", "-p", str(task_dir), "-a", agent, "-e", "docker",
+            harbor_executable(), "run", "-p", str(task_dir), "-a", agent, "-e", "docker",
             "--jobs-dir", directory, "--yes",
         ]
         result = subprocess.run(argv, capture_output=True, text=True, check=False)
