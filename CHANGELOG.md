@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Fixed
 
-- `honestenv check` on a missing path, a non-task directory, or a folder of tasks now fails fast (exit 2) with guidance toward `honestenv init`, `test-gates`, or `--profile audit`, instead of a raw errno or gate failures against the wrong directory.
+- `honestenv check` on a missing path, a non-task directory, or a folder of tasks now fails fast (exit 2) with guidance toward `honestenv init`, `test-gates`, or `--profile audit` ([#141](https://github.com/EZfan/honestenv/pull/141)), instead of a raw errno or gate failures against the wrong directory.
 
 ## [1.1.0] - 2026-12-26
 
