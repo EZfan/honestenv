@@ -65,6 +65,16 @@ class CLITest(unittest.TestCase):
             self.assertEqual(exited.exception.code, 0)
             self.assertEqual(stdout.getvalue().strip(), f"honestenv {honestenv.__version__}")
 
+    def test_python_module_entrypoint(self):
+        import sys
+
+        result = subprocess.run(
+            [sys.executable, "-m", "honestenv", "--version"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"honestenv {honestenv.__version__}")
+
     def test_trial_rejects_invalid_stop_after_identical(self):
         for value in (1, -1):
             out = self.root / 'out'

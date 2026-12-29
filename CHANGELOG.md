@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Added
+
+- Support `python -m honestenv` as an equivalent entry point to the `honestenv` console script, for environments where the script is not on `PATH`.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.
