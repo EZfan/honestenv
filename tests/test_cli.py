@@ -259,6 +259,20 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("test-gates"), 0)
         self.assertEqual(self.mock_agent.call_count, 2)
 
+    def test_test_gates_missing_or_empty_tasks_dir_is_an_error(self):
+        old_cwd = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, old_cwd)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("test-gates", "--static-only"), 2)
+        self.assertIn("no tasks/ directory", stderr.getvalue())
+        (self.root / "tasks" / "not-a-task").mkdir(parents=True)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("test-gates", "--static-only"), 2)
+        self.assertIn("no tasks found under tasks/", stderr.getvalue())
+
     def test_pack_copies_only_passing_task(self):
         destination = self.root / "dataset"
         self.mock_lint.return_value = GateReport("lint", False, "issues")

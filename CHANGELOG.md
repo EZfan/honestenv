@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Fixed
+
+- `honestenv test-gates` no longer exits 0 silently when `tasks/` exists but contains no task, and no longer reports a raw errno when `tasks/` is missing; both are now clear input errors (exit 2) pointing at `honestenv init org/task`.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.

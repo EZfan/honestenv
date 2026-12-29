@@ -789,10 +789,24 @@ def run() -> int:
 
         if args.command == "test-gates":
             tasks_dir = Path("tasks")
-            reports = [
-                check_task(task_dir, static_only=args.static_only)
+            if not tasks_dir.is_dir():
+                raise ValueError(
+                    "no tasks/ directory in the current directory; run test-gates from a "
+                    "task repository root, or create a first task with `honestenv init org/task`"
+                )
+            task_dirs = [
+                task_dir
                 for task_dir in sorted(tasks_dir.iterdir())
                 if task_dir.is_dir() and (task_dir / "task.toml").is_file()
+            ]
+            if not task_dirs:
+                raise ValueError(
+                    "no tasks found under tasks/ (no subdirectory contains task.toml); "
+                    "create one with `honestenv init org/task`"
+                )
+            reports = [
+                check_task(task_dir, static_only=args.static_only)
+                for task_dir in task_dirs
             ]
             return 0 if all(report.passed for report in reports) else 1
 
@@ -953,6 +967,7 @@ def run() -> int:
             "calibrate",
             "card",
             "stress",
+            "test-gates",
         ) else 1
 
 
