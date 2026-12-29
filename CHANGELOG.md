@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ### Added
 
-- Support `python -m honestenv` as an equivalent entry point to the `honestenv` console script, for environments where the script is not on `PATH`.
+- Support `python -m honestenv` as an equivalent entry point to the `honestenv` console script, for environments where the script is not on `PATH` ([#138](https://github.com/EZfan/honestenv/pull/138)).
 
 ## [1.1.0] - 2026-12-26
 
