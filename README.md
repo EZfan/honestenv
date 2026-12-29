@@ -64,6 +64,27 @@ pip install honestenv
 honestenv --version   # honestenv 1.1.0
 ```
 
+First success, no Docker required. Create a task skeleton and run the static gates:
+
+```sh
+honestenv init my-org/my-task
+honestenv check tasks/my-task --static-only
+```
+
+Expected output (the absolute path will match your current directory):
+
+```text
+tasks/my-task
+/path/to/current-directory/tasks/my-task: passed
+  schema: passed - Task schema is valid
+  lint: passed - harbor lint clean
+  factory: passed - Factory policy checks passed
+  reward-contract: passed - Reward contract checks passed
+  verifier-fn: passed - Verifier false-negative checks passed
+```
+
+Exit code 0 means every gate passed. Drop `--static-only` to also run the Docker oracle/nop trials (requires Docker and Docker Compose).
+
 Audit a Harbor or Terminal-Bench task directory with static gates plus Docker runtime trials:
 
 ```sh
@@ -73,13 +94,6 @@ honestenv audit path/to/tasks \
   --out state.json \
   --summary-md summary.md \
   --evidence-dir findings
-```
-
-Create a new task skeleton and run factory static gates:
-
-```sh
-honestenv init my-org/my-task
-honestenv check tasks/my-task --static-only
 ```
 
 Offline trace audit on saved Harbor trials (JSON / Markdown / SARIF):

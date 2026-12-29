@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+### Changed
+
+- README quickstart now leads with the no-Docker `init` + `check --static-only` path and its expected output, before the Docker `--tier full` audit; the Chinese README shows the same expected output.
+
 ## [1.1.0] - 2026-12-26
 
 Trace formats and CI for SWE-agent-style trajectories and generic RL rollout logs, without changing the root Harbor audit GitHub Action.
