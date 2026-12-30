@@ -34,14 +34,26 @@ PyPI 当前提供 1.1.0。如需从 main 安装开发版本：
 python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
 ```
 
-创建任务骨架并运行静态门禁：
+先跑通最小路径，无需 Docker。创建任务骨架并运行静态门禁：
 
 ```sh
 honestenv init my-org/my-task
 honestenv check tasks/my-task --static-only
 ```
 
-生成的任务位于当前目录中。完整检查需要 Docker 和 Docker Compose。
+预期输出（绝对路径为你的当前目录）：
+
+```text
+tasks/my-task
+/path/to/current-directory/tasks/my-task: passed
+  schema: passed - Task schema is valid
+  lint: passed - harbor lint clean
+  factory: passed - Factory policy checks passed
+  reward-contract: passed - Reward contract checks passed
+  verifier-fn: passed - Verifier false-negative checks passed
+```
+
+退出码 0 表示所有门禁通过。去掉 `--static-only` 还会运行 Docker oracle/nop 试验（需要 Docker 和 Docker Compose）。生成的任务位于当前目录中。
 
 离线轨迹与 RL 导出门禁（无 Docker，无 LLM）：
 

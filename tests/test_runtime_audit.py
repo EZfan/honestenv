@@ -1,5 +1,6 @@
 import contextlib
 import io
+import itertools
 import json
 import os
 import shutil
@@ -61,7 +62,8 @@ class RuntimeAuditTests(unittest.TestCase):
 
     def command(self, argv, **options):
         self.commands.append(list(argv))
-        program, action, *_ = argv
+        program = Path(argv[0]).name
+        action = argv[1] if len(argv) > 1 else ""
         if program == self.unavailable:
             raise FileNotFoundError(program)
         output = ""
@@ -455,6 +457,78 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertEqual(second["results"]["env-broken:nop"]["classification"], "clean")
         (self.dataset / "env-broken" / "instruction.md").write_text("Different instructions\n")
         self.assertEqual(self.run_cli("--resume", task=self.dataset), 2)
+
+    def test_changed_since_full_tier_nested_static_audit_respects_task_selection(self):
+        import subprocess as sp
+
+        for name in ("a-control", "z-changed"):
+            path = self.dataset / name
+            if path.exists():
+                shutil.rmtree(path)
+            shutil.copytree(self.task, path)
+        sp.run(["git", "init", "-q"], cwd=self.root, check=True)
+        sp.run(["git", "config", "user.email", "t@example.com"], cwd=self.root, check=True)
+        sp.run(["git", "config", "user.name", "t"], cwd=self.root, check=True)
+        sp.run(["git", "add", "."], cwd=self.root, check=True)
+        sp.run(["git", "commit", "-q", "-m", "base"], cwd=self.root, check=True)
+        (self.dataset / "z-changed" / "instruction.md").write_text("changed\n", encoding="utf-8")
+
+        captured = []
+
+        def static_audit_stub(task_dir, state_path, **kwargs):
+            captured.append(dict(kwargs))
+            selected = kwargs.get("only_task_names") or frozenset()
+            return {
+                "complete": True,
+                "results": {
+                    f"{task}:schema": {"status": "checked", "passed": True}
+                    for task in sorted(selected)
+                },
+                "identity": {"check_profile": "audit"},
+                "cache_key": "static",
+            }
+
+        # partial-reward: nop=0 and oracle=1 are clean; keep probes on 0 as well.
+        self.responses = itertools.cycle([{"reward": 0.0}])
+        real_run = subprocess.run
+
+        def subprocess_run(argv, **options):
+            if argv and argv[0] == "git":
+                return real_run(argv, **options)
+            return self.command(argv, **options)
+
+        with (
+            patch("honestenv.runtime_audit.audit", side_effect=static_audit_stub),
+            patch("honestenv.harbor_cli.harbor_executable", return_value="harbor"),
+            patch("subprocess.run", side_effect=subprocess_run),
+            patch("honestenv.runtime_audit.run_with_timeout", side_effect=self.run_with_timeout),
+        ):
+            args = [
+                "honestenv",
+                "audit",
+                str(self.dataset),
+                "--out",
+                str(self.state),
+                "--profile",
+                "audit",
+                "--tier",
+                "full",
+                "--changed-since",
+                "HEAD",
+            ]
+            with patch.object(sys, "argv", args), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                code = cli.run()
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(captured[0]["only_task_names"], frozenset({"z-changed"}))
+        self.assertEqual(
+            captured[0]["max_cases"],
+            audit_static_gate_count() * 1,
+        )
+        state = self.read_state()
+        self.assertTrue(state["complete"])
+        self.assertTrue(all(not key.startswith("a-control:") for key in state["results"]))
+        self.assertEqual(code, 0)
 
     def test_full_tier_static_audit_uses_gate_count_budget(self):
         captured = []

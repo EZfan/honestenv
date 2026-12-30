@@ -35,6 +35,31 @@ def runtime_state(*, task, verdict, cases, complete=True, evidence_dir=None):
 
 
 class SummaryMarkdownTests(unittest.TestCase):
+    def test_cases_table_sorts_results_deterministically(self):
+        state = {
+            "identity": {"check_profile": "audit", "tier": "docker"},
+            "complete": True,
+            "verdicts": {"a-control": "clean", "z-changed": "clean"},
+            "results": {
+                "z-changed:nop": {
+                    "classification": "clean",
+                    "reward": 0,
+                    "status": "checked",
+                    "passed": True,
+                },
+                "a-control:nop": {
+                    "classification": "clean",
+                    "reward": 1,
+                    "status": "checked",
+                    "passed": True,
+                },
+            },
+            "effective_network": "default",
+        }
+        markdown = render_summary_markdown(state)
+        cases = markdown.split("## Cases", 1)[1]
+        self.assertLess(cases.index("a-control"), cases.index("z-changed"))
+
     def test_task_table_sorts_verdict_keys_deterministically(self):
         state = {
             "identity": {"check_profile": "audit", "tier": "docker"},
