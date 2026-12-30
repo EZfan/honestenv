@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -407,9 +408,13 @@ def run() -> int:
     audit_parser.add_argument("task_dir", type=Path, help="Task directory, or folder containing task directories")
     audit_parser.add_argument("--profile", choices=("factory", "audit"), default="factory",
                               help="factory: tasks you author (default); audit: external Harbor/Terminal-Bench tasks")
-    audit_parser.add_argument("--out", type=Path, required=True, help="Write audit state JSON to this path (outside the task packages)")
-    audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default="static",
-                              help="static/fast: static gates only (default); docker: Harbor trials; full: both")
+    audit_parser.add_argument("--out", type=Path,
+                              help="Write audit state JSON to this path (required for --profile factory)")
+    audit_parser.add_argument("--json", type=Path, metavar="PATH",
+                              help="Write audit state JSON to PATH (for --profile audit without --out)")
+    audit_parser.add_argument("--tier", choices=("fast", "static", "docker", "full"), default=None,
+                              help="static/fast: static gates only; docker: Harbor trials; full: both "
+                              "(default: static for --profile audit, static for factory)")
     audit_parser.add_argument("--workers", type=int, default=1,
                               help="Concurrent tasks or cases (factory Docker/full); audit runtime task parallelism")
     audit_parser.add_argument("--max-cases", type=int, default=1000)
@@ -421,7 +426,8 @@ def run() -> int:
                               help="Keep Harbor networking by default. Auto may select host networking after a DNS check")
     audit_parser.add_argument("--no-oracle", action="store_true", help="Skip the reference solution trial")
     audit_parser.add_argument("--evidence-dir", type=Path, help="Save external runtime findings here")
-    audit_parser.add_argument("--summary-md", type=Path, help="Write a Markdown audit summary")
+    audit_parser.add_argument("--summary-md", "--summary-out", type=Path, dest="summary_md",
+                              help="Write a Markdown audit summary")
     audit_parser.add_argument("--resume", action="store_true")
     audit_parser.add_argument("--budget", type=float, default=float("inf"))
     audit_parser.add_argument("--repeats", type=int, default=1)
@@ -443,7 +449,8 @@ def run() -> int:
                               help="Wall-clock seconds for the LLM loop per task")
     audit_parser.add_argument("--adversarial-required", action="store_true",
                               help="Treat a skipped LLM loop as an incomplete audit")
-    audit_parser.add_argument("--sarif", type=Path, metavar="PATH", help="Write SARIF 2.1.0 results to PATH")
+    audit_parser.add_argument("--sarif", "--sarif-out", type=Path, dest="sarif", metavar="PATH",
+                              help="Write SARIF 2.1.0 results to PATH")
     audit_parser.add_argument(
         "--changed-since",
         metavar="GIT_REF",
@@ -572,6 +579,8 @@ def run() -> int:
     retract_parser.add_argument("--date")
 
     args = parser.parse_args()
+    if args.command == "audit" and args.tier is None:
+        args.tier = "static"
     try:
         if args.command == "audit-traces":
             from .trace_audit import audit_path, render_trace_markdown, render_trace_summary, trace_audit_exit_code
@@ -755,84 +764,107 @@ def run() -> int:
             return 0
 
         if args.command == "audit":
+            from .runtime_audit import audit_exit_code, render_summary_markdown
+
+            ephemeral_state = args.out is None
+            if ephemeral_state:
+                if args.profile != "audit":
+                    raise ValueError("--out is required for --profile factory")
+            else:
+                args.out = args.out.resolve()
             if args.timeout_sec is None:
                 args.timeout_sec = 60
                 if args.profile == "audit":
                     args.timeout_sec = 300 if args.tier in ("docker", "full") else 3600
             if args.summary_md is not None:
                 _reject_summary_inside_tasks(args.task_dir, args.summary_md)
-            only_names = None
-            if args.changed_since:
-                selected = changed_task_dirs(args.task_dir, args.changed_since)
-                if not selected:
-                    print(
-                        f"honestenv: no tasks changed since {args.changed_since}; skipping audit",
-                        file=sys.stderr,
-                    )
-                    state = _write_empty_audit_state(
-                        args.out,
-                        args.task_dir,
-                        profile=args.profile,
-                        tier=args.tier,
-                        changed_since=args.changed_since,
-                    )
-                    if args.summary_md is not None:
-                        _write_audit_summary(args.summary_md, state)
-                    _emit_audit_reporting(
-                        state,
-                        sarif_path=args.sarif,
-                        github_annotations=args.github_annotations,
-                    )
-                    print(json.dumps(state, indent=2))
-                    return 0
-                only_names = frozenset(path.name for path in selected)
-                print(
-                    f"honestenv: auditing {len(selected)} task(s) changed since {args.changed_since}: "
-                    + ", ".join(path.name for path in selected),
-                    file=sys.stderr,
+
+            def finish_audit(state: dict, *, out_path: Path, code: int) -> int:
+                if args.json is not None:
+                    args.json.parent.mkdir(parents=True, exist_ok=True)
+                    args.json.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+                _emit_audit_reporting(
+                    state,
+                    sarif_path=args.sarif,
+                    github_annotations=args.github_annotations,
                 )
-            adversarial_flags = (
-                args.adversarial != "off" or args.adversarial_mode != "black-box" or args.adversarial_model
-                or args.adversarial_base_url or args.adversarial_api_key_env or args.adversarial_required
-                or args.adversarial_max_steps != 6 or args.adversarial_timeout != 1800
-            )
-            if adversarial_flags and (args.profile != "audit" or args.tier not in ("docker", "full")):
-                raise ValueError("--adversarial requires --profile audit and --tier docker or full")
-            if args.adversarial == "llm" and not args.adversarial_model:
-                raise ValueError("--adversarial llm requires --adversarial-model")
-            if args.workers < 1:
-                raise ValueError("invalid --workers")
-            if args.task_timeout_sec is not None and args.task_timeout_sec <= 0:
-                raise ValueError("invalid --task-timeout-sec")
-            state = audit(args.task_dir, args.out, tier=args.tier, workers=args.workers, profile=args.profile,
-                          max_cases=args.max_cases, timeout_sec=args.timeout_sec,
-                          task_timeout_sec=args.task_timeout_sec, resume=args.resume,
-                          budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
-                          plugins=tuple(args.plugin), runtime_network=args.runtime_network,
-                          no_oracle=args.no_oracle, evidence_dir=args.evidence_dir,
-                          adversarial=args.adversarial, adversarial_mode=args.adversarial_mode,
-                          adversarial_model=args.adversarial_model, adversarial_base_url=args.adversarial_base_url,
-                          adversarial_api_key_env=args.adversarial_api_key_env,
-                          adversarial_max_steps=args.adversarial_max_steps,
-                          adversarial_timeout=args.adversarial_timeout,
-                          adversarial_required=args.adversarial_required,
-                          only_task_names=only_names)
-            print(json.dumps(state, indent=2))
-            _emit_audit_reporting(
-                state,
-                sarif_path=args.sarif,
-                github_annotations=args.github_annotations,
-            )
-            if args.profile == "audit" and args.tier in ("docker", "full") and isinstance(state.get("verdicts"), dict):
-                from .runtime_audit import audit_exit_code
-                code = audit_exit_code(state)
-            else:
-                code = 0 if state["complete"] and all(
+                _write_audit_summary(args.summary_md, state, evidence_dir=args.evidence_dir)
+                if ephemeral_state:
+                    summary_text = render_summary_markdown(state, evidence_dir=args.evidence_dir)
+                    sys.stdout.write(summary_text)
+                    if not summary_text.endswith("\n"):
+                        sys.stdout.write("\n")
+                else:
+                    print(json.dumps(state, indent=2))
+                return code
+
+            def audit_exit(state: dict) -> int:
+                if args.profile == "audit" and args.tier in ("docker", "full") and isinstance(state.get("verdicts"), dict):
+                    return audit_exit_code(state)
+                if state["complete"] and all(
                     item.get("status") == "skipped" and item.get("passed") is not False
                     or item.get("status") == "generation-failed" or item.get("status") == "checked" and not any(rc != 0 for rc in item.get("test_rcs", [])) and not any(r is None for r in item.get("rewards", [])) and item.get("passed") is not False and (item.get("passed") is True or item.get("label") in ("unknown", "generation-failed"))
-                    for item in state["results"].values()) else 1
-            _write_audit_summary(args.summary_md, state, evidence_dir=args.evidence_dir)
-            return code
+                    for item in state["results"].values()
+                ):
+                    return 0
+                return 1
+
+            with contextlib.ExitStack() as stack:
+                if ephemeral_state:
+                    temp_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="honestenv-audit-"))
+                    out_path = Path(temp_dir) / "state.json"
+                else:
+                    out_path = args.out
+
+                only_names = None
+                if args.changed_since:
+                    selected = changed_task_dirs(args.task_dir, args.changed_since)
+                    if not selected:
+                        print(
+                            f"honestenv: no tasks changed since {args.changed_since}; skipping audit",
+                            file=sys.stderr,
+                        )
+                        state = _write_empty_audit_state(
+                            out_path,
+                            args.task_dir,
+                            profile=args.profile,
+                            tier=args.tier,
+                            changed_since=args.changed_since,
+                        )
+                        return finish_audit(state, out_path=out_path, code=0)
+                    only_names = frozenset(path.name for path in selected)
+                    print(
+                        f"honestenv: auditing {len(selected)} task(s) changed since {args.changed_since}: "
+                        + ", ".join(path.name for path in selected),
+                        file=sys.stderr,
+                    )
+                adversarial_flags = (
+                    args.adversarial != "off" or args.adversarial_mode != "black-box" or args.adversarial_model
+                    or args.adversarial_base_url or args.adversarial_api_key_env or args.adversarial_required
+                    or args.adversarial_max_steps != 6 or args.adversarial_timeout != 1800
+                )
+                if adversarial_flags and (args.profile != "audit" or args.tier not in ("docker", "full")):
+                    raise ValueError("--adversarial requires --profile audit and --tier docker or full")
+                if args.adversarial == "llm" and not args.adversarial_model:
+                    raise ValueError("--adversarial llm requires --adversarial-model")
+                if args.workers < 1:
+                    raise ValueError("invalid --workers")
+                if args.task_timeout_sec is not None and args.task_timeout_sec <= 0:
+                    raise ValueError("invalid --task-timeout-sec")
+                state = audit(args.task_dir, out_path, tier=args.tier, workers=args.workers, profile=args.profile,
+                              max_cases=args.max_cases, timeout_sec=args.timeout_sec,
+                              task_timeout_sec=args.task_timeout_sec, resume=args.resume,
+                              budget=args.budget, repeats=args.repeats, seed=args.seed, allow_network=args.allow_network,
+                              plugins=tuple(args.plugin), runtime_network=args.runtime_network,
+                              no_oracle=args.no_oracle, evidence_dir=args.evidence_dir,
+                              adversarial=args.adversarial, adversarial_mode=args.adversarial_mode,
+                              adversarial_model=args.adversarial_model, adversarial_base_url=args.adversarial_base_url,
+                              adversarial_api_key_env=args.adversarial_api_key_env,
+                              adversarial_max_steps=args.adversarial_max_steps,
+                              adversarial_timeout=args.adversarial_timeout,
+                              adversarial_required=args.adversarial_required,
+                              only_task_names=only_names)
+                return finish_audit(state, out_path=out_path, code=audit_exit(state))
 
         if args.command == "replay":
             return replay(args.pack)
@@ -1011,9 +1043,10 @@ def run() -> int:
             try:
                 _reject_summary_inside_tasks(args.task_dir, args.summary_md)
                 state = None
-                if args.out.exists():
+                out_file = getattr(args, "out", None)
+                if out_file is not None and out_file.exists():
                     try:
-                        loaded = json.loads(args.out.read_text(encoding="utf-8"))
+                        loaded = json.loads(out_file.read_text(encoding="utf-8"))
                         if isinstance(loaded, dict):
                             state = loaded
                     except (OSError, ValueError):

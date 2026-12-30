@@ -13,6 +13,10 @@ REQUIRED_INPUTS = (
     "oracle",
     "no-oracle",
     "evidence-dir",
+    "advisory",
+    "changed-only",
+    "comment-pr",
+    "github-annotations",
     "python-version",
     "extra-args",
 )
@@ -69,7 +73,7 @@ class GitHubActionTests(unittest.TestCase):
             for name in REQUIRED_INPUTS:
                 self.assertIn(name, data["inputs"])
             self.assertEqual(data["inputs"]["profile"]["default"], "audit")
-            self.assertEqual(data["inputs"]["tier"]["default"], "full")
+            self.assertEqual(data["inputs"]["tier"]["default"], "static")
             self.assertEqual(data["inputs"]["runtime-network"]["default"], "auto")
             for name in REQUIRED_OUTPUTS:
                 self.assertIn(name, data["outputs"])
@@ -77,7 +81,7 @@ class GitHubActionTests(unittest.TestCase):
             for name in REQUIRED_INPUTS + REQUIRED_OUTPUTS:
                 self.assertRegex(text, rf"(?m)^  {re.escape(name)}:")
             self.assertIn("default: audit", text)
-            self.assertIn("default: full", text)
+            self.assertIn("default: static", text)
             self.assertIn("default: auto", text)
             self.assertIn("using: composite", text)
 
@@ -93,6 +97,7 @@ class GitHubActionTests(unittest.TestCase):
         text, _ = load_action()
         runner = (ROOT / "scripts" / "honestenv_audit_action.py").read_text(encoding="utf-8")
         self.assertIn("github.action_path", text)
+        self.assertIn("GH_TOKEN: ${{ github.token }}", text)
         self.assertIn("pip", runner)
         self.assertIn("install", runner)
         self.assertIn("GITHUB_STEP_SUMMARY", runner)

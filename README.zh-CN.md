@@ -14,7 +14,28 @@ honestenv 是兼容 [Harbor](https://docs.harborframework.com/) 的智能体任�
 
 ## 快速开始
 
-使用 Python 3.12 或更高版本，通过以下任一方式安装已发布的包：
+审计外部 Harbor 或 Terminal-Bench 任务（无需安装、默认无需 Docker）：
+
+```sh
+uvx honestenv audit ./path/to/task --profile audit
+```
+
+终端会输出 Markdown 摘要；静态门禁全部通过时退出码为 `0`。需要 Docker 运行时试验时加上 `--tier full --out state.json`，或在 CI 中接入：
+
+```yaml
+- uses: actions/checkout@v7
+- uses: EZfan/honestenv@v1
+  with:
+    task-path: tasks
+    profile: audit
+    advisory: "true"
+```
+
+`advisory: "false"`（默认）会在发现问题时让作业失败。`tier: full` 或 `docker` 用于运行时审计；默认 `static` 适合 PR 快速检查。
+
+### 创建新任务（factory 模式）
+
+使用 Python 3.12 或更高版本安装：
 
 ```sh
 pip install honestenv
@@ -25,16 +46,10 @@ uv tool install honestenv
 ```
 
 ```sh
-honestenv --version   # honestenv 1.1.0
+honestenv --version   # honestenv 1.2.0
 ```
 
-PyPI 当前提供 1.1.0。如需从 main 安装开发版本：
-
-```sh
-python -m pip install "git+https://github.com/EZfan/honestenv.git@main"
-```
-
-先跑通最小路径，无需 Docker。创建任务骨架并运行静态门禁：
+创建任务骨架并运行静态 factory 门禁（无需 Docker）：
 
 ```sh
 honestenv init my-org/my-task
@@ -53,7 +68,7 @@ tasks/my-task
   verifier-fn: passed - Verifier false-negative checks passed
 ```
 
-退出码 0 表示所有门禁通过。去掉 `--static-only` 还会运行 Docker oracle/nop 试验（需要 Docker 和 Docker Compose）。生成的任务位于当前目录中。
+退出码 0 表示所有门禁通过。去掉 `--static-only` 还会运行 Docker oracle/nop 试验（需要 Docker 和 Docker Compose）。
 
 离线轨迹与 RL 导出门禁（无 Docker，无 LLM）：
 
@@ -241,7 +256,7 @@ jobs:
 
 每个 `<ref>` 都应使用提交 SHA 或标签。runtime action 需要完整的 Git 历史记录来比较拉取请求的基础版本。本仓库在自己的 `test` 和 `runtime` 作业中使用这些复合 action。
 
-Harbor 任务仓库使用根目录 `action.yml`（`uses: EZfan/honestenv@v1.1.0`）运行 `honestenv audit`。轨迹、RL 或工厂静态检查使用 `ci/action.yml`：
+Harbor 与 Terminal-Bench 任务仓库使用根目录 `action.yml`（`uses: EZfan/honestenv@v1`；默认 `tier: static`）。轨迹、RL 或工厂静态检查使用 `ci/action.yml`：
 
 ```yaml
 - uses: EZfan/honestenv/ci@v1.1.0

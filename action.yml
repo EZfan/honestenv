@@ -14,7 +14,7 @@ inputs:
   tier:
     description: Audit tier. One of static, fast, docker, or full.
     required: false
-    default: full
+    default: static
   runtime-network:
     description: Harbor runtime network mode. One of default, auto, or host.
     required: false
@@ -63,6 +63,22 @@ inputs:
     description: Environment variable name that holds the adversarial API key. The key value is never logged.
     required: false
     default: ""
+  advisory:
+    description: When true, always exit 0 while still writing verdict, summary, and annotations.
+    required: false
+    default: "false"
+  changed-only:
+    description: On pull_request events, audit only task subdirectories changed against the PR base ref.
+    required: false
+    default: "false"
+  comment-pr:
+    description: When true on a pull_request with GH_TOKEN, post or update a sticky Markdown PR comment.
+    required: false
+    default: "false"
+  github-annotations:
+    description: Emit GitHub workflow commands for findings when supported.
+    required: false
+    default: "true"
   python-version:
     description: Python version used to install honestenv.
     required: false
@@ -113,8 +129,13 @@ runs:
         ADVERSARIAL_MODEL: ${{ inputs.adversarial-model }}
         ADVERSARIAL_BASE_URL: ${{ inputs.adversarial-base-url }}
         ADVERSARIAL_API_KEY_ENV: ${{ inputs.adversarial-api-key-env }}
+        ADVISORY: ${{ inputs.advisory }}
+        CHANGED_ONLY: ${{ inputs.changed-only }}
+        COMMENT_PR: ${{ inputs.comment-pr }}
+        GITHUB_ANNOTATIONS: ${{ inputs.github-annotations }}
         EXTRA_ARGS: ${{ inputs.extra-args }}
         OUT_PATH: ${{ inputs.out }}
         SUMMARY_PATH: ${{ inputs.summary-path }}
         ACTION_PATH: ${{ github.action_path }}
+        GH_TOKEN: ${{ github.token }}
       run: python "$ACTION_PATH/scripts/honestenv_audit_action.py"

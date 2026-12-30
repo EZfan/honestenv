@@ -231,3 +231,7 @@ class CompositeGitHubActionTests(unittest.TestCase):
         self.assertIn("HONESTENV_VERSION", text)
         self.assertIn("repo_root", text)
         self.assertIn("GITHUB_OUTPUT", text)
+
+    def test_ci_action_passes_gh_token(self):
+        text = ACTION.read_text(encoding="utf-8")
+        self.assertIn("GH_TOKEN: ${{ github.token }}", text)

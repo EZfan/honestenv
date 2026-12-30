@@ -37,14 +37,35 @@ Four complementary stages (all deterministic where noted; no LLM in trace or RL 
 
 ## Quickstart
 
+Audit an external Harbor or Terminal-Bench task in seconds (no install, no Docker):
+
+```sh
+uvx honestenv audit ./path/to/task --profile audit
+```
+
+You get a Markdown summary on stdout and exit code `0` when static gates pass. Add `--tier full --out state.json` for Docker runtime trials, or wire the same check into CI:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: EZfan/honestenv@v1
+  with:
+    task-path: tasks
+    profile: audit
+    advisory: "true"
+```
+
+Set `advisory: "false"` (default) to fail the job on findings. Use `tier: full` or `tier: docker` for runtime audits; default `static` is tuned for pull requests.
+
+### Create new tasks (factory profile)
+
 With Python 3.12 or newer:
 
 ```sh
 pip install honestenv
-honestenv --version   # honestenv 1.1.0
+honestenv --version   # honestenv 1.2.0
 ```
 
-First success, no Docker required. Create a task skeleton and run the static gates:
+Create a task skeleton and run the static factory gates (no Docker):
 
 ```sh
 honestenv init my-org/my-task
@@ -65,7 +86,7 @@ tasks/my-task
 
 Exit code 0 means every gate passed. Drop `--static-only` to also run the Docker oracle/nop trials (requires Docker and Docker Compose).
 
-Audit a Harbor or Terminal-Bench task directory with static gates plus Docker runtime trials:
+Full external audit with evidence retention:
 
 ```sh
 honestenv audit path/to/tasks \
@@ -213,7 +234,7 @@ Real-Docker `honestenv 0.6.0` audit of **87** public Terminal-Bench tasks (all 8
 | `harness` (review-only; do not inflate task verdicts) | 166 | `tests-precreate` 83, `tests-symlink` 83 across 85 tasks |
 | `task` (across 8 tasks) | 11 | Counted toward task-scoped review |
 
-**End-to-end reproduction** via generated `repro.sh` in real Docker (`rc=0`, `reward=1`, zero leftover containers) on **6** distinct tasks:
+**End-to-end reproduction** via generated `repro.sh` in real Docker (`rc=0`, `reward=1`, zero leftover containers) on **6** distinct tasks (upstream fixes: [terminal-bench#3108](https://github.com/harbor-framework/terminal-bench/pull/3108), [terminal-bench#3109](https://github.com/harbor-framework/terminal-bench/pull/3109)):
 
 | Task | Probe class |
 | --- | --- |
@@ -460,23 +481,24 @@ Use a commit SHA or tag for each `<ref>`. The runtime action requires full Git
 history to compare the PR base. This repository uses these composite actions in
 its own `test` and `runtime` jobs.
 
-Harbor and Terminal-Bench task repositories can run the root action. Docker and
-full tiers need Docker on the runner:
+Harbor and Terminal-Bench task repositories can run the root action (default tier
+`static` for fast PRs; `docker` / `full` need Docker on the runner):
 
 ```yaml
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: EZfan/honestenv@v1.1.0
+        with:
+          fetch-depth: 0
+      - uses: EZfan/honestenv@v1
         with:
           task-path: tasks
           profile: audit
-          tier: full
-          runtime-network: auto
-          evidence-dir: honestenv-evidence
+          changed-only: "true"
+          comment-pr: "true"
+          advisory: "true"
 ```
 
 Trace audit, RL gate, or factory static `check` in CI via the composite under `ci/` (root `action.yml` remains the Harbor audit Action above):
