@@ -87,37 +87,9 @@ OpenEnv 0.15.0 的 CLI 不加载第三方 `openenv.validation.graders` entry poi
 
 ## 工作流
 
-```mermaid
-flowchart TD
-    A([Task])
-    B["Static & Policy Gates<br/>Schema / Factory / Lint"]
-    C["Docker Runtime Gates<br/>Oracle = 1, Nop = 0"]
-    D["Pack / Verify-pack"]
-    E([CI Regression])
-
-    F["审计探针与变异<br/>audit --tier docker|full"]
-    G["Evidence-run 与 replay<br/>选定 Harbor 案例"]
-    H["对抗探索与模型试跑校准"]
-    I["修复后回归门禁自动化"]
-
-    A --> B --> C --> D --> E
-    A --> F
-    A --> G
-    F -. planned .-> H
-    G -. planned .-> I
-    I -. planned .-> E
-
-    classDef entry fill:#e8eef6,stroke:#526b85,color:#172b3e
-    classDef gate fill:#e8f2ed,stroke:#567b69,color:#18382b
-    classDef output fill:#f5eee2,stroke:#907451,color:#46331d
-    classDef planned fill:#f0edf5,stroke:#796b8b,color:#352a43,stroke-dasharray: 5 5
-    class A entry
-    class B,C gate
-    class D,E output
-    class F gate
-    class G output
-    class H,I planned
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/EZfan/honestenv/main/docs/assets/qa-pipeline.jpg" alt="honestenv 四阶段确定性 QA 与防奖励黑客审计架构图" width="100%">
+</p>
 
 实线表示现有路径，虚线表示规划能力。`evidence-run` 按[证据重放文档](docs/evidence-replay.md)中的条件保留选定的 Harbor 案例，`replay` 重跑保留的快照；`verify-pack` 单独核验清单和哈希。
 
