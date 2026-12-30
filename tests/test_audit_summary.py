@@ -132,6 +132,60 @@ class SummaryMarkdownTests(unittest.TestCase):
         self.assertIn("Audit error: `harbor unavailable`", markdown)
         self.assertIn("Overall verdict: `error`", markdown)
 
+    def test_summary_tier_label_prefers_tier_display(self):
+        for tier_display, expected in (("static", "static"), ("fast", "fast")):
+            with self.subTest(tier_display=tier_display):
+                state = {
+                    "identity": {"check_profile": "audit", "tier": "fast"},
+                    "tier_display": tier_display,
+                    "complete": True,
+                    "results": {},
+                }
+                markdown = render_summary_markdown(state)
+                self.assertIn(f"- Tier: `{expected}`", markdown)
+
+    def test_summary_tier_label_defaults_normalized_fast_to_static(self):
+        state = {
+            "identity": {"check_profile": "audit", "tier": "fast"},
+            "complete": True,
+            "results": {},
+        }
+        markdown = render_summary_markdown(state)
+        self.assertIn("- Tier: `static`", markdown)
+
+    def test_clean_summary_includes_gate_warnings(self):
+        state = {
+            "identity": {"check_profile": "audit", "tier": "fast"},
+            "tier_display": "static",
+            "complete": True,
+            "results": {
+                "demo-task:lint": {
+                    "status": "checked",
+                    "passed": True,
+                    "details": "Audit checks passed; warning: Harbor default lists lint rules",
+                },
+            },
+        }
+        markdown = render_summary_markdown(state)
+        self.assertEqual(overall_verdict(state), "clean")
+        self.assertIn("### Warnings", markdown)
+        self.assertIn("Harbor default lists lint rules", markdown)
+
+    def test_clean_summary_omits_empty_warnings_section(self):
+        state = {
+            "identity": {"check_profile": "audit", "tier": "fast"},
+            "complete": True,
+            "results": {
+                "demo-task:schema": {
+                    "status": "checked",
+                    "passed": True,
+                    "details": "Task schema is valid",
+                },
+            },
+        }
+        markdown = render_summary_markdown(state)
+        self.assertNotIn("### Warnings", markdown)
+
 
 class SummaryCliTests(unittest.TestCase):
     setUp = _RuntimeAuditTests.setUp
@@ -188,6 +242,41 @@ class SummaryCliTests(unittest.TestCase):
         text = summary.read_text()
         self.assertIn("Overall verdict: `error`", text)
         self.assertIn("harbor unavailable", text)
+
+
+class SummaryTierCliTests(unittest.TestCase):
+    def test_audit_profile_static_and_fast_tier_labels(self):
+        import os
+        import subprocess
+        import sys
+
+        fixtures = Path(__file__).parent / "fixtures" / "runtime_audit" / "partial-reward"
+        root = Path(__file__).resolve().parents[1]
+        env = {**os.environ, "PYTHONPATH": str(root / "src")}
+        for tier, expected in (("static", "static"), ("fast", "fast")):
+            with self.subTest(tier=tier):
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "honestenv.cli",
+                        "audit",
+                        str(fixtures),
+                        "--profile",
+                        "audit",
+                        "--tier",
+                        tier,
+                    ],
+                    capture_output=True,
+                    text=True,
+                    cwd=root,
+                    env=env,
+                )
+                self.assertIn(
+                    f"- Tier: `{expected}`",
+                    result.stdout,
+                    result.stdout + result.stderr,
+                )
 
 
 class SummaryFactoryCliTests(unittest.TestCase):

@@ -161,6 +161,7 @@ def _write_empty_audit_state(path: Path, task_dir: Path, *, profile: str, tier: 
         "cache_key": digest_json(identity),
         "results": {},
         "complete": True,
+        **({"tier_display": tier} if tier in ("static", "fast") else {}),
         "skipped": {
             "reason": "no_tasks_changed",
             "benchmark_dir": str(task_dir.resolve()),
