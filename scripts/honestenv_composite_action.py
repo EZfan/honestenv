@@ -169,10 +169,11 @@ def post_pr_summary_comment(summary_path: Path) -> bool:
         with urlopen(request):
             return True
     except HTTPError as error:
-        fork = bool(pr.get("head", {}).get("repo", {}).get("fork", False))
-        if error.code == 403 and fork:
+        if error.code == 403:
+            fork = bool(pr.get("head", {}).get("repo", {}).get("fork", False))
+            hint = "a fork PR" if fork else "this pull request"
             print(
-                "Could not post honestenv summary comment (token may be read-only for a fork PR).",
+                f"Could not post honestenv summary comment (token may be read-only for {hint}).",
                 flush=True,
             )
             return True
@@ -196,8 +197,9 @@ def main() -> int:
         append_step_summary(summary_path)
     try:
         post_pr_summary_comment(summary_path)
-    except HTTPError:
-        exit_code = max(exit_code, 1)
+    except HTTPError as error:
+        if error.code != 403:
+            exit_code = max(exit_code, 1)
     outputs = {
         "exit-code": str(exit_code),
         "summary": str(summary_path),

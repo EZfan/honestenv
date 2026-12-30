@@ -9,9 +9,11 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
-
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 TRUE_VALUES = {"1", "true", "yes", "on"}
+COMMENT_MARKER = "<!-- honestenv-audit-summary -->"
 
 
 def env(name: str, default: str = "") -> str:
@@ -67,9 +69,107 @@ def overall_verdict(state_path: Path, code: int) -> str:
         return fallback
 
 
-def build_command(out_path: Path, summary_path: Path, evidence_dir: str) -> list[str]:
+def pull_request_base_ref() -> str | None:
+    if env("GITHUB_EVENT_NAME", "") != "pull_request":
+        return None
+    event_path = env("GITHUB_EVENT_PATH", "")
+    if not event_path:
+        return None
+    try:
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    pr = event.get("pull_request")
+    if not isinstance(pr, dict):
+        return None
+    base = pr.get("base")
+    if isinstance(base, dict):
+        sha = base.get("sha")
+        if isinstance(sha, str) and sha.strip():
+            return sha.strip()
+        ref = base.get("ref")
+        if isinstance(ref, str) and ref.strip():
+            return ref.strip()
+    return None
+
+
+def _find_pr_comment_id(api_base: str, repo: str, pr_number: int, headers: dict[str, str], marker: str) -> int | None:
+    page = 1
+    while page <= 20:
+        list_url = f"{api_base}/repos/{repo}/issues/{pr_number}/comments?per_page=100&page={page}"
+        request = Request(list_url, headers=headers, method="GET")
+        with urlopen(request) as response:
+            comments = json.loads(response.read().decode("utf-8"))
+        if not isinstance(comments, list):
+            break
+        for comment in comments:
+            if isinstance(comment, dict) and marker in str(comment.get("body") or ""):
+                comment_id = comment.get("id")
+                if isinstance(comment_id, int):
+                    return comment_id
+        if len(comments) < 100:
+            break
+        page += 1
+    return None
+
+
+def post_pr_summary_comment(summary_path: Path) -> bool:
+    if not is_true(env("COMMENT_PR", "false")):
+        return True
+    event_path = env("GITHUB_EVENT_PATH", "")
+    token = env("GH_TOKEN", "") or env("GITHUB_TOKEN", "")
+    if env("GITHUB_EVENT_NAME", "") != "pull_request" or not event_path or not token or not summary_path.is_file():
+        return True
+    try:
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return True
+    pr = event.get("pull_request") or {}
+    pr_number = pr.get("number")
+    if not pr_number:
+        return True
+    body = f"{COMMENT_MARKER}\n{summary_path.read_text(encoding='utf-8')}"
+    api = env("GITHUB_API_URL", "https://api.github.com")
+    repo = env("GITHUB_REPOSITORY", "")
+    base = f"{api}/repos/{repo}/issues/{pr_number}/comments"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/vnd.github+json",
+        "Content-Type": "application/json",
+    }
+    try:
+        existing_id = _find_pr_comment_id(api, repo, int(pr_number), headers, COMMENT_MARKER)
+        if existing_id is not None:
+            update_url = f"{api}/repos/{repo}/issues/comments/{existing_id}"
+            request = Request(
+                update_url,
+                data=json.dumps({"body": body}).encode(),
+                headers=headers,
+                method="PATCH",
+            )
+        else:
+            request = Request(base, data=json.dumps({"body": body}).encode(), headers=headers, method="POST")
+        with urlopen(request):
+            return True
+    except HTTPError as error:
+        if error.code == 403:
+            print(
+                "Could not post honestenv audit PR comment (token may be read-only for this pull request).",
+                flush=True,
+            )
+            return True
+        raise
+
+
+def build_command(
+    out_path: Path,
+    summary_path: Path,
+    evidence_dir: str,
+    *,
+    changed_since: str | None,
+) -> list[str]:
     profile = env("PROFILE", "audit")
-    tier = env("TIER", "full")
+    tier = env("TIER", "static")
     command = [
         "honestenv", "audit", env("TASK_PATH"),
         "--profile", profile,
@@ -77,8 +177,12 @@ def build_command(out_path: Path, summary_path: Path, evidence_dir: str) -> list
         "--out", str(out_path),
         "--summary-md", str(summary_path),
     ]
+    if changed_since:
+        command.extend(["--changed-since", changed_since])
     if profile == "audit" and tier in ("docker", "full"):
         command.extend(["--runtime-network", env("RUNTIME_NETWORK", "auto")])
+    if is_true(env("GITHUB_ANNOTATIONS", "true")):
+        command.append("--github-annotations")
     timeout = env("TIMEOUT").strip()
     if timeout:
         command.extend(["--timeout", timeout])
@@ -112,6 +216,33 @@ def build_command(out_path: Path, summary_path: Path, evidence_dir: str) -> list
     return command
 
 
+def write_clean_skip_summary(summary_path: Path) -> None:
+    summary_path.write_text(
+        "# honestenv audit\n\n"
+        "No task directories changed under the configured `task-path` for this pull request.\n\n"
+        "Overall verdict: `clean`\n",
+        encoding="utf-8",
+    )
+
+
+def skip_changed_only(summary_path: Path, out_path: Path) -> int:
+    write_clean_skip_summary(summary_path)
+    state = {
+        "complete": True,
+        "verdicts": {},
+        "results": {},
+        "identity": {"check_profile": env("PROFILE", "audit"), "tier": env("TIER", "static")},
+    }
+    out_path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+    append_step_summary(summary_path)
+    write_github_output({
+        "verdict": "clean",
+        "summary-path": str(summary_path),
+        "evidence-dir": env("EVIDENCE_DIR").strip(),
+    })
+    return 0
+
+
 def main() -> int:
     action_path = env("ACTION_PATH") or env("GITHUB_ACTION_PATH")
     if not action_path:
@@ -132,7 +263,28 @@ def main() -> int:
     if evidence_dir:
         Path(evidence_dir).mkdir(parents=True, exist_ok=True)
 
-    completed = subprocess.run(build_command(out_path, summary_path, evidence_dir), check=False)
+    changed_since = None
+    if is_true(env("CHANGED_ONLY", "false")):
+        changed_since = pull_request_base_ref()
+        if changed_since:
+            try:
+                from honestenv.reporting.git_tasks import changed_task_dirs
+
+                if not changed_task_dirs(Path(env("TASK_PATH")), changed_since):
+                    code = skip_changed_only(summary_path, out_path)
+                    try:
+                        post_pr_summary_comment(summary_path)
+                    except HTTPError as error:
+                        if error.code != 403:
+                            code = max(code, 1)
+                    return code
+            except ValueError as error:
+                print(f"honestenv action: changed-only skipped: {error}", flush=True)
+
+    completed = subprocess.run(
+        build_command(out_path, summary_path, evidence_dir, changed_since=changed_since),
+        check=False,
+    )
     code = completed.returncode
 
     if not summary_path.is_file():
@@ -143,11 +295,24 @@ def main() -> int:
             encoding="utf-8",
         )
     append_step_summary(summary_path)
+    try:
+        post_pr_summary_comment(summary_path)
+    except HTTPError as error:
+        if error.code == 403:
+            print(
+                "Could not post honestenv audit PR comment (token may be read-only for this pull request).",
+                flush=True,
+            )
+        else:
+            code = max(code, 1)
+    verdict = overall_verdict(out_path, code)
     write_github_output({
-        "verdict": overall_verdict(out_path, code),
+        "verdict": verdict,
         "summary-path": str(summary_path),
         "evidence-dir": evidence_dir,
     })
+    if is_true(env("ADVISORY", "false")) and code in (0, 1):
+        return 0
     return code
 
 

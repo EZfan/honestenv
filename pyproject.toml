@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "honestenv"
 dynamic = ["version"]
-description = "A Harbor-compatible factory for verifiable agent tasks"
+description = "Deterministic anti-reward-hacking & verifier QA auditor for Harbor and Terminal-Bench tasks"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-keywords = ["Harbor", "evaluation tasks", "quality gates"]
+keywords = ["Harbor", "Terminal-Bench", "reward-hacking", "evaluation", "RL environments", "quality gates"]
 classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
