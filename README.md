@@ -24,29 +24,9 @@ honestenv is a [Harbor](https://docs.harborframework.com/)-compatible QA tool fo
 
 Four complementary stages (all deterministic where noted; no LLM in trace or RL gates):
 
-```mermaid
-flowchart TB
-  subgraph P1["1 · Task gates (Docker optional)"]
-    C1["honestenv check<br/>factory or audit profile"]
-    C2["honestenv audit --tier static|docker|full"]
-  end
-  subgraph P2["2 · Offline traces (no Docker)"]
-    T["honestenv audit-traces"]
-  end
-  subgraph P3["3 · Runtime depth"]
-    S["honestenv stress"]
-    V["check --oracle-variants"]
-  end
-  subgraph P4["4 · RL / bench exports"]
-    R["honestenv rl-gate"]
-  end
-  O["Reports: JSON · Markdown · SARIF 2.1.0 · GitHub annotations"]
-
-  P1 --> O
-  P2 --> O
-  P3 --> O
-  P4 --> O
-```
+<p align="center">
+  <img src="https://raw.githubusercontent.com/EZfan/honestenv/main/docs/assets/qa-pipeline.jpg" alt="honestenv 4-Stage Deterministic QA & Anti-Reward-Hacking Pipeline" width="100%">
+</p>
 
 | Stage | Command | Needs Docker | Typical input |
 | --- | --- | ---: | --- |
