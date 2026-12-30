@@ -6,31 +6,34 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [1.2.0] - 2026-12-30
 
-Production-oriented external adoption: zero-friction `honestenv audit` for Terminal-Bench/Harbor trees, PR-friendly GitHub Actions, and docs quickstart for third-party repos.
+Release combining v1.2.0 core QA/RL gates ([#137](https://github.com/EZfan/honestenv/pull/137)), CLI and README usability ([#147](https://github.com/EZfan/honestenv/pull/147)), README pipeline illustration ([#148](https://github.com/EZfan/honestenv/pull/148)), and external adoption (zero-friction audit CLI + PR-ready GitHub Action) ([#149](https://github.com/EZfan/honestenv/pull/149)).
 
 ### Added
 
-- `honestenv audit <task> --profile audit` without `--out` or `--tier` runs a static audit, prints a Markdown summary to stdout, and uses a temporary state directory removed on exit; optional `--json`, `--summary-out`, and `--sarif-out` still write artifacts ([#137](https://github.com/EZfan/honestenv/pull/137)).
-- Root `action.yml` inputs `advisory`, `changed-only`, `comment-pr`, and `github-annotations` for non-blocking trials, incremental PR scans, sticky PR comments, and workflow annotations ([#147](https://github.com/EZfan/honestenv/pull/147)).
-- Support `python -m honestenv` as an equivalent entry point to the `honestenv` console script ([#138](https://github.com/EZfan/honestenv/pull/138)).
-- `honestenv --help` now describes the tool and shows copy-paste examples; `check`, `audit`, and `test-gates` help explains profiles, tiers, and which options need Docker ([#142](https://github.com/EZfan/honestenv/pull/142)).
+- `rl-gate` reward validity ledger and training denominator drift checks; `verifiers` `traces.jsonl` adapter ([#137](https://github.com/EZfan/honestenv/pull/137)).
+- `audit-traces` Inspect AI and SWE-bench log adapters plus `trust-boundary` profile ([#137](https://github.com/EZfan/honestenv/pull/137)).
+- `ci/action.yml` composite: SARIF and Markdown summary fixes; publish workflow waits for CI on the release commit ([#137](https://github.com/EZfan/honestenv/pull/137)).
+- Support `python -m honestenv` as an equivalent entry point to the `honestenv` console script ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- `honestenv --help` describes the tool with copy-paste examples; `check`, `audit`, and `test-gates` help explain profiles, tiers, and Docker requirements ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- README **QA pipeline** section uses the visual architecture graphic `docs/assets/qa-pipeline.jpg` (English and Chinese READMEs) ([#148](https://github.com/EZfan/honestenv/pull/148)).
+- `honestenv audit <task> --profile audit` without `--out` or `--tier` runs a static audit, prints a Markdown summary to stdout, and uses a temporary state directory removed on exit; optional `--json`, `--summary-out`, and `--sarif-out` still write artifacts ([#149](https://github.com/EZfan/honestenv/pull/149)).
+- Root `action.yml` inputs `advisory`, `changed-only`, `comment-pr`, and `github-annotations` for non-blocking trials, incremental PR scans, sticky PR comments, and workflow annotations ([#149](https://github.com/EZfan/honestenv/pull/149)).
 
 ### Changed
 
-- Root GitHub Action default audit tier is `static` for fast PR checks; `docker` / `full` remain selectable ([#147](https://github.com/EZfan/honestenv/pull/147)).
-- README quickstart leads with `uvx honestenv audit` on an external task and a five-line `uses: EZfan/honestenv@v1` workflow ([#148](https://github.com/EZfan/honestenv/pull/148)).
-- `pyproject.toml` description and keywords emphasize Harbor, Terminal-Bench, and anti-reward-hacking QA.
+- README Action examples pin `uses: EZfan/honestenv@v1.1.0` where applicable ([#137](https://github.com/EZfan/honestenv/pull/137)).
+- README quickstart leads with the no-Docker `init` + `check --static-only` path and expected output ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- Root GitHub Action default audit tier is `static` for fast PR checks; `docker` / `full` remain selectable ([#149](https://github.com/EZfan/honestenv/pull/149)).
+- README quickstart leads with `uvx honestenv audit` on an external task and a five-line `uses: EZfan/honestenv@v1` workflow; version `1.2.0` and `pyproject.toml` description/keywords emphasize Harbor, Terminal-Bench, and anti-reward-hacking QA ([#149](https://github.com/EZfan/honestenv/pull/149)).
 
 ### Fixed
 
-- `ci/action.yml` passes `GH_TOKEN` so PR summary comments can run; fork and read-only token `403` responses log a warning and do not fail the job ([#147](https://github.com/EZfan/honestenv/pull/147)).
-- When the `harbor` executable is missing from `PATH`, `check` / `test-gates` / `pack` now report a failed lint/runtime gate with install instructions instead of aborting with a raw `[Errno 2] No such file or directory: 'harbor'` ([#139](https://github.com/EZfan/honestenv/pull/139)).
-- `honestenv test-gates` no longer exits 0 silently when `tasks/` exists but contains no task ([#140](https://github.com/EZfan/honestenv/pull/140)).
-- `honestenv check` on a missing path, a non-task directory, or a folder of tasks now fails fast with guidance ([#141](https://github.com/EZfan/honestenv/pull/141)).
-- `check` / `test-gates` / `pack` resolve `harbor` beside the running Python interpreter when it is not on `PATH` ([#143](https://github.com/EZfan/honestenv/pull/143), [#145](https://github.com/EZfan/honestenv/pull/145)).
-- `audit-traces` on a missing path reports `path does not exist` ([#146](https://github.com/EZfan/honestenv/pull/146)).
-- Runtime audit with `--changed-since` no longer runs nested static checks against unselected tasks.
-- Audit summary Markdown `Cases` tables list rows in stable sorted order.
+- When the `harbor` executable is missing from `PATH`, `check` / `test-gates` / `pack` report a failed lint/runtime gate with install instructions; `harbor_executable()` resolves Harbor beside `sys.executable` for all honestenv-invoked Harbor calls ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- `honestenv test-gates` no longer exits 0 when `tasks/` is missing or empty; `honestenv check` fails fast on non-task paths with actionable guidance ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- `audit-traces` on a missing path reports `path does not exist` ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- Runtime audit with `--changed-since` and `--tier full` no longer runs nested static checks against unselected sibling tasks ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- Audit summary Markdown `Cases` tables list rows in stable sorted order regardless of concurrent completion ([#147](https://github.com/EZfan/honestenv/pull/147)).
+- `ci/action.yml` passes `GH_TOKEN` so PR summary comments can run; fork and read-only token `403` responses log a warning and do not fail the job ([#149](https://github.com/EZfan/honestenv/pull/149)).
 
 ## [1.1.0] - 2026-12-26
 
