@@ -1,11 +1,29 @@
 import hashlib
 import json
 import math
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from .types import CommandResult
+
+
+def harbor_executable() -> str:
+    """Locate the harbor CLI: PATH first, then beside the running interpreter.
+
+    The sibling lookup covers installs where only the honestenv script is
+    exposed on PATH (for example `uv tool install honestenv`, which does not
+    expose dependency executables) and invocations by absolute path without
+    activating the virtual environment.
+    """
+    if shutil.which("harbor"):
+        return "harbor"
+    sibling = Path(sys.executable).parent / "harbor"
+    if sibling.is_file():
+        return str(sibling)
+    return "harbor"
 
 
 _LINT_CACHE: dict[tuple[str, str, bool], CommandResult] = {}
@@ -41,6 +59,28 @@ def _lint_input_digest(root: Path) -> str:
     return hasher.hexdigest()
 
 
+HARBOR_MISSING = (
+    "harbor executable not found on PATH; honestenv needs Harbor for lint and "
+    "runtime checks. Install it with `pip install honestenv` (which pulls in "
+    "harbor>=0.27.0,<1.0) in the same environment, make sure that environment's "
+    "bin directory is on PATH, then retry."
+)
+
+
+def _run_harbor(argv: list[str], **options) -> CommandResult | None:
+    """Run a harbor command; return None when the executable is missing."""
+    try:
+        result = subprocess.run(argv, capture_output=True, text=True, check=False, **options)
+    except FileNotFoundError:
+        return None
+    return CommandResult(
+        argv=argv,
+        returncode=result.returncode,
+        stdout=result.stdout,
+        stderr=result.stderr,
+    )
+
+
 def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | None = None) -> CommandResult:
     root = Path(task_dir).resolve()
     digest = _lint_input_digest(root)
@@ -49,19 +89,16 @@ def lint(task_dir: Path, *, extend_select_all: bool = True, timeout: float | Non
     if cached is not None:
         return cached
 
-    argv = ["harbor", "lint"]
+    argv = [harbor_executable(), "lint"]
     if extend_select_all:
         argv.extend(["--extend-select", "ALL"])
     argv.append(str(task_dir))
 
     options = {} if timeout is None else {"timeout": timeout}
-    result = subprocess.run(argv, capture_output=True, text=True, check=False, **options)
-    command = CommandResult(
-        argv=argv,
-        returncode=result.returncode,
-        stdout=result.stdout,
-        stderr=result.stderr,
-    )
+    command = _run_harbor(argv, **options)
+    if command is None:
+        # Do not cache: installing Harbor should take effect on the next call.
+        return CommandResult(argv=argv, returncode=127, stdout="", stderr=HARBOR_MISSING)
     _LINT_CACHE[cache_key] = command
     return command
 
@@ -88,14 +125,11 @@ def read_reward(jobs_dir: Path) -> float | int | None:
 def run(task_dir: Path, *, agent: str) -> CommandResult:
     with tempfile.TemporaryDirectory(prefix="honestenv-jobs-") as directory:
         argv = [
-            "harbor", "run", "-p", str(task_dir), "-a", agent, "-e", "docker",
+            harbor_executable(), "run", "-p", str(task_dir), "-a", agent, "-e", "docker",
             "--jobs-dir", directory, "--yes",
         ]
-        result = subprocess.run(argv, capture_output=True, text=True, check=False)
-        return CommandResult(
-            argv=argv,
-            returncode=result.returncode,
-            stdout=result.stdout,
-            stderr=result.stderr,
-            reward=read_reward(Path(directory)),
-        )
+        command = _run_harbor(argv)
+        if command is None:
+            return CommandResult(argv=argv, returncode=127, stdout="", stderr=HARBOR_MISSING)
+        command.reward = read_reward(Path(directory))
+        return command

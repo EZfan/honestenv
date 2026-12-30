@@ -65,6 +65,32 @@ class CLITest(unittest.TestCase):
             self.assertEqual(exited.exception.code, 0)
             self.assertEqual(stdout.getvalue().strip(), f"honestenv {honestenv.__version__}")
 
+    def test_python_module_entrypoint(self):
+        import sys
+
+        result = subprocess.run(
+            [sys.executable, "-m", "honestenv", "--version"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), f"honestenv {honestenv.__version__}")
+
+    def test_help_shows_examples_and_command_guidance(self):
+        for args, expected in (
+            (("--help",), ("examples:", "honestenv init my-org/my-task", "--static-only")),
+            (("check", "--help"), ("skip Docker oracle/nop trials", "--profile audit")),
+            (("audit", "--help"), ("--tier static needs no Docker",)),
+        ):
+            with self.subTest(args=args):
+                stdout = io.StringIO()
+                with patch("sys.argv", ["honestenv", *args]), redirect_stdout(stdout), \
+                        self.assertRaises(SystemExit) as exited:
+                    cli.main()
+                self.assertEqual(exited.exception.code, 0)
+                rendered = " ".join(stdout.getvalue().split())
+                for text in expected:
+                    self.assertIn(text, rendered)
+
     def test_trial_rejects_invalid_stop_after_identical(self):
         for value in (1, -1):
             out = self.root / 'out'
@@ -237,6 +263,28 @@ class CLITest(unittest.TestCase):
         self.assertEqual(self.run_cli("check", self.task, "--out", output), 1)
         self.assertFalse(json.loads(output.read_text(encoding="utf-8"))["passed"])
 
+    def test_check_rejects_non_task_paths_with_guidance(self):
+        empty = self.root / "empty"
+        empty.mkdir()
+        cases = (
+            (self.root / "missing", "task directory does not exist"),
+            (empty, "not a task directory"),
+        )
+        for path, message in cases:
+            with self.subTest(path=path):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr):
+                    self.assertEqual(self.run_cli("check", path, "--static-only"), 2)
+                self.assertIn(message, stderr.getvalue())
+        folder = self.root / "folder"
+        (folder / "one").mkdir(parents=True)
+        (folder / "one" / "task.toml").write_text("", encoding="utf-8")
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("check", folder, "--static-only"), 2)
+        self.assertIn("is a folder of tasks", stderr.getvalue())
+        self.assertIn("--profile audit", stderr.getvalue())
+
     def test_check_static_only_skips_runtime(self):
         self.assertEqual(self.run_cli("check", self.task, "--static-only"), 0)
         self.mock_agent.assert_not_called()
@@ -258,6 +306,20 @@ class CLITest(unittest.TestCase):
         (invalid / "task.toml").unlink()
         self.assertEqual(self.run_cli("test-gates"), 0)
         self.assertEqual(self.mock_agent.call_count, 2)
+
+    def test_test_gates_missing_or_empty_tasks_dir_is_an_error(self):
+        old_cwd = Path.cwd()
+        os.chdir(self.root)
+        self.addCleanup(os.chdir, old_cwd)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("test-gates", "--static-only"), 2)
+        self.assertIn("no tasks/ directory", stderr.getvalue())
+        (self.root / "tasks" / "not-a-task").mkdir(parents=True)
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.assertEqual(self.run_cli("test-gates", "--static-only"), 2)
+        self.assertIn("no tasks found under tasks/", stderr.getvalue())
 
     def test_pack_copies_only_passing_task(self):
         destination = self.root / "dataset"

@@ -1506,6 +1506,8 @@ def audit_path(
     profile: TraceAuditProfile = "full",
 ) -> TraceAuditReport:
     path = path.resolve()
+    if not path.exists():
+        raise ValueError(f"path does not exist: {path}")
     resolved = _resolve_trace_format(path, fmt)
     findings: list[TraceFinding] = []
     harbor_input = False

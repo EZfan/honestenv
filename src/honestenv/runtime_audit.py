@@ -207,7 +207,7 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
     case_rows = []
     evidence_paths = []
     show_replay = False
-    for key, row in results.items():
+    for key, row in sorted(results.items()):
         if not isinstance(row, dict):
             continue
         task, _, case = key.partition(":")
@@ -599,7 +599,7 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
             solve.write_text(script)
             solve.chmod(0o755)
         jobs = work / "jobs"
-        command = ["harbor", "run", "-p", str(task), "-a", agent, "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
+        command = [harbor_cli.harbor_executable(), "run", "-p", str(task), "-a", agent, "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
         if host:
             overlay = work / "hostnet.yaml"
             overlay.write_text(HOSTNET)
@@ -786,8 +786,11 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
     if any(output.resolve().is_relative_to(package.root) for output in outputs for package in packages):
         raise ValueError("output state and evidence must be outside audited packages")
     versions = {"honestenv": __version__}
-    for name, args in (("docker", ["version", "--format", "{{.Server.Version}}"]), ("harbor", ["--version"])):
-        result = _command(name, *args)
+    for name, executable, args in (
+        ("docker", "docker", ["version", "--format", "{{.Server.Version}}"]),
+        ("harbor", harbor_cli.harbor_executable(), ["--version"]),
+    ):
+        result = _command(executable, *args)
         if result.returncode:
             raise ValueError(f"{name} unavailable, no verifier was run: {result.stderr}")
         versions[name] = result.stdout.strip()
@@ -850,6 +853,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                 workers=workers,
                 timeout_sec=timeout_sec,
                 max_cases=audit_static_gate_count() * len(packages),
+                only_task_names=only_task_names,
             )
         complete_box[0] = checks["complete"]
         results.update(checks["results"])
