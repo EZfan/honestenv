@@ -137,6 +137,49 @@ def _md_cell(value):
     return str(value).replace("|", "\\|").replace("\n", " ")
 
 
+_WARNINGS_CAP = 50
+_WARNING_PREFIX = "warning: "
+
+
+def _summary_tier_label(state, identity):
+    if isinstance(state, dict):
+        display = state.get("tier_display")
+        if display in ("static", "fast", "docker", "full"):
+            return display
+    tier = identity.get("tier") if isinstance(identity, dict) else None
+    if tier == "fast":
+        return "static"
+    return tier
+
+
+def _warning_messages(details):
+    if isinstance(details, list):
+        lines = details
+    elif isinstance(details, str) and details:
+        lines = [part.strip() for part in details.split(";")]
+    else:
+        return []
+    messages = []
+    for line in lines:
+        if isinstance(line, str) and line.startswith(_WARNING_PREFIX):
+            messages.append(line[len(_WARNING_PREFIX):].strip())
+    return messages
+
+
+def _gate_warnings(results):
+    if not isinstance(results, dict):
+        return []
+    warnings = []
+    for key in sorted(results):
+        row = results[key]
+        if not isinstance(row, dict):
+            continue
+        task, _, gate = key.partition(":")
+        for message in _warning_messages(row.get("details")):
+            warnings.append((task, gate, message))
+    return warnings
+
+
 def overall_verdict(state):
     if not isinstance(state, dict):
         return "error"
@@ -174,8 +217,9 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
     if identity.get("check_profile") or identity.get("tier"):
         profile = identity.get("check_profile") or "factory"
         lines.append(f"- Profile: `{_md_cell(profile)}`")
-        if identity.get("tier"):
-            lines.append(f"- Tier: `{_md_cell(identity['tier'])}`")
+        tier_label = _summary_tier_label(state, identity)
+        if tier_label:
+            lines.append(f"- Tier: `{_md_cell(tier_label)}`")
     if identity.get("adversarial"):
         lines.append(f"- Adversarial: `{_md_cell(identity['adversarial'])}`")
         if identity.get("adversarial_mode"):
@@ -285,6 +329,17 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
             lines.append(
                 f"| {_md_cell(task)} | `{_md_cell(kind)}` | {_md_cell(severity)} | {_md_cell(detail)} |"
             )
+        lines.append("")
+
+    warning_rows = _gate_warnings(results)
+    if warning_rows:
+        lines += ["### Warnings", ""]
+        shown = warning_rows[:_WARNINGS_CAP]
+        for task, gate, message in shown:
+            gate_bit = f" (`{gate}`)" if gate else ""
+            lines.append(f"- **{_md_cell(task)}**{gate_bit}: {_md_cell(message)}")
+        if len(warning_rows) > len(shown):
+            lines.append(f"- … and {len(warning_rows) - len(shown)} more warning(s)")
         lines.append("")
 
     unique_evidence = list(dict.fromkeys(evidence_paths))

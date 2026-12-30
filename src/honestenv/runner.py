@@ -89,6 +89,7 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
                              timeout_sec=timeout_sec, resume=resume, budget=budget, repeats=repeats, max_cases=max_cases, seed=seed, allow_network=allow_network, plugins=plugins)
     if plugins:
         raise ValueError("plugins require the docker or full tier")
+    tier_display = tier if tier in ('static', 'fast') else None
     if tier == 'static':
         tier = 'fast'
     if tier not in ('fast', 'full') or workers < 1 or max_cases < 0 or timeout_sec <= 0:
@@ -143,6 +144,8 @@ def audit(task_dir: Path, state_path: Path, *, tier: str = 'fast', workers: int 
                                 for path in sorted(manifests)}
     key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
     state = {'identity': identity, 'cache_key': key, 'results': {}, 'complete': False}
+    if tier_display is not None:
+        state['tier_display'] = tier_display
     if resume and state_path.exists():
         state = json.loads(state_path.read_text(encoding='utf-8'))
         if (not isinstance(state, dict) or not isinstance(state.get('results'), dict)
