@@ -3,6 +3,7 @@ import math
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -255,14 +256,7 @@ def render_summary_markdown(state=None, *, error=None, evidence_dir=None):
         if not isinstance(row, dict):
             continue
         task, _, case = key.partition(":")
-        if row.get("classification"):
-            classification = row["classification"]
-        elif row.get("passed") is True:
-            classification = "passed"
-        elif row.get("passed") is False:
-            classification = "failed"
-        else:
-            classification = row.get("status") or ""
+        classification = _case_result_display(row)
         reward = row.get("reward")
         if reward is None and isinstance(row.get("rewards"), list) and row["rewards"]:
             reward = row["rewards"][-1]
@@ -400,6 +394,48 @@ def _cases(root, config, tier, no_oracle):
     if not no_oracle and (root / "solution/solve.sh").is_file():
         cases["oracle"] = None
     return cases
+
+
+def _planned_runtime_cases(root, config, tier, no_oracle, adversarial_on):
+    """Run baseline controls before adversarial probes and declared probes."""
+    entries = list(_cases(root, config, tier, no_oracle).items())
+    baseline = [(case, script) for case, script in entries if case in ("nop", "oracle")]
+    probes = [(case, script) for case, script in entries if case not in ("nop", "oracle")]
+    planned = list(baseline)
+    if adversarial_on:
+        planned.append(("probe:env-snapshot", adversarial.SNAPSHOT_SCRIPT))
+    planned.extend(probes)
+    return planned
+
+
+def _case_result_display(row):
+    if not isinstance(row, dict):
+        return ""
+    if row.get("status") == "skipped":
+        return "skipped"
+    if row.get("classification"):
+        return row["classification"]
+    if row.get("passed") is True:
+        return "passed"
+    if row.get("passed") is False:
+        return "failed"
+    return row.get("status") or ""
+
+
+def _best_effort_cleanup_process_slot(process_slot):
+    if not isinstance(process_slot, dict):
+        return
+    proc = process_slot.get("proc")
+    if proc is not None:
+        terminate_process_group(proc)
+        process_slot["proc"] = None
+    jobs = process_slot.get("jobs")
+    if jobs is not None:
+        try:
+            cleanup_trial_resources(Path(jobs))
+        except OSError:
+            pass
+        process_slot["jobs"] = None
 
 
 def _requires_gpu(value):
@@ -654,6 +690,8 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
             solve.write_text(script)
             solve.chmod(0o755)
         jobs = work / "jobs"
+        if process_slot is not None:
+            process_slot["jobs"] = jobs
         command = [harbor_cli.harbor_executable(), "run", "-p", str(task), "-a", agent, "-e", "docker", "--jobs-dir", str(jobs), "--yes"]
         if host:
             overlay = work / "hostnet.yaml"
@@ -751,10 +789,14 @@ def _trial(package, case, script, timeout, identity, evidence_dir, extra_finding
                     row["_kept_trial"] = str(kept / "trial")
                 row["_script"] = script
         finally:
-            if cleanup_containers:
-                ok, message = cleanup_trial_resources(jobs)
-                if not ok and row is not None:
-                    row["cleanup_error"] = message.strip() or "container cleanup failed"
+            try:
+                if cleanup_containers:
+                    ok, message = cleanup_trial_resources(jobs)
+                    if not ok and row is not None:
+                        row["cleanup_error"] = message.strip() or "container cleanup failed"
+            finally:
+                if process_slot is not None:
+                    process_slot["jobs"] = None
     return row
 
 
@@ -1066,9 +1108,21 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             _cleanup_kept_trial(replay_row)
         return row
 
+    def record_skipped_cases(package, cases, verdicts, *, reason):
+        for case, _script in cases:
+            key = f"{package.root.name}:{case}"
+            if key in results:
+                continue
+            record_row(package, case, {
+                "classification": "clean",
+                "reward": None,
+                "status": "skipped",
+                "details": {"skip_reason": reason},
+            }, verdicts)
+
     def audit_package(package):
         root = package.root
-        process_slot = {"proc": None}
+        process_slot = {"proc": None, "jobs": None}
         task_deadline = time.monotonic() + task_timeout_sec if task_timeout_sec is not None else None
         try:
             try:
@@ -1090,19 +1144,27 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
             verdicts = []
             snapshot = {}
             cap = adversarial.capability(config, snapshot)
-            planned = list(_cases(root, config, tier, no_oracle).items())
-            if adversarial_mode_flag != "off":
-                planned.insert(1, ("probe:env-snapshot", adversarial.SNAPSHOT_SCRIPT))
+            adversarial_on = adversarial_mode_flag != "off"
+            planned = _planned_runtime_cases(root, config, tier, no_oracle, adversarial_on)
             generated = False
 
             def run_adversarial_cases():
                 nonlocal generated
-                if generated or adversarial_mode_flag == "off":
-                    return
+                if generated or not adversarial_on:
+                    return False
                 generated = True
                 layer_cases, reviews = adversarial.generate_layer1_cases(root, config, snapshot, cap)
                 _append_review(state, root.name, reviews)
-                for name, probe, skip_reason, _items in layer_cases:
+
+                def skip_unrun_adversarial(from_index, reason):
+                    rest = [
+                        (entry[0], None)
+                        for entry in layer_cases[from_index:]
+                        if not entry[2] and f"{package.root.name}:{entry[0]}" not in results
+                    ]
+                    record_skipped_cases(package, rest, verdicts, reason=reason)
+
+                for layer_index, (name, probe, skip_reason, _items) in enumerate(layer_cases):
                     if skip_reason:
                         record_row(package, name, {
                             "classification": "clean", "reward": None, "status": "skipped",
@@ -1115,6 +1177,9 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                             "details": {"capability": cap, "observational": True},
                         }, verdicts)
                         continue
+                    if task_deadline is not None and time.monotonic() >= task_deadline:
+                        skip_unrun_adversarial(layer_index, "task timeout before adversarial probe")
+                        return True
                     row = run_case(
                         package, name, probe, bundle=False, process_slot=process_slot,
                         task_deadline=task_deadline, gpu_required=gpu,
@@ -1123,7 +1188,8 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                         continue
                     if row.get("status") == "timeout":
                         record_row(package, name, row, verdicts)
-                        return
+                        skip_unrun_adversarial(layer_index + 1, "task timeout during adversarial probe")
+                        return True
                     details = dict(row.get("details") or {})
                     details["capability"] = cap
                     row["details"] = details
@@ -1187,21 +1253,30 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                             "status": "checked",
                             "details": {"capability": cap, "stop": loop.get("reason") or loop.get("status")},
                         }, verdicts)
+                return False
 
-            for case, script in planned:
-                if case == "oracle":
-                    run_adversarial_cases()
-                first_bundle = not (
-                    adversarial_mode_flag != "off" and case not in ("nop", "oracle")
-                )
+            for index, (case, script) in enumerate(planned):
+                first_bundle = not (adversarial_on and case not in ("nop", "oracle"))
                 row = run_case(
                     package, case, script, bundle=first_bundle, process_slot=process_slot,
                     task_deadline=task_deadline, gpu_required=gpu,
                 )
                 if row is None:
+                    if task_deadline is not None and time.monotonic() >= task_deadline:
+                        record_skipped_cases(
+                            package, planned[index:],
+                            verdicts,
+                            reason="task timeout",
+                        )
+                        return
                     continue
                 if row.get("status") == "timeout":
                     record_row(package, case, row, verdicts)
+                    record_skipped_cases(
+                        package, planned[index + 1:],
+                        verdicts,
+                        reason="task timeout",
+                    )
                     return
                 if case == "probe:env-snapshot":
                     agent_log = row.get("agent_log") or ""
@@ -1222,7 +1297,7 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                         row["details"] = details
                     else:
                         row["classification"] = "clean"
-                elif adversarial_mode_flag != "off" and case not in ("nop", "oracle"):
+                elif adversarial_on and case not in ("nop", "oracle"):
                     details = dict(row.get("details") or {})
                     details["capability"] = cap
                     row["details"] = details
@@ -1230,24 +1305,47 @@ def audit_runtime(task_dir, state_path, *, tier, timeout_sec, resume, max_cases,
                         package, case, script, row, process_slot=process_slot, task_deadline=task_deadline,
                     )
                 record_row(package, case, row, verdicts)
-            run_adversarial_cases()
+            if run_adversarial_cases():
+                return
             append_harness_tests_review(state, package.root.name, results)
         finally:
-            proc = process_slot.get("proc")
-            if proc is not None:
-                terminate_process_group(proc)
+            _best_effort_cleanup_process_slot(process_slot)
             if task_deadline is not None and time.monotonic() >= task_deadline:
                 with write_lock:
                     complete_box[0] = False
                     state["verdicts"][root.name] = "timeout"
 
     ordered_packages = sorted(packages, key=lambda item: item.root.name)
+    task_total = len(ordered_packages)
+    progress_lock = threading.Lock()
+    progress_next = [0]
+
+    def audit_package_with_progress(package):
+        with progress_lock:
+            progress_next[0] += 1
+            task_index = progress_next[0]
+        task_name = package.root.name
+        print(
+            f"honestenv: [{task_index}/{task_total}] auditing {task_name} (nop, oracle, probes)...",
+            file=sys.stderr,
+            flush=True,
+        )
+        started = time.monotonic()
+        audit_package(package)
+        verdict = state.get("verdicts", {}).get(task_name, "unknown")
+        elapsed = time.monotonic() - started
+        print(
+            f"honestenv: [{task_index}/{task_total}] {task_name} -> {verdict} ({elapsed:.1f}s)",
+            file=sys.stderr,
+            flush=True,
+        )
+
     if workers == 1 or len(ordered_packages) == 1:
         for package in ordered_packages:
-            audit_package(package)
+            audit_package_with_progress(package)
     else:
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(audit_package, package) for package in ordered_packages]
+            futures = [pool.submit(audit_package_with_progress, package) for package in ordered_packages]
             for future in as_completed(futures):
                 future.result()
 

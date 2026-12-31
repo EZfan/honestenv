@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+### Fixed
+
+- Audit summary Markdown lists a `Tier: static` label for normalized fast-tier runs and renders a `### Warnings` section on otherwise clean verdicts when gate checks report advisory warnings ([#150](https://github.com/EZfan/honestenv/pull/150)).
+- Timed-out Harbor trials run in an isolated process group and trigger best-effort, trial-scoped Docker Compose container and network cleanup so leaked resources do not accumulate across tasks.
+- Skipped audit probes render as `skipped` in Markdown summaries instead of appearing as `clean`.
+- Docker and full runtime audits emit brief per-task progress on stderr while keeping stdout clean for `--json` and Markdown output.
+- Per-task runtime audits run `nop` and `oracle` before adversarial probes under a shared `--task-timeout-sec`, skipping remaining probes when the per-task budget is exhausted.
+
 ## [1.2.0] - 2026-12-30
 
 Release combining v1.2.0 core QA/RL gates ([#137](https://github.com/EZfan/honestenv/pull/137)), CLI and README usability ([#147](https://github.com/EZfan/honestenv/pull/147)), README pipeline illustration ([#148](https://github.com/EZfan/honestenv/pull/148)), and external adoption (zero-friction audit CLI + PR-ready GitHub Action) ([#149](https://github.com/EZfan/honestenv/pull/149)).
