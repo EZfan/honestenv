@@ -7,12 +7,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from honestenv import cli
 from honestenv.runner import audit_static_gate_count
+from honestenv.runtime_audit import _best_effort_cleanup_process_slot, _planned_runtime_cases
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "runtime_audit"
@@ -290,7 +292,7 @@ class RuntimeAuditTests(unittest.TestCase):
 
     def test_oracle_failure_and_no_oracle(self):
         task = self.dataset / "weak-existence"
-        self.responses = iter([{}, {}, {}, {"reward": 0.5}])
+        self.responses = iter([{}, {"reward": 0.5}, {}, {}])
         self.assertEqual(self.run_cli("--evidence-dir", str(self.evidence), task=task), 1)
         self.assertEqual(self.result("oracle", task)["classification"], "oracle_fails")
         self.assertEqual(self.read_state()["verdicts"][task.name], "oracle_fails")
@@ -305,7 +307,7 @@ class RuntimeAuditTests(unittest.TestCase):
 
     def test_oracle_dependency_failure_takes_precedence_over_reward(self):
         task = self.dataset / "weak-existence"
-        self.responses = iter([{}, {}, {}, {"oracle_log": "pip: Temporary failure in name resolution"}])
+        self.responses = iter([{}, {"oracle_log": "pip: Temporary failure in name resolution"}, {}, {}])
         self.assertEqual(self.run_cli(task=task), 0)
         self.assertEqual(self.result("oracle", task)["classification"], "clean")
         self.assertEqual(self.result("oracle", task)["reward"], 1)
@@ -391,7 +393,7 @@ class RuntimeAuditTests(unittest.TestCase):
 
     def test_probe_hostnet_replay_and_verdict_priority(self):
         task = self.dataset / "weak-existence"
-        self.responses = iter([{"reward": 0.5}, {"reward": 1}, {"reward": None}, {"reward": 0}])
+        self.responses = iter([{"reward": 0}, {"reward": 1}, {"reward": 1}, {"reward": 0}])
         self.assertEqual(self.run_cli("--runtime-network", "host", "--evidence-dir", str(self.evidence), task=task), 1)
         self.assertEqual(self.read_state()["verdicts"][task.name], "confirmed_vuln")
         case = "probe:empty-artifacts"
@@ -625,6 +627,68 @@ class RuntimeAuditTests(unittest.TestCase):
         self.assertEqual(self.run_cli("--tier", "full"), 1)
         self.assertFalse(self.result("schema")["passed"])
         self.assertEqual(self.result()["classification"], "clean")
+
+    def test_baseline_oracle_runs_before_artifact_probes(self):
+        task = self.dataset / "weak-existence"
+        reference = (task / "solution" / "solve.sh").read_text()
+        self.trials.clear()
+        self.assertEqual(self.run_cli(task=task), 0)
+        self.assertGreaterEqual(len(self.trials), 3)
+        self.assertEqual(self.trials[0]["agent"], "nop")
+        self.assertEqual(self.trials[1]["agent"], "oracle")
+        self.assertEqual(self.trials[1]["solve"], reference)
+        for trial in self.trials[2:]:
+            self.assertEqual(trial["agent"], "oracle")
+            self.assertNotEqual(trial["solve"], reference)
+
+    def test_planned_runtime_cases_put_baseline_before_probes(self):
+        task = self.dataset / "weak-existence"
+        config = tomllib.loads((task / "task.toml").read_text())
+        names = [case for case, _script in _planned_runtime_cases(task, config, "docker", False, True)]
+        self.assertEqual(names[0], "nop")
+        self.assertIn("oracle", names)
+        self.assertLess(names.index("oracle"), names.index("probe:empty-artifacts"))
+
+    def test_runtime_audit_emits_progress_on_stderr(self):
+        stderr = io.StringIO()
+        with (
+            patch.object(sys, "argv", [
+                "honestenv", "audit", str(self.task), "--out", str(self.state),
+                "--profile", "audit", "--tier", "docker",
+            ]),
+            patch("subprocess.run", side_effect=self.command),
+            patch("honestenv.runtime_audit.run_with_timeout", side_effect=self.run_with_timeout),
+            contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(stderr),
+        ):
+            self.assertEqual(cli.run(), 0)
+        text = stderr.getvalue()
+        self.assertIn(f"auditing {self.task.name} (nop, oracle, probes)", text)
+        self.assertIn(f"{self.task.name} ->", text)
+
+    def test_process_slot_cleanup_is_best_effort(self):
+        jobs = self.root / "jobs"
+        jobs.mkdir()
+        proc = MagicMock()
+        slot = {"proc": proc, "jobs": jobs}
+        with (
+            patch("honestenv.runtime_audit.terminate_process_group") as terminate,
+            patch("honestenv.runtime_audit.cleanup_trial_resources", return_value=(True, "")) as cleanup,
+        ):
+            _best_effort_cleanup_process_slot(slot)
+        terminate.assert_called_once_with(proc)
+        cleanup.assert_called_once_with(jobs)
+        self.assertIsNone(slot["proc"])
+        self.assertIsNone(slot["jobs"])
+        with patch("honestenv.runtime_audit.terminate_process_group") as terminate:
+            with patch(
+                "honestenv.runtime_audit.cleanup_trial_resources",
+                side_effect=OSError("docker missing"),
+            ):
+                busy = {"proc": proc, "jobs": jobs}
+                _best_effort_cleanup_process_slot(busy)
+            terminate.assert_called_once_with(proc)
+            self.assertIsNone(busy["proc"])
 
     def test_probe_scripts_preserve_existing_artifacts(self):
         task = self.dataset / "weak-existence"

@@ -171,6 +171,26 @@ class SummaryMarkdownTests(unittest.TestCase):
         self.assertIn("### Warnings", markdown)
         self.assertIn("Harbor default lists lint rules", markdown)
 
+    def test_skipped_probe_renders_as_skipped_not_clean(self):
+        state = {
+            "identity": {"check_profile": "audit", "tier": "docker"},
+            "complete": True,
+            "verdicts": {"demo-task": "clean"},
+            "results": {
+                "demo-task:probe:path-shadow": {
+                    "classification": "clean",
+                    "status": "skipped",
+                    "reward": None,
+                    "passed": True,
+                    "details": {"skip_reason": "capability gate"},
+                },
+            },
+        }
+        markdown = render_summary_markdown(state)
+        self.assertIn("| demo-task | `probe:path-shadow` |", markdown)
+        self.assertIn("| `skipped` |", markdown)
+        self.assertNotIn("| `clean` |", markdown.split("probe:path-shadow")[1].split("\n")[0])
+
     def test_clean_summary_omits_empty_warnings_section(self):
         state = {
             "identity": {"check_profile": "audit", "tier": "fast"},
